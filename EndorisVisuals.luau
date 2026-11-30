@@ -1,6 +1,6 @@
 --[[
     ╔══════════════════════════════════════════════════════════════════════╗
-    ║                    ✦ ENDORIS VISUALS • FTAP SUITE ✦                  ║
+    ║                     ✦ TEMPO VISUALS • FTAP SUITE ✦                   ║
     ║            Fling Things And People (PlaceId: 6961824067)             ║
     ║                  UI Powered by WindUI (Footagesus)                   ║
     ╚══════════════════════════════════════════════════════════════════════╝
@@ -38,8 +38,8 @@ local function getGlobalEnv()
 end
 
 local GlobalEnv = getGlobalEnv()
-if type(GlobalEnv.__EndorisVisualsCleanup) == "function" then
-	pcall(GlobalEnv.__EndorisVisualsCleanup)
+if type(GlobalEnv.__TempoVisualsCleanup) == "function" then
+	pcall(GlobalEnv.__TempoVisualsCleanup)
 end
 
 -- ============================================================================
@@ -92,7 +92,7 @@ local function getSafeGuiParent()
 	end
 	local okCore, testFolder = pcall(function()
 		local f = Instance.new("Folder")
-		f.Name = "_EndorisGuiCheck"
+		f.Name = "_TempoGuiCheck"
 		f.Parent = CoreGui
 		f:Destroy()
 		return CoreGui
@@ -115,8 +115,8 @@ do
 		"https://github.com/Footagesus/WindUI/releases/latest/download/main.lua",
 	}
 
-	if GlobalEnv.__EndorisMockWindUI then
-		WindUI = GlobalEnv.__EndorisMockWindUI
+	if GlobalEnv.__TempoMockWindUI then
+		WindUI = GlobalEnv.__TempoMockWindUI
 	else
 		for _, url in ipairs(urls) do
 			local ok, lib = pcall(function()
@@ -130,7 +130,7 @@ do
 	end
 
 	if not WindUI then
-		warn("[Endoris Visuals] Не удалось загрузить библиотеку WindUI. Проверьте подключение к интернету.")
+		warn("[Tempo Visuals] Не удалось загрузить библиотеку WindUI. Проверьте подключение к интернету.")
 		return
 	end
 end
@@ -184,7 +184,7 @@ local OriginalLighting = {
 }
 
 for _, child in ipairs(Lighting:GetChildren()) do
-	if not string.find(child.Name, "^_Endoris_") then
+	if not string.find(child.Name, "^_Tempo_") then
 		OriginalLighting.Children[child] = {
 			Enabled = (child:IsA("PostEffect") and child.Enabled or nil),
 			Parent = Lighting,
@@ -476,11 +476,11 @@ local State = {
 }
 
 -- ============================================================================
--- 4. КАСТОМНЫЕ ТЕМЫ ENDORIS ДЛЯ WINDUI
+-- 4. КАСТОМНЫЕ ТЕМЫ TEMPO ДЛЯ WINDUI
 -- ============================================================================
 pcall(function()
 	WindUI:AddTheme({
-		Name = "Endoris Aurora",
+		Name = "Tempo Aurora",
 		Accent = WindUI:Gradient({
 			["0"] = { Color = Color3.fromHex("#7C3AED"), Transparency = 0 },
 			["100"] = { Color = Color3.fromHex("#06B6D4"), Transparency = 0 },
@@ -502,7 +502,7 @@ pcall(function()
 	})
 
 	WindUI:AddTheme({
-		Name = "Endoris Sakura",
+		Name = "Tempo Sakura",
 		Accent = WindUI:Gradient({
 			["0"] = { Color = Color3.fromHex("#EC4899"), Transparency = 0 },
 			["100"] = { Color = Color3.fromHex("#FB7185"), Transparency = 0 },
@@ -524,7 +524,7 @@ pcall(function()
 	})
 
 	WindUI:AddTheme({
-		Name = "Endoris Cyber",
+		Name = "Tempo Cyber",
 		Accent = WindUI:Gradient({
 			["0"] = { Color = Color3.fromHex("#00F5D4"), Transparency = 0 },
 			["100"] = { Color = Color3.fromHex("#00BBF9"), Transparency = 0 },
@@ -609,7 +609,7 @@ local SKYBOX_CATALOG = {
 }
 
 local PRESETS = {
-	["Endoris Aurora"] = {
+	["Tempo Aurora"] = {
 		ClockTime = 19.2,
 		Brightness = 2.4,
 		Exposure = 0.25,
@@ -972,7 +972,7 @@ local PRESETS = {
 	},
 }
 
-local EndorisEffects = {
+local TempoEffects = {
 	Sky = nil,
 	Bloom = nil,
 	CC = nil,
@@ -1006,34 +1006,34 @@ local function setNativeLightingChildrenSuppressed(suppressed)
 end
 
 local function ensureEffect(slot, className)
-	local obj = EndorisEffects[slot]
+	local obj = TempoEffects[slot]
 	if obj and obj.Parent == Lighting then
 		return obj
 	end
 	safeDestroy(obj)
 	local created = Instance.new(className)
-	created.Name = "_Endoris_" .. slot
+	created.Name = "_Tempo_" .. slot
 	if className == "BlurEffect" then
 		created.Size = 0
 	end
 	created.Parent = Lighting
-	EndorisEffects[slot] = trackInst(created)
+	TempoEffects[slot] = trackInst(created)
 	return created
 end
 
-local function destroyAllEndorisLightingEffects()
-	for k, obj in pairs(EndorisEffects) do
+local function destroyAllTempoLightingEffects()
+	for k, obj in pairs(TempoEffects) do
 		if k ~= "MotionBlur" then
 			safeDestroy(obj)
-			EndorisEffects[k] = nil
+			TempoEffects[k] = nil
 		end
 	end
 end
 
 local function applySkyboxConfig(presetName, customId)
 	if not State.CustomSky and State.ActivePreset == "Стандарт (Сброс)" then
-		safeDestroy(EndorisEffects.Sky)
-		EndorisEffects.Sky = nil
+		safeDestroy(TempoEffects.Sky)
+		TempoEffects.Sky = nil
 		return
 	end
 
@@ -1099,8 +1099,8 @@ local function syncPostEffects()
 		b.Intensity = State.BloomIntensity
 		b.Size = State.BloomSize
 		b.Threshold = State.BloomThreshold
-	elseif EndorisEffects.Bloom then
-		EndorisEffects.Bloom.Enabled = false
+	elseif TempoEffects.Bloom then
+		TempoEffects.Bloom.Enabled = false
 	end
 
 	if State.CCEnabled then
@@ -1110,8 +1110,8 @@ local function syncPostEffects()
 		cc.Contrast = State.CCContrast
 		cc.Brightness = State.CCBrightness
 		cc.TintColor = State.CCTint
-	elseif EndorisEffects.CC then
-		EndorisEffects.CC.Enabled = false
+	elseif TempoEffects.CC then
+		TempoEffects.CC.Enabled = false
 	end
 
 	if State.AtmoEnabled then
@@ -1122,8 +1122,8 @@ local function syncPostEffects()
 		atmo.Color = State.AtmoColor
 		atmo.Decay = State.AtmoDecay
 	else
-		safeDestroy(EndorisEffects.Atmo)
-		EndorisEffects.Atmo = nil
+		safeDestroy(TempoEffects.Atmo)
+		TempoEffects.Atmo = nil
 	end
 
 	if State.DOFEnabled then
@@ -1133,8 +1133,8 @@ local function syncPostEffects()
 		dof.InFocusRadius = State.DOFInFocusRadius
 		dof.FarIntensity = State.DOFFarIntensity
 		dof.NearIntensity = 0.08
-	elseif EndorisEffects.DOF then
-		EndorisEffects.DOF.Enabled = false
+	elseif TempoEffects.DOF then
+		TempoEffects.DOF.Enabled = false
 	end
 
 	if State.SunRaysEnabled then
@@ -1142,16 +1142,16 @@ local function syncPostEffects()
 		sr.Enabled = true
 		sr.Intensity = State.SunRaysIntensity
 		sr.Spread = State.SunRaysSpread
-	elseif EndorisEffects.SunRays then
-		EndorisEffects.SunRays.Enabled = false
+	elseif TempoEffects.SunRays then
+		TempoEffects.SunRays.Enabled = false
 	end
 
 	if State.SoftBlurEnabled then
 		local sb = ensureEffect("SoftBlur", "BlurEffect")
 		sb.Enabled = true
 		sb.Size = State.SoftBlurSize
-	elseif EndorisEffects.SoftBlur then
-		EndorisEffects.SoftBlur.Enabled = false
+	elseif TempoEffects.SoftBlur then
+		TempoEffects.SoftBlur.Enabled = false
 	end
 end
 
@@ -1198,7 +1198,7 @@ local function getOrCreateClouds()
 	local c = tr:FindFirstChildOfClass("Clouds")
 	if not c then
 		c = Instance.new("Clouds")
-		c.Name = "_Endoris_Clouds"
+		c.Name = "_Tempo_Clouds"
 		c.Parent = tr
 		OwnedCloudsInstance = trackInst(c)
 	end
@@ -1212,7 +1212,7 @@ local function restoreOriginalClouds()
 	end
 	local tr = Workspace:FindFirstChildOfClass("Terrain")
 	if tr then
-		local leftover = tr:FindFirstChild("_Endoris_Clouds")
+		local leftover = tr:FindFirstChild("_Tempo_Clouds")
 		if leftover then
 			safeDestroy(leftover)
 		end
@@ -1283,7 +1283,7 @@ local function syncLowCloudsLayer()
 	local cam = Workspace.CurrentCamera
 	if not LowCloudBox or not LowCloudBox.Parent then
 		local p = Instance.new("Part")
-		p.Name = "_Endoris_LowClouds"
+		p.Name = "_Tempo_LowClouds"
 		p.Anchored = true
 		p.CanCollide = false
 		p.CanTouch = false
@@ -1298,7 +1298,7 @@ local function syncLowCloudsLayer()
 		p.Parent = Workspace
 
 		local pe = Instance.new("ParticleEmitter")
-		pe.Name = "_Endoris_LowCloudMist"
+		pe.Name = "_Tempo_LowCloudMist"
 		pe.Texture = "rbxassetid://243660364"
 		pe.LockedToPart = true
 		pe.Lifetime = NumberRange.new(4, 5)
@@ -1364,7 +1364,7 @@ local function initLightningPool()
 			continue
 		end
 		local seg = Instance.new("Part")
-		seg.Name = "_Endoris_BoltSeg"
+		seg.Name = "_Tempo_BoltSeg"
 		seg.Transparency = 1
 		seg.Anchored = true
 		seg.CanCollide = false
@@ -1381,7 +1381,7 @@ local function initLightningPool()
 
 	if not LightningPool.Light or not LightningPool.Light.Parent then
 		local pl = Instance.new("PointLight")
-		pl.Name = "_Endoris_BoltLight"
+		pl.Name = "_Tempo_BoltLight"
 		pl.Brightness = 0
 		pl.Range = 60
 		pl.Shadows = false
@@ -1528,7 +1528,7 @@ local function restoreOriginalLighting()
 	State.CloudsEnabled = false
 	State.StormLightningEnabled = false
 
-	destroyAllEndorisLightingEffects()
+	destroyAllTempoLightingEffects()
 	setNativeLightingChildrenSuppressed(false)
 	restoreOriginalClouds()
 
@@ -1797,7 +1797,7 @@ local function syncSnowHaze(activeSnow)
 	if activeSnow and not State.AtmoEnabled and not State.NoFog then
 		if not SnowHazeEffect or not SnowHazeEffect.Parent then
 			local atmo = Instance.new("Atmosphere")
-			atmo.Name = "_Endoris_SnowHaze"
+			atmo.Name = "_Tempo_SnowHaze"
 			atmo.Density = 0.26
 			atmo.Haze = 1.55
 			atmo.Glare = 0.12
@@ -1823,7 +1823,7 @@ local function syncWeatherEngine()
 
 	if not WeatherBox or not WeatherBox.Parent then
 		local part = Instance.new("Part")
-		part.Name = "_Endoris_WeatherField"
+		part.Name = "_Tempo_WeatherField"
 		part.Anchored = true
 		part.CanCollide = false
 		part.CanTouch = false
@@ -1835,7 +1835,7 @@ local function syncWeatherEngine()
 		part.Parent = Workspace
 
 		local pe = Instance.new("ParticleEmitter")
-		pe.Name = "_Endoris_WeatherEmitter"
+		pe.Name = "_Tempo_WeatherEmitter"
 		pe.LockedToPart = false
 		pe.Parent = part
 
@@ -1961,7 +1961,7 @@ local function applySeasonMapPaint(season)
 	local holeFolder = mapFolder:FindFirstChild("Hole")
 
 	for _, part in ipairs(mapFolder:GetDescendants()) do
-		if not part:IsA("BasePart") or string.find(part.Name, "^_Endoris_") then
+		if not part:IsA("BasePart") or string.find(part.Name, "^_Tempo_") then
 			continue
 		end
 		if isInsideAncestor(part, oceanFolder) or isInsideAncestor(part, holeFolder) then
@@ -2299,7 +2299,7 @@ local function applyNonSwimmableWater()
 	end
 
 	for _, desc in ipairs(ocean:GetDescendants()) do
-		if not desc:IsA("BasePart") or string.find(desc.Name, "^_Endoris_") then
+		if not desc:IsA("BasePart") or string.find(desc.Name, "^_Tempo_") then
 			continue
 		end
 		if SavedOceanCollide[desc] == nil then
@@ -2405,17 +2405,17 @@ local function applyDynamicTerrainWater()
 		local halfZ = part.Size.Z * 0.5
 
 		local att0 = Instance.new("Attachment")
-		att0.Name = "_Endoris_WaterWaveAtt0"
+		att0.Name = "_Tempo_WaterWaveAtt0"
 		att0.Position = Vector3.new(0, halfY + 0.08, -halfZ)
 		att0.Parent = part
 
 		local att1 = Instance.new("Attachment")
-		att1.Name = "_Endoris_WaterWaveAtt1"
+		att1.Name = "_Tempo_WaterWaveAtt1"
 		att1.Position = Vector3.new(0, halfY + 0.08, halfZ)
 		att1.Parent = part
 
 		local beam = Instance.new("Beam")
-		beam.Name = "_Endoris_WaterWaveBeam"
+		beam.Name = "_Tempo_WaterWaveBeam"
 		beam.Attachment0 = att0
 		beam.Attachment1 = att1
 		beam.Width0 = math.clamp(part.Size.X, 2, 60)
@@ -2480,7 +2480,7 @@ local function spawnGrabSnapBurst(burstPos)
 	local burstCol = State.GrabRainbow and Color3.fromHSV((tick() * 0.25 * State.GrabRainbowSpeed) % 1, 0.88, 1) or State.GrabColor1
 
 	local sphere = Instance.new("Part")
-	sphere.Name = "_Endoris_GrabSnapSphere"
+	sphere.Name = "_Tempo_GrabSnapSphere"
 	sphere.Shape = Enum.PartType.Ball
 	sphere.Material = Enum.Material.Neon
 	sphere.Color = burstCol
@@ -2502,7 +2502,7 @@ local function spawnGrabSnapBurst(burstPos)
 	Debris:AddItem(sphere, 0.25)
 
 	local emitterHost = Instance.new("Part")
-	emitterHost.Name = "_Endoris_GrabSnapHost"
+	emitterHost.Name = "_Tempo_GrabSnapHost"
 	emitterHost.Anchored = true
 	emitterHost.CanCollide = false
 	emitterHost.CanTouch = false
@@ -2515,7 +2515,7 @@ local function spawnGrabSnapBurst(burstPos)
 	emitterHost.Parent = Workspace
 
 	local emitter = Instance.new("ParticleEmitter")
-	emitter.Name = "_Endoris_GrabSnapSparks"
+	emitter.Name = "_Tempo_GrabSnapSparks"
 	emitter.Texture = "rbxassetid://243098098"
 	emitter.Rate = 0
 	emitter.Color = ColorSequence.new(burstCol, State.GrabColor2)
@@ -2620,10 +2620,10 @@ local function getHandAttachment(char)
 	if not limb or not limb:IsA("BasePart") then
 		return nil
 	end
-	local att = limb:FindFirstChild("_Endoris_HandBeamAtt")
+	local att = limb:FindFirstChild("_Tempo_HandBeamAtt")
 	if not att then
 		att = Instance.new("Attachment")
-		att.Name = "_Endoris_HandBeamAtt"
+		att.Name = "_Tempo_HandBeamAtt"
 		att.Position = Vector3.new(0, -0.85, 0)
 		att.Parent = limb
 		trackInst(att)
@@ -2736,7 +2736,7 @@ local function bindGrabPartsModel(model)
 		-- Сфера и свет в точке захвата
 		if grabPart and State.GrabOrb then
 			local orb = Instance.new("Part")
-			orb.Name = "_Endoris_GrabOrb"
+			orb.Name = "_Tempo_GrabOrb"
 			orb.Shape = Enum.PartType.Ball
 			orb.Material = Enum.Material.Neon
 			orb.Size = Vector3.new(State.GrabOrbSize, State.GrabOrbSize, State.GrabOrbSize)
@@ -2754,7 +2754,7 @@ local function bindGrabPartsModel(model)
 
 			if State.GrabPointLight then
 				local pl = Instance.new("PointLight")
-				pl.Name = "_Endoris_GrabLight"
+				pl.Name = "_Tempo_GrabLight"
 				pl.Color = State.GrabColor1
 				pl.Brightness = 2.2
 				pl.Range = 14
@@ -2766,7 +2766,7 @@ local function bindGrabPartsModel(model)
 
 		if grabPart and State.GrabSparks then
 			local pe = Instance.new("ParticleEmitter")
-			pe.Name = "_Endoris_GrabSparks"
+			pe.Name = "_Tempo_GrabSparks"
 			pe.Texture = "rbxassetid://243098098"
 			pe.Rate = 32
 			pe.Speed = NumberRange.new(3, 8)
@@ -2784,12 +2784,12 @@ local function bindGrabPartsModel(model)
 
 		if State.Grab3DEffect then
 			local folder = Instance.new("Folder")
-			folder.Name = "_Endoris_GrabLinks"
+			folder.Name = "_Tempo_GrabLinks"
 			folder.Parent = Workspace
 			ActiveGrabFX.LinksFolder = trackInst(folder)
 			for i = 1, 10 do
 				local link = Instance.new("Part")
-				link.Name = "_Endoris_Link" .. i
+				link.Name = "_Tempo_Link" .. i
 				link.Anchored = true
 				link.CanCollide = false
 				link.CanTouch = false
@@ -2911,7 +2911,7 @@ local function stepGrabVisuals(now)
 			if targetAdornee then
 				if not ActiveGrabFX.TargetHL or not ActiveGrabFX.TargetHL.Parent then
 					local hl = Instance.new("Highlight")
-					hl.Name = "_Endoris_GrabTargetHL"
+					hl.Name = "_Tempo_GrabTargetHL"
 					hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 					hl.Parent = AdornFolder
 					ActiveGrabFX.TargetHL = trackInst(hl)
@@ -3025,7 +3025,7 @@ local function applySelfChams()
 
 	local mat = Enum.Material[State.SelfChamsMaterial] or Enum.Material.ForceField
 	for _, d in ipairs(char:GetDescendants()) do
-		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and not string.find(d.Name, "^_Endoris_") then
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and not string.find(d.Name, "^_Tempo_") then
 			if not CosmeticObjects.SavedSelfParts[d] then
 				CosmeticObjects.SavedSelfParts[d] = {
 					Material = d.Material,
@@ -3070,7 +3070,7 @@ local function rebuildCosmetics()
 	local needFolder = State.WingsEnabled or State.HaloEnabled or State.ChinaHatEnabled or State.OrbsEnabled
 	if needFolder then
 		local folder = Instance.new("Folder")
-		folder.Name = "_Endoris_Cosmetics"
+		folder.Name = "_Tempo_Cosmetics"
 		folder.Parent = Workspace
 		CosmeticObjects.Folder = trackInst(folder)
 
@@ -3080,7 +3080,7 @@ local function rebuildCosmetics()
 			for side = -1, 1, 2 do
 				local list = (side == -1) and CosmeticObjects.WingsLeft or CosmeticObjects.WingsRight
 				for i = 1, feathers do
-					local f = makeCosmeticPart("_Endoris_WingFeather", folder)
+					local f = makeCosmeticPart("_Tempo_WingFeather", folder)
 					f.Transparency = 0.12 + i * 0.04
 					local mesh = Instance.new("SpecialMesh")
 					if State.WingsStyle == "Бабочка (Butterfly)" then
@@ -3098,14 +3098,14 @@ local function rebuildCosmetics()
 		if State.HaloEnabled then
 			local segments = 16
 			for i = 1, segments do
-				local seg = makeCosmeticPart("_Endoris_HaloSeg", folder)
+				local seg = makeCosmeticPart("_Tempo_HaloSeg", folder)
 				seg.Size = Vector3.new(0.12, 0.12, 0.34)
 				seg.Transparency = 0.1
 				table.insert(CosmeticObjects.HaloParts, seg)
 			end
 			if State.HaloStyle == "Двойной нимб" or State.HaloStyle == "Звёздная корона" then
 				for i = 1, 8 do
-					local gem = makeCosmeticPart("_Endoris_HaloGem", folder)
+					local gem = makeCosmeticPart("_Tempo_HaloGem", folder)
 					gem.Size = Vector3.new(0.18, 0.32, 0.18)
 					gem.Transparency = 0.05
 					table.insert(CosmeticObjects.HaloParts, gem)
@@ -3115,7 +3115,7 @@ local function rebuildCosmetics()
 
 		-- China Hat
 		if State.ChinaHatEnabled and head then
-			local hat = makeCosmeticPart("_Endoris_ChinaHat", folder)
+			local hat = makeCosmeticPart("_Tempo_ChinaHat", folder)
 			hat.Size = Vector3.new(1, 1, 1)
 			hat.Transparency = State.ChinaHatTransparency
 			local mesh = Instance.new("SpecialMesh")
@@ -3128,7 +3128,7 @@ local function rebuildCosmetics()
 		-- Орбитальные сферы
 		if State.OrbsEnabled then
 			for i = 1, State.OrbsCount do
-				local orb = makeCosmeticPart("_Endoris_Orb", folder)
+				local orb = makeCosmeticPart("_Tempo_Orb", folder)
 				orb.Shape = Enum.PartType.Ball
 				orb.Size = Vector3.new(0.42, 0.42, 0.42)
 				orb.Transparency = 0.1
@@ -3158,7 +3158,7 @@ local function rebuildCosmetics()
 	-- Аура частиц на персонаже
 	if State.AuraEnabled then
 		local pe = Instance.new("ParticleEmitter")
-		pe.Name = "_Endoris_CharAura"
+		pe.Name = "_Tempo_CharAura"
 		local auraTextures = {
 			["Космические искры"] = "rbxassetid://243098098",
 			["Лепестки сакуры"] = "rbxassetid://6060542021",
@@ -3197,15 +3197,15 @@ local function rebuildCosmetics()
 		for _, limb in ipairs(limbs) do
 			if limb and limb:IsA("BasePart") then
 				local a0 = Instance.new("Attachment")
-				a0.Name = "_Endoris_TrailA0"
+				a0.Name = "_Tempo_TrailA0"
 				a0.Position = Vector3.new(0, 0.45, 0)
 				a0.Parent = limb
 				local a1 = Instance.new("Attachment")
-				a1.Name = "_Endoris_TrailA1"
+				a1.Name = "_Tempo_TrailA1"
 				a1.Position = Vector3.new(0, -0.45, 0)
 				a1.Parent = limb
 				local tr = Instance.new("Trail")
-				tr.Name = "_Endoris_BodyTrail"
+				tr.Name = "_Tempo_BodyTrail"
 				tr.Attachment0 = a0
 				tr.Attachment1 = a1
 				tr.Lifetime = State.TrailLifetime
@@ -3231,7 +3231,7 @@ local function spawnJumpShockwave(position, color)
 	if not State.JumpWaveEnabled then
 		return
 	end
-	local ring = makeCosmeticPart("_Endoris_JumpWave", Workspace)
+	local ring = makeCosmeticPart("_Tempo_JumpWave", Workspace)
 	ring.Shape = Enum.PartType.Cylinder
 	ring.Color = color
 	ring.Size = Vector3.new(0.12, 1.2, 1.2)
@@ -3266,7 +3266,7 @@ local function spawnJumpRing(position)
 	local radius = math.clamp(State.RingRadius, 1.0, 20.0)
 
 	local ring = Instance.new("Part")
-	ring.Name = "_Endoris_JumpRing"
+	ring.Name = "_Tempo_JumpRing"
 	ring.Shape = Enum.PartType.Cylinder
 	ring.Anchored = true
 	ring.CanCollide = false
@@ -3327,7 +3327,7 @@ local function stepGhostTrail(dt, now)
 	GhostSpawnAccum = 0
 
 	local ghost = Instance.new("Part")
-	ghost.Name = "_Endoris_GhostTrail"
+	ghost.Name = "_Tempo_GhostTrail"
 	ghost.Anchored = true
 	ghost.CanCollide = false
 	ghost.CanTouch = false
@@ -3550,7 +3550,7 @@ local PlayerVisuals = {}
 local FriendCache = {}
 local PCLDCache = {}
 local AdornFolder = Instance.new("Folder")
-AdornFolder.Name = "_Endoris_Adornments"
+AdornFolder.Name = "_Tempo_Adornments"
 AdornFolder.Parent = SafeGuiParent
 trackInst(AdornFolder)
 
@@ -3624,7 +3624,7 @@ local function stepPlayerAndPCLDVisuals(now)
 					if State.ChamsEnabled then
 						if not entry.Highlight or not entry.Highlight.Parent then
 							local hl = Instance.new("Highlight")
-							hl.Name = "_Endoris_PlayerHL"
+							hl.Name = "_Tempo_PlayerHL"
 							hl.Parent = AdornFolder
 							entry.Highlight = trackInst(hl)
 						end
@@ -3642,7 +3642,7 @@ local function stepPlayerAndPCLDVisuals(now)
 					if State.NametagsEnabled and head then
 						if not entry.Billboard or not entry.Billboard.Parent then
 							local bb = Instance.new("BillboardGui")
-							bb.Name = "_Endoris_Nametag"
+							bb.Name = "_Tempo_Nametag"
 							bb.Size = UDim2.new(0, 170, 0, 34)
 							bb.StudsOffset = Vector3.new(0, 2.8, 0)
 							bb.AlwaysOnTop = true
@@ -3691,13 +3691,13 @@ local function stepPlayerAndPCLDVisuals(now)
 	else
 		for _, obj in ipairs(Workspace:GetChildren()) do
 			if obj:IsA("BasePart") and obj.Name == "PlayerCharacterLocationDetector" and not PCLDCache[obj] then
-				local sp = makeCosmeticPart("_Endoris_PCLDSmooth", Workspace)
+				local sp = makeCosmeticPart("_Tempo_PCLDSmooth", Workspace)
 				sp.Transparency = 1
 				sp.Size = obj.Size
 				sp.CFrame = obj.CFrame
 
 				local box = Instance.new("BoxHandleAdornment")
-				box.Name = "_Endoris_PCLDBox"
+				box.Name = "_Tempo_PCLDBox"
 				box.Adornee = sp
 				box.AlwaysOnTop = true
 				box.ZIndex = 6
@@ -3774,7 +3774,7 @@ do
 		if not inst or not inst.Parent then
 			return nil
 		end
-		if string.find(inst.Name, "^_Endoris_") then
+		if string.find(inst.Name, "^_Tempo_") then
 			return nil
 		end
 		local lower = string.lower(inst.Name)
@@ -3804,7 +3804,7 @@ do
 		end
 
 		local hl = Instance.new("Highlight")
-		hl.Name = "_Endoris_PalletHL"
+		hl.Name = "_Tempo_PalletHL"
 		hl.Adornee = target
 		hl.FillColor = State.CosmeticColor1
 		hl.FillTransparency = 0.9
@@ -3814,17 +3814,17 @@ do
 		hl.Parent = AdornFolder
 
 		local a0 = Instance.new("Attachment")
-		a0.Name = "_Endoris_PalletAtt0"
+		a0.Name = "_Tempo_PalletAtt0"
 		a0.Position = Vector3.new(0, 0, -math.max(0.8, basePart.Size.Z * 0.4))
 		a0.Parent = basePart
 
 		local a1 = Instance.new("Attachment")
-		a1.Name = "_Endoris_PalletAtt1"
+		a1.Name = "_Tempo_PalletAtt1"
 		a1.Position = Vector3.new(0, 0, math.max(0.8, basePart.Size.Z * 0.4))
 		a1.Parent = basePart
 
 		local tr = Instance.new("Trail")
-		tr.Name = "_Endoris_PalletTrail"
+		tr.Name = "_Tempo_PalletTrail"
 		tr.Attachment0 = a0
 		tr.Attachment1 = a1
 		tr.Lifetime = 0.35
@@ -3902,10 +3902,10 @@ do
 end
 
 -- ============================================================================
--- 11. МОДУЛЬ КАМЕРЫ, ПРИЦЕЛА И ENDORIS GLASS HUD (OVERLAY)
+-- 11. МОДУЛЬ КАМЕРЫ, ПРИЦЕЛА И TEMPO GLASS HUD (OVERLAY)
 -- ============================================================================
 local OverlayGui = Instance.new("ScreenGui")
-OverlayGui.Name = "_Endoris_OverlayGui"
+OverlayGui.Name = "_Tempo_OverlayGui"
 OverlayGui.IgnoreGuiInset = true
 OverlayGui.ResetOnSpawn = false
 OverlayGui.DisplayOrder = 99990
@@ -4012,9 +4012,9 @@ local function updateScreenSpaceShaders()
 	end
 end
 
--- Стеклянная Ватермарка (Endoris Glass HUD)
+-- Стеклянная Ватермарка (Tempo Glass HUD)
 local HUDFrame = Instance.new("Frame")
-HUDFrame.Name = "EndorisHUD"
+HUDFrame.Name = "TempoHUD"
 HUDFrame.AnchorPoint = Vector2.new(1, 0)
 HUDFrame.Position = UDim2.new(1, -18, 0, 16)
 HUDFrame.Size = UDim2.new(0, 420, 0, 34)
@@ -4061,7 +4061,7 @@ HUDLabel.Font = Enum.Font.GothamSemibold
 HUDLabel.TextSize = 13
 HUDLabel.TextColor3 = Color3.fromRGB(240, 243, 255)
 HUDLabel.TextXAlignment = Enum.TextXAlignment.Left
-HUDLabel.Text = "Endoris Visuals  •  FTAP"
+HUDLabel.Text = "Tempo Visuals  •  FTAP"
 HUDLabel.Parent = HUDFrame
 
 local function updateHUDPosition()
@@ -4191,7 +4191,7 @@ local function applyFPSBoost(enabled)
 	if enabled then
 		Lighting.GlobalShadows = false
 		for _, d in ipairs(Workspace:GetDescendants()) do
-			if d:IsA("BasePart") and not string.find(d.Name, "^_Endoris_") then
+			if d:IsA("BasePart") and not string.find(d.Name, "^_Tempo_") then
 				if d.Material ~= Enum.Material.SmoothPlastic and d.Material ~= Enum.Material.Neon and d.Material ~= Enum.Material.ForceField then
 					SavedFPSParts[d] = d.Material
 					d.Material = Enum.Material.SmoothPlastic
@@ -4266,7 +4266,7 @@ local function stepRagdollBlurQoL()
 				continue
 			end
 			for _, child in ipairs(container:GetChildren()) do
-				if child:IsA("BlurEffect") and not string.find(child.Name, "^_Endoris_") then
+				if child:IsA("BlurEffect") and not string.find(child.Name, "^_Tempo_") then
 					if not SavedRagdollBlurs[child] then
 						SavedRagdollBlurs[child] = {
 							Size = child.Size,
@@ -4294,7 +4294,7 @@ local function createSpeedLinesUI()
 		return SpeedLinesUI
 	end
 
-	local existingGui = SafeGuiParent and SafeGuiParent:FindFirstChild("_Endoris_SpeedLinesGui")
+	local existingGui = SafeGuiParent and SafeGuiParent:FindFirstChild("_Tempo_SpeedLinesGui")
 	if existingGui then
 		local existingImg = existingGui:FindFirstChild("SpeedLinesImage")
 		if existingImg and existingImg:IsA("ImageLabel") then
@@ -4305,7 +4305,7 @@ local function createSpeedLinesUI()
 	end
 
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "_Endoris_SpeedLinesGui"
+	gui.Name = "_Tempo_SpeedLinesGui"
 	gui.IgnoreGuiInset = true
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 99985
@@ -4341,7 +4341,7 @@ local function handleCameraAndSpeedInputBegan(input, gameProcessedEvent)
 		State.SpeedLinesActive = not State.SpeedLinesActive
 		createSpeedLinesUI()
 		pushLiveUIValue("SpeedLinesActive", State.SpeedLinesActive)
-		print("[Endoris] Speed Lines: " .. tostring(State.SpeedLinesActive))
+		print("[Tempo] Speed Lines: " .. tostring(State.SpeedLinesActive))
 		pcall(function()
 			if WindUI and WindUI.Notify then
 				WindUI:Notify({
@@ -4531,7 +4531,7 @@ do
 		if dist < 150 then
 			if not VoidColorCorrection or not VoidColorCorrection.Parent then
 				local cc = Instance.new("ColorCorrectionEffect")
-				cc.Name = "_Endoris_VoidCC"
+				cc.Name = "_Tempo_VoidCC"
 				cc.Saturation = 0
 				cc.TintColor = Color3.new(1, 1, 1)
 				cc.Parent = Lighting
@@ -4548,7 +4548,7 @@ do
 			if dist < 50 then
 				if not VoidBlurEffect or not VoidBlurEffect.Parent then
 					local bl = Instance.new("BlurEffect")
-					bl.Name = "_Endoris_VoidBlur"
+					bl.Name = "_Tempo_VoidBlur"
 					bl.Size = 0
 					bl.Parent = Lighting
 					VoidBlurEffect = trackInst(bl)
@@ -4650,7 +4650,7 @@ local function updateCameraAndVisuals(dt)
 			local clockStr = os.date("%H:%M")
 			local gameTag = IsFTAP and "FTAP" or "Roblox"
 			HUDLabel.Text = string.format(
-				"Endoris Visuals  │  %s  │  %d FPS  │  %d ms  │  %s  │  %s",
+				"Tempo Visuals  │  %s  │  %d FPS  │  %d ms  │  %s  │  %s",
 				gameTag,
 				FPSCounter,
 				pingMs,
@@ -4707,7 +4707,7 @@ local function updateCameraAndVisuals(dt)
 		if hum and hrp and hum.MoveDirection and hum.MoveDirection.Magnitude > 0.1 and hum.FloorMaterial ~= Enum.Material.Air then
 			LastFootstepAt = now
 			local stepCol = State.CosmeticRainbow and Color3.fromHSV((now * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
-			local rip = makeCosmeticPart("_Endoris_FootstepRipple", Workspace)
+			local rip = makeCosmeticPart("_Tempo_FootstepRipple", Workspace)
 			rip.Shape = Enum.PartType.Cylinder
 			rip.Color = stepCol
 			rip.Size = Vector3.new(0.06, 0.65, 0.65)
@@ -4797,8 +4797,8 @@ local function updateCameraAndVisuals(dt)
 				mb.Size = mb.Size + (targetBlur - mb.Size) * 0.28
 			end
 			LastCameraLook = look
-		elseif EndorisEffects.MotionBlur then
-			EndorisEffects.MotionBlur.Enabled = false
+		elseif TempoEffects.MotionBlur then
+			TempoEffects.MotionBlur.Enabled = false
 			LastCameraLook = nil
 		end
 
@@ -6708,7 +6708,7 @@ end
 		end
 		local snap = { parts = {} }
 		for _, d in ipairs(model:GetDescendants()) do
-			if d:IsA("BasePart") and not string.find(d.Name, "^_Endoris_") then
+			if d:IsA("BasePart") and not string.find(d.Name, "^_Tempo_") then
 				snap.parts[d] = { Color = d.Color, Transparency = d.Transparency }
 			end
 		end
@@ -6767,7 +6767,7 @@ end
 
 		local mainPart = nil
 		for _, d in ipairs(model:GetDescendants()) do
-			if d:IsA("BasePart") and not string.find(d.Name, "^_Endoris_") then
+			if d:IsA("BasePart") and not string.find(d.Name, "^_Tempo_") then
 				local orig = snap.parts[d]
 				if not orig then
 					orig = { Color = d.Color, Transparency = d.Transparency }
@@ -7372,11 +7372,11 @@ end)()
 -- 13. ПОСТРОЕНИЕ ОКНА И ВКЛАДОК WINDUI
 -- ============================================================================
 local Window = WindUI:CreateWindow({
-	Title = "Endoris Visuals",
-	Author = "FTAP Visual Suite • EndorisUltimate",
-	Folder = "EndorisVisuals",
+	Title = "Tempo Visuals",
+	Author = "FTAP Visual Suite • Tempo Edition",
+	Folder = "TempoVisuals",
 	Icon = "lucide:sparkles",
-	Theme = "Endoris Aurora",
+	Theme = "Tempo Aurora",
 	Size = UDim2.fromOffset(680, 500),
 	Transparent = true,
 	Resizable = true,
@@ -7390,7 +7390,7 @@ local Window = WindUI:CreateWindow({
 	},
 
 	OpenButton = {
-		Title = "Endoris Visuals",
+		Title = "Tempo Visuals",
 		Icon = "lucide:sparkles",
 		CornerRadius = UDim.new(1, 0),
 		StrokeThickness = 2,
@@ -7500,6 +7500,231 @@ local Tabs = {
 	}),
 }
 
+-- Фикс багов выпадающего списка WindUI (тоггл по кнопке + закрытие при выборе элемента)
+;(function()
+	local activeCloseFn = nil
+
+	local function createPatchedDropdown(container, origDropdown, cfg)
+		cfg = cfg or {}
+		local isMulti = (cfg.Multi == true)
+		local origCallback = cfg.Callback
+		local initializing = true
+		local refreshing = false
+		local stateToken = 0
+		local dd = nil
+		local ui = nil
+		local listFrame = nil
+		local innerMenu = nil
+		local hookedTabs = setmetatable({}, { __mode = "k" })
+
+		local function forceCloseList()
+			stateToken += 1
+			if activeCloseFn == forceCloseList then
+				activeCloseFn = nil
+			end
+			if type(dd) == "table" then
+				dd.Opened = false
+			end
+			if listFrame then
+				listFrame.Visible = false
+				pcall(function()
+					listFrame.Active = false
+				end)
+			end
+			if innerMenu and innerMenu ~= listFrame then
+				innerMenu.Visible = false
+			end
+			if ui and ui.Dropdown then
+				pcall(function()
+					for _, desc in ipairs(ui.Dropdown:GetDescendants()) do
+						if desc:IsA("ImageLabel") and desc.Rotation ~= 0 then
+							desc.Rotation = 0
+						end
+					end
+				end)
+			end
+		end
+
+		local patchedCfg = {}
+		for k, v in pairs(cfg) do
+			patchedCfg[k] = v
+		end
+		patchedCfg.Callback = function(...)
+			if not isMulti and not initializing and not refreshing then
+				if listFrame then
+					listFrame.Visible = false
+				end
+				forceCloseList()
+			end
+			if type(origCallback) == "function" then
+				return origCallback(...)
+			end
+		end
+
+		dd = origDropdown(container, patchedCfg)
+		initializing = false
+
+		if type(dd) ~= "table" then
+			return dd
+		end
+
+		ui = type(dd.UIElements) == "table" and dd.UIElements or nil
+		listFrame = ui and (ui.MenuCanvas or ui.Menu) or nil
+		innerMenu = ui and ui.Menu or nil
+
+		local function bindItemButtons()
+			if type(dd.Tabs) ~= "table" then
+				return
+			end
+			for _, tabEntry in pairs(dd.Tabs) do
+				local tabBtn = type(tabEntry) == "table"
+					and type(tabEntry.UIElements) == "table"
+					and tabEntry.UIElements.TabItem
+				if tabBtn and not hookedTabs[tabBtn] then
+					hookedTabs[tabBtn] = true
+					pcall(function()
+						tabBtn.MouseButton1Click:Connect(function()
+							if not isMulti then
+								if listFrame then
+									listFrame.Visible = false
+								end
+								forceCloseList()
+								task.defer(forceCloseList)
+							end
+						end)
+					end)
+				end
+			end
+		end
+
+		local menuMod = type(dd.DropdownMenu) == "table" and dd.DropdownMenu or nil
+		local origOpen = (menuMod and menuMod.Open) or dd.Open
+		local origRefresh = (menuMod and menuMod.Refresh) or dd.Refresh
+
+		local function toggledOpen(self, ...)
+			if dd.Locked then
+				return
+			end
+			-- При клике на кнопку выбора: listFrame.Visible = not listFrame.Visible
+			local nextVisible
+			if listFrame then
+				nextVisible = not listFrame.Visible
+			else
+				nextVisible = not (dd.Opened == true)
+			end
+
+			if not nextVisible then
+				if listFrame then
+					listFrame.Visible = false
+				end
+				forceCloseList()
+				return
+			end
+
+			if activeCloseFn and activeCloseFn ~= forceCloseList then
+				pcall(activeCloseFn)
+			end
+			activeCloseFn = forceCloseList
+
+			stateToken += 1
+			local tok = stateToken
+			if type(origOpen) == "function" then
+				origOpen(menuMod or self or dd, ...)
+			end
+			dd.Opened = true
+			if listFrame then
+				listFrame.Visible = true
+				pcall(function()
+					listFrame.Active = true
+				end)
+			end
+			if innerMenu then
+				innerMenu.Visible = true
+			end
+
+			task.delay(0.12, function()
+				if stateToken ~= tok then
+					dd.Opened = false
+					if listFrame then
+						listFrame.Visible = false
+					end
+				end
+			end)
+		end
+
+		local function immediateClose()
+			if listFrame then
+				listFrame.Visible = false
+			end
+			forceCloseList()
+		end
+
+		local function wrappedRefresh(self, ...)
+			refreshing = true
+			local ok, res = pcall(function(...)
+				if type(origRefresh) == "function" then
+					return origRefresh(menuMod or self or dd, ...)
+				end
+				return nil
+			end, ...)
+			refreshing = false
+			bindItemButtons()
+			forceCloseList()
+			if not ok then
+				error(res)
+			end
+			return res
+		end
+
+		if menuMod then
+			menuMod.Open = toggledOpen
+			menuMod.Close = immediateClose
+			if type(origRefresh) == "function" then
+				menuMod.Refresh = wrappedRefresh
+			end
+		end
+		dd.Open = toggledOpen
+		dd.Close = immediateClose
+		if type(origRefresh) == "function" then
+			dd.Refresh = wrappedRefresh
+		end
+
+		bindItemButtons()
+		return dd
+	end
+
+	local patchedContainers = setmetatable({}, { __mode = "k" })
+	local function patchContainerDropdowns(container)
+		if type(container) ~= "table" or patchedContainers[container] then
+			return container
+		end
+		patchedContainers[container] = true
+
+		if type(container.Dropdown) == "function" then
+			local origDropdown = container.Dropdown
+			container.Dropdown = function(self, cfg)
+				return createPatchedDropdown(self, origDropdown, cfg)
+			end
+		end
+
+		for _, subName in ipairs({ "Section", "Group", "HStack", "VStack" }) do
+			if type(container[subName]) == "function" then
+				local origSub = container[subName]
+				container[subName] = function(self, cfg)
+					local sub = origSub(self, cfg)
+					return patchContainerDropdowns(sub)
+				end
+			end
+		end
+
+		return container
+	end
+
+	for _, tab in pairs(Tabs) do
+		patchContainerDropdowns(tab)
+	end
+end)()
+
 local RegisteredColorpickers = {}
 local function addColorpicker(parent, cfg)
 	local el = parent:Colorpicker(cfg)
@@ -7515,14 +7740,14 @@ end
 do
 	local T = Tabs.Presets
 	T:Paragraph({
-		Title = "Коллекция атмосферных пресетов Endoris",
+		Title = "Коллекция атмосферных пресетов Tempo",
 		Desc = "Выберите готовый пресет освещения, неба и шейдеров в один клик. Все изменения полностью обратимы.",
 	})
 	T:Space()
 
 	local presetNames = {
 		"Стандарт (Сброс)",
-		"Endoris Aurora",
+		"Tempo Aurora",
 		"RTX Realistic Midday",
 		"RTX Golden Evening",
 		"Tokyowami Shader",
@@ -7581,7 +7806,7 @@ do
 	})
 
 	local quickScenes = {
-		{ Name = "Endoris Aurora", Desc = "Фирменное северное сияние и глубокие фиолетово-голубые тона", Color = "#7C3AED" },
+		{ Name = "Tempo Aurora", Desc = "Фирменное северное сияние и глубокие фиолетово-голубые тона", Color = "#7C3AED" },
 		{ Name = "RTX Realistic Midday", Desc = "Фотореалистичный день с объёмными облаками, бликами и боке", Color = "#0EA5E9" },
 		{ Name = "Tokyowami Shader", Desc = "Японский закатный шейдер с мягким блюром и тёплыми облаками", Color = "#EA580C" },
 		{ Name = "Pale Frost Shader", Desc = "Морозная северная атмосфера с густой дымкой и ярким свечением", Color = "#60A5FA" },
@@ -8251,8 +8476,8 @@ do
 		Value = { Min = 0, Max = 5000, Default = 3000 },
 		Callback = function(v)
 			State.StarCount = tonumber(v) or 3000
-			if EndorisEffects.Sky then
-				EndorisEffects.Sky.StarCount = State.StarCount
+			if TempoEffects.Sky then
+				TempoEffects.Sky.StarCount = State.StarCount
 			end
 		end,
 	})
@@ -8265,8 +8490,8 @@ do
 		Value = { Min = 0, Max = 60, Default = 18 },
 		Callback = function(v)
 			State.SunSize = tonumber(v) or 18
-			if EndorisEffects.Sky then
-				EndorisEffects.Sky.SunAngularSize = State.SunSize
+			if TempoEffects.Sky then
+				TempoEffects.Sky.SunAngularSize = State.SunSize
 			end
 		end,
 	})
@@ -10433,7 +10658,7 @@ do
 	T:Space()
 
 	local secHUD = T:Section({
-		Title = "Ватермарка Endoris HUD и Оптимизация FPS",
+		Title = "Ватермарка Tempo HUD и Оптимизация FPS",
 		Box = true,
 		BoxBorder = true,
 		Opened = true,
@@ -10441,7 +10666,7 @@ do
 
 	secHUD:Toggle({
 		Flag = "HUDEnabled",
-		Title = "Показывать оверлей Endoris HUD",
+		Title = "Показывать оверлей Tempo HUD",
 		Desc = "Стильная стеклянная панель с FPS, Пингом, Временем и Пресетом",
 		Value = true,
 		Callback = function(v)
@@ -10628,12 +10853,12 @@ local function fullDestroy()
 	pcall(function()
 		Window:Destroy()
 	end)
-	if GlobalEnv.__EndorisVisualsCleanup == fullDestroy then
-		GlobalEnv.__EndorisVisualsCleanup = nil
+	if GlobalEnv.__TempoVisualsCleanup == fullDestroy then
+		GlobalEnv.__TempoVisualsCleanup = nil
 	end
 end
 
-GlobalEnv.__EndorisVisualsCleanup = fullDestroy
+GlobalEnv.__TempoVisualsCleanup = fullDestroy
 
 -- ============================================================================
 -- ВКЛАДКА 8: НАСТРОЙКИ UI, ТЕМЫ И МЕНЕДЖЕР КОНФИГОВ
@@ -10649,9 +10874,9 @@ do
 	})
 
 	local themeList = {
-		"Endoris Aurora",
-		"Endoris Sakura",
-		"Endoris Cyber",
+		"Tempo Aurora",
+		"Tempo Sakura",
+		"Tempo Cyber",
 		"Dark",
 		"Midnight",
 		"Violet",
@@ -10672,7 +10897,7 @@ do
 		Flag = "UIThemeName",
 		Title = "Тема оформления меню",
 		Values = themeList,
-		Value = "Endoris Aurora",
+		Value = "Tempo Aurora",
 		SearchBarEnabled = true,
 		Callback = function(themeName)
 			pcall(function()
@@ -10902,7 +11127,7 @@ do
 	secManage:Space()
 
 	secManage:Button({
-		Title = "Полностью выгрузить Endoris Visuals",
+		Title = "Полностью выгрузить Tempo Visuals",
 		Icon = "lucide:power",
 		Color = Color3.fromHex("#EF4444"),
 		Justify = "Center",
@@ -10917,7 +11142,7 @@ pcall(function()
 end)
 
 WindUI:Notify({
-	Title = "Endoris Visuals загружен",
+	Title = "Tempo Visuals загружен",
 	Content = "Добро пожаловать! Нажмите RightShift для скрытия/открытия меню.",
 	Icon = "lucide:sparkles",
 	Duration = 5,
