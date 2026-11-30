@@ -1,4 +1,4 @@
-# ✦ Tempo Visuals v3.0 (Omnius Atmosphere Edition)
+# ✦ Tempo Visuals v3.0 (Atmosphere Studio Edition)
 
 Современный комбайн визуалов, живой атмосферы и QoL-эффектов для **Fling Things And People (FTAP)** в Roblox (`PlaceId: 6961824067`), построенный на базе **[WindUI](https://github.com/Footagesus/WindUI)** со стеклянным дизайном, плавной синхронизацией интерфейса (`Live UI Sync`), оптимизацией под мобильные устройства и поддержкой конфигов.
 

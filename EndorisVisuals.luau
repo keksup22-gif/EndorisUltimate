@@ -7369,7 +7369,7 @@ end
 end)()
 
 -- ============================================================================
--- 13. ПОСТРОЕНИЕ ОКНА И ВКЛАДОК WINDUI
+-- 13. ПОСТРОЕНИЕ ОКНА, СЕКЦИЙ И КОНФИГ-СИСТЕМЫ WINDUI
 -- ============================================================================
 local Window = WindUI:CreateWindow({
 	Title = "Tempo Visuals",
@@ -7377,7 +7377,7 @@ local Window = WindUI:CreateWindow({
 	Folder = "TempoVisuals",
 	Icon = "lucide:sparkles",
 	Theme = "Tempo Aurora",
-	Size = UDim2.fromOffset(680, 500),
+	Size = UDim2.fromOffset(700, 520),
 	Transparent = true,
 	Resizable = true,
 	NewElements = true,
@@ -7390,7 +7390,7 @@ local Window = WindUI:CreateWindow({
 	},
 
 	OpenButton = {
-		Title = "Tempo Visuals",
+		Title = "Tempo",
 		Icon = "lucide:sparkles",
 		CornerRadius = UDim.new(1, 0),
 		StrokeThickness = 2,
@@ -7417,82 +7417,61 @@ Window:Tag({
 })
 
 Window:Tag({
-	Title = "v3.0 • Omnius Atmosphere",
+	Title = "v3.0 • Atmosphere Studio",
 	Icon = "lucide:sparkles",
 	Color = Color3.fromHex("#7C3AED"),
 })
 
--- Секции бокового меню
-local SecAtmosphere = Window:Section({ Title = "Атмосфера и Мир" })
-local SecFTAP = Window:Section({ Title = "FTAP и Персонаж" })
-local SecSystem = Window:Section({ Title = "Камера и Система" })
+-- Группы боковой панели и вкладки
+local SecStudio = Window:Section({ Title = "Atmosphere Studio" })
+local SecGameplay = Window:Section({ Title = "Gameplay & World" })
+local SecSystem = Window:Section({ Title = "System & Configs" })
 
 local Tabs = {
-	Presets = SecAtmosphere:Tab({
-		Title = "Пресеты",
+	Presets = SecStudio:Tab({
+		Title = "Presets",
 		Icon = "lucide:wand-sparkles",
 		IconColor = Color3.fromHex("#A78BFA"),
 		IconShape = "Square",
 		Border = true,
 	}),
-	Clouds = SecAtmosphere:Tab({
-		Title = "Тучи и Облака",
-		Icon = "lucide:cloud-lightning",
-		IconColor = Color3.fromHex("#818CF8"),
-		IconShape = "Square",
-		Border = true,
-	}),
-	Shaders = SecAtmosphere:Tab({
-		Title = "Шейдеры и Небо",
+	Visuals = SecStudio:Tab({
+		Title = "Visuals",
 		Icon = "lucide:sun-moon",
 		IconColor = Color3.fromHex("#38BDF8"),
 		IconShape = "Square",
 		Border = true,
 	}),
-	World = SecAtmosphere:Tab({
-		Title = "Погода и Карта",
-		Icon = "lucide:cloud-snow",
-		IconColor = Color3.fromHex("#60A5FA"),
+	Player = SecGameplay:Tab({
+		Title = "Player",
+		Icon = "lucide:user-check",
+		IconColor = Color3.fromHex("#34D399"),
 		IconShape = "Square",
 		Border = true,
 	}),
-	Grab = SecFTAP:Tab({
-		Title = "Луч Граба",
+	MapGrab = SecGameplay:Tab({
+		Title = "Map & Grab",
 		Icon = "lucide:zap",
 		IconColor = Color3.fromHex("#F472B6"),
 		IconShape = "Square",
 		Border = true,
 	}),
-	Cosmetics = SecFTAP:Tab({
-		Title = "Косметика и Ауры",
-		Icon = "lucide:crown",
-		IconColor = Color3.fromHex("#FBBF24"),
-		IconShape = "Square",
-		Border = true,
-	}),
-	Players = SecFTAP:Tab({
-		Title = "Подсветка",
-		Icon = "lucide:users",
-		IconColor = Color3.fromHex("#34D399"),
-		IconShape = "Square",
-		Border = true,
-	}),
-	Pallets = SecFTAP:Tab({
-		Title = "Паллеты (GIF)",
-		Icon = "lucide:image",
-		IconColor = Color3.fromHex("#EC4899"),
-		IconShape = "Square",
-		Border = true,
-	}),
-	CameraHUD = SecSystem:Tab({
-		Title = "Камера и HUD",
+	CameraHUD = SecGameplay:Tab({
+		Title = "Camera & HUD",
 		Icon = "lucide:camera",
 		IconColor = Color3.fromHex("#22D3EE"),
 		IconShape = "Square",
 		Border = true,
 	}),
+	Configs = SecSystem:Tab({
+		Title = "Configs",
+		Icon = "lucide:folder-cog",
+		IconColor = Color3.fromHex("#FBBF24"),
+		IconShape = "Square",
+		Border = true,
+	}),
 	Settings = SecSystem:Tab({
-		Title = "Настройки",
+		Title = "Settings",
 		Icon = "lucide:settings",
 		IconColor = Color3.fromHex("#94A3B8"),
 		IconShape = "Square",
@@ -7500,7 +7479,33 @@ local Tabs = {
 	}),
 }
 
--- Фикс багов выпадающего списка WindUI (тоггл по кнопке + закрытие при выборе элемента)
+local RegisteredColorpickers = {}
+local RegisteredUIControls = {}
+local IsSyncingConfigUI = false
+
+local function addColorpicker(parent, cfg)
+	local origCb = cfg.Callback
+	local wrappedCfg = {}
+	for k, v in pairs(cfg) do
+		wrappedCfg[k] = v
+	end
+	if type(origCb) == "function" then
+		wrappedCfg.Callback = function(...)
+			if IsSyncingConfigUI then
+				return
+			end
+			return origCb(...)
+		end
+	end
+	local el = parent:Colorpicker(wrappedCfg)
+	if cfg.Flag then
+		RegisteredColorpickers[cfg.Flag] = { Element = el, Callback = origCb }
+		RegisteredUIControls[cfg.Flag] = { Kind = "Colorpicker", Element = el }
+	end
+	return el
+end
+
+-- Фикс выпадающего списка WindUI + регистрация UI-элементов для синхронизации Configs
 ;(function()
 	local activeCloseFn = nil
 
@@ -7556,6 +7561,9 @@ local Tabs = {
 				end
 				forceCloseList()
 			end
+			if IsSyncingConfigUI then
+				return
+			end
 			if type(origCallback) == "function" then
 				return origCallback(...)
 			end
@@ -7566,6 +7574,10 @@ local Tabs = {
 
 		if type(dd) ~= "table" then
 			return dd
+		end
+
+		if type(cfg.Flag) == "string" then
+			RegisteredUIControls[cfg.Flag] = { Kind = "Dropdown", Element = dd }
 		end
 
 		ui = type(dd.UIElements) == "table" and dd.UIElements or nil
@@ -7693,8 +7705,36 @@ local Tabs = {
 		return dd
 	end
 
+	local function wrapControlMethod(container, kind)
+		if type(container[kind]) ~= "function" then
+			return
+		end
+		local origMethod = container[kind]
+		container[kind] = function(self, cfg)
+			cfg = cfg or {}
+			local origCb = cfg.Callback
+			local wrappedCfg = {}
+			for k, v in pairs(cfg) do
+				wrappedCfg[k] = v
+			end
+			if type(origCb) == "function" then
+				wrappedCfg.Callback = function(...)
+					if IsSyncingConfigUI then
+						return
+					end
+					return origCb(...)
+				end
+			end
+			local el = origMethod(self, wrappedCfg)
+			if type(cfg.Flag) == "string" and type(el) == "table" then
+				RegisteredUIControls[cfg.Flag] = { Kind = kind, Element = el }
+			end
+			return el
+		end
+	end
+
 	local patchedContainers = setmetatable({}, { __mode = "k" })
-	local function patchContainerDropdowns(container)
+	local function patchContainer(container)
 		if type(container) ~= "table" or patchedContainers[container] then
 			return container
 		end
@@ -7707,12 +7747,16 @@ local Tabs = {
 			end
 		end
 
+		for _, ctrlKind in ipairs({ "Toggle", "Slider", "Input" }) do
+			wrapControlMethod(container, ctrlKind)
+		end
+
 		for _, subName in ipairs({ "Section", "Group", "HStack", "VStack" }) do
 			if type(container[subName]) == "function" then
 				local origSub = container[subName]
 				container[subName] = function(self, cfg)
 					local sub = origSub(self, cfg)
-					return patchContainerDropdowns(sub)
+					return patchContainer(sub)
 				end
 			end
 		end
@@ -7721,3013 +7765,12 @@ local Tabs = {
 	end
 
 	for _, tab in pairs(Tabs) do
-		patchContainerDropdowns(tab)
+		patchContainer(tab)
 	end
 end)()
 
-local RegisteredColorpickers = {}
-local function addColorpicker(parent, cfg)
-	local el = parent:Colorpicker(cfg)
-	if cfg.Flag then
-		RegisteredColorpickers[cfg.Flag] = { Element = el, Callback = cfg.Callback }
-	end
-	return el
-end
-
 -- ============================================================================
--- ВКЛАДКА 1: ПРЕСЕТЫ ОСВЕЩЕНИЯ И АТМОСФЕРЫ
--- ============================================================================
-do
-	local T = Tabs.Presets
-	T:Paragraph({
-		Title = "Коллекция атмосферных пресетов Tempo",
-		Desc = "Выберите готовый пресет освещения, неба и шейдеров в один клик. Все изменения полностью обратимы.",
-	})
-	T:Space()
-
-	local presetNames = {
-		"Стандарт (Сброс)",
-		"Tempo Aurora",
-		"RTX Realistic Midday",
-		"RTX Golden Evening",
-		"Tokyowami Shader",
-		"Pale Frost Shader",
-		"Dreamy Night Shader",
-		"Stormy Thunder",
-		"Dreamy Galaxy",
-		"Bright Day",
-		"Sunset Inari",
-		"Rainy Overcast",
-		"Desert Mirage",
-		"Sakura Blossom",
-		"Cyberpunk Night",
-		"Arctic Winter",
-		"Vaporwave 80s",
-		"Deep Nebula",
-	}
-
-	local PresetDropdown = T:Dropdown({
-		Flag = "ActivePreset",
-		Title = "Выбор пресета атмосферы",
-		Desc = "Применяет Skybox, Bloom, ColorCorrection, Atmosphere и освещение",
-		Values = presetNames,
-		Value = "Стандарт (Сброс)",
-		SearchBarEnabled = true,
-		Callback = function(selected)
-			applyPreset(selected)
-			WindUI:Notify({
-				Title = "Пресет применён",
-				Content = "Активна атмосфера: " .. tostring(selected),
-				Icon = "lucide:sparkles",
-				Duration = 3,
-			})
-		end,
-	})
-
-	T:Space()
-
-	T:Toggle({
-		Flag = "SmoothPresetTransition",
-		Title = "Плавный переход освещения (Tween)",
-		Desc = "Мягкая анимация смены яркости, времени и оттенков",
-		Value = true,
-		Callback = function(v)
-			State.SmoothPresetTransition = v
-		end,
-	})
-
-	T:Space()
-
-	local quickBox = T:Section({
-		Title = "Быстрый запуск популярных сцен",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	local quickScenes = {
-		{ Name = "Tempo Aurora", Desc = "Фирменное северное сияние и глубокие фиолетово-голубые тона", Color = "#7C3AED" },
-		{ Name = "RTX Realistic Midday", Desc = "Фотореалистичный день с объёмными облаками, бликами и боке", Color = "#0EA5E9" },
-		{ Name = "Tokyowami Shader", Desc = "Японский закатный шейдер с мягким блюром и тёплыми облаками", Color = "#EA580C" },
-		{ Name = "Pale Frost Shader", Desc = "Морозная северная атмосфера с густой дымкой и ярким свечением", Color = "#60A5FA" },
-		{ Name = "Dreamy Night Shader", Desc = "Сказочная неоновая ночь с софт-блюром и звёздным небом", Color = "#6366F1" },
-		{ Name = "Stormy Thunder", Desc = "Свинцовые грозовые тучи, мрачный контраст и молнии в небе", Color = "#475569" },
-		{ Name = "Sakura Blossom", Desc = "Весенний розовый закат в стиле цветущей сакуры", Color = "#EC4899" },
-		{ Name = "Cyberpunk Night", Desc = "Неоновая полночь с контрастными бликами", Color = "#06B6D4" },
-	}
-
-	for _, sc in ipairs(quickScenes) do
-		quickBox:Button({
-			Title = "✦  " .. sc.Name,
-			Desc = sc.Desc,
-			Color = Color3.fromHex(sc.Color),
-			Callback = function()
-				pcall(function()
-					PresetDropdown:Select(sc.Name)
-				end)
-				applyPreset(sc.Name)
-			end,
-		})
-		quickBox:Space()
-	end
-
-	T:Space()
-	T:Button({
-		Title = "Сбросить освещение к стандарту FTAP",
-		Icon = "lucide:rotate-ccw",
-		Justify = "Center",
-		Callback = function()
-			pcall(function()
-				PresetDropdown:Select("Стандарт (Сброс)")
-			end)
-			restoreOriginalLighting()
-			WindUI:Notify({
-				Title = "Освещение сброшено",
-				Content = "Восстановлены стандартные настройки карты FTAP",
-				Icon = "lucide:check",
-				Duration = 3,
-			})
-		end,
-	})
-end
-
--- ============================================================================
--- ВКЛАДКА 1B: ОБЪЁМНЫЕ 3D-ТУЧИ, ВЕТЕР, МОРЕ ОБЛАКОВ И ГРОЗА
--- ============================================================================
-do
-	local T = Tabs.Clouds
-
-	local secClouds = T:Section({
-		Title = "Настраиваемые Объёмные 3D-Тучи (Terrain.Clouds)",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secClouds:Toggle({
-		Flag = "CloudsEnabled",
-		Title = "Включить кастомные объёмные тучи",
-		Desc = "Создаёт настоящие 3D raymarched облака и тучи в небе FTAP",
-		Value = false,
-		Callback = function(v)
-			State.CloudsEnabled = v
-			syncCloudsEngine()
-		end,
-	})
-	secClouds:Space()
-
-	secClouds:Toggle({
-		Flag = "CloudsHideAll",
-		Title = "Полностью скрыть все облака в небе",
-		Value = false,
-		Callback = function(v)
-			State.CloudsHideAll = v
-			syncCloudsEngine()
-		end,
-	})
-	secClouds:Space()
-
-	local cloudCoverSlider, cloudDensitySlider, cloudWindSlider
-	local cloudColorPicker
-
-	secClouds:Dropdown({
-		Flag = "CloudsPreset",
-		Title = "Готовый пресет туч",
-		Values = {
-			"Лёгкие перистые (Wispy)",
-			"Пушистые кучевые (Cumulus)",
-			"Грозовые свинцовые тучи (Storm)",
-			"Кровавый закат (Crimson Sunset)",
-			"Сахарная вата (Cotton Candy)",
-			"Северное сияние (Aurora Mist)",
-			"Токсичный смог (Acid Fog)",
-			"Густой оверкаст (Heavy Overcast)",
-		},
-		Value = "Пушистые кучевые (Cumulus)",
-		Callback = function(presetName)
-			State.CloudsPreset = presetName
-			local cp = CLOUD_PRESETS[presetName]
-			if cp then
-				State.CloudsCover = cp.Cover
-				State.CloudsDensity = cp.Density
-				State.CloudsColor = cp.Color
-				State.CloudsWindSpeed = cp.Wind
-				pcall(function()
-					if cloudCoverSlider then cloudCoverSlider:Set(cp.Cover) end
-					if cloudDensitySlider then cloudDensitySlider:Set(cp.Density) end
-					if cloudWindSlider then cloudWindSlider:Set(cp.Wind) end
-					if cloudColorPicker then cloudColorPicker:Set(cp.Color) end
-				end)
-				syncCloudsEngine()
-				if State.LowCloudsEnabled then
-					syncLowCloudsLayer()
-				end
-			end
-		end,
-	})
-	secClouds:Space()
-
-	cloudCoverSlider = secClouds:Slider({
-		Flag = "CloudsCover",
-		Title = "Покрытие неба тучами (Cloud Cover)",
-		Desc = "От редких облаков (0.2) до сплошного грозового фронта (0.98)",
-		Step = 0.02,
-		Value = { Min = 0, Max = 1, Default = 0.62 },
-		Callback = function(v)
-			State.CloudsCover = tonumber(v) or 0.62
-			syncCloudsEngine()
-		end,
-	})
-	secClouds:Space()
-
-	cloudDensitySlider = secClouds:Slider({
-		Flag = "CloudsDensity",
-		Title = "Плотность и тяжесть туч (Density)",
-		Step = 0.02,
-		Value = { Min = 0, Max = 1, Default = 0.55 },
-		Callback = function(v)
-			State.CloudsDensity = tonumber(v) or 0.55
-			syncCloudsEngine()
-		end,
-	})
-	secClouds:Space()
-
-	cloudColorPicker = addColorpicker(secClouds, {
-		Flag = "CloudsColor",
-		Title = "Цвет туч и облаков",
-		Default = State.CloudsColor,
-		Callback = function(c)
-			State.CloudsColor = c
-			syncCloudsEngine()
-			if State.LowCloudsEnabled then
-				syncLowCloudsLayer()
-			end
-		end,
-	})
-	secClouds:Space()
-
-	secClouds:Toggle({
-		Flag = "CloudsDynamicTint",
-		Title = "Авто-окраска туч по солнцу (Рассвет / Закат / Ночь)",
-		Desc = "Плавная смена оттенка облаков в зависимости от времени суток",
-		Value = false,
-		Callback = function(v)
-			State.CloudsDynamicTint = v
-			if not v then
-				syncCloudsEngine()
-			end
-		end,
-	})
-	secClouds:Space()
-
-	secClouds:Toggle({
-		Flag = "CloudsRainbow",
-		Title = "Радужный перелив туч (Rainbow Clouds)",
-		Value = false,
-		Callback = function(v)
-			State.CloudsRainbow = v
-			if not v then
-				syncCloudsEngine()
-			end
-		end,
-	})
-	secClouds:Space()
-
-	secClouds:Slider({
-		Flag = "CloudsRainbowSpeed",
-		Title = "Скорость радужного перелива туч",
-		Step = 0.1,
-		Value = { Min = 0.2, Max = 3.5, Default = 0.8 },
-		Callback = function(v)
-			State.CloudsRainbowSpeed = tonumber(v) or 0.8
-		end,
-	})
-
-	T:Space()
-
-	local secWind = T:Section({
-		Title = "Движение туч по небу, Море облаков и Гроза",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	cloudWindSlider = secWind:Slider({
-		Flag = "CloudsWindSpeed",
-		Title = "Скорость плывущих туч (GlobalWind)",
-		Step = 1,
-		Value = { Min = 0, Max = 80, Default = 14 },
-		Callback = function(v)
-			State.CloudsWindSpeed = tonumber(v) or 14
-			syncCloudsEngine()
-			if State.LowCloudsEnabled then
-				syncLowCloudsLayer()
-			end
-		end,
-	})
-	secWind:Space()
-
-	secWind:Slider({
-		Flag = "CloudsWindAngle",
-		Title = "Направление движения туч (Градусы)",
-		Step = 5,
-		Value = { Min = 0, Max = 360, Default = 45 },
-		Callback = function(v)
-			State.CloudsWindAngle = tonumber(v) or 45
-			syncCloudsEngine()
-			if State.LowCloudsEnabled then
-				syncLowCloudsLayer()
-			end
-		end,
-	})
-	secWind:Space()
-	secWind:Divider()
-	secWind:Space()
-
-	secWind:Toggle({
-		Flag = "LowCloudsEnabled",
-		Title = "Низкая облачность / Море облаков у земли",
-		Desc = "Объёмный клубящийся туман на выбранной высоте карты FTAP",
-		Value = false,
-		Callback = function(v)
-			State.LowCloudsEnabled = v
-			syncLowCloudsLayer()
-		end,
-	})
-	secWind:Space()
-
-	secWind:Slider({
-		Flag = "LowCloudsHeight",
-		Title = "Высота слоя низких облаков (Y)",
-		Step = 2,
-		Value = { Min = -10, Max = 140, Default = 2 },
-		Callback = function(v)
-			State.LowCloudsHeight = tonumber(v) or 2
-		end,
-	})
-	secWind:Space()
-
-	secWind:Slider({
-		Flag = "LowCloudsOpacity",
-		Title = "Густота низких облаков",
-		Step = 0.05,
-		Value = { Min = 0.1, Max = 0.85, Default = 0.45 },
-		Callback = function(v)
-			State.LowCloudsOpacity = tonumber(v) or 0.45
-			syncLowCloudsLayer()
-		end,
-	})
-	secWind:Space()
-	secWind:Divider()
-	secWind:Space()
-
-	secWind:Toggle({
-		Flag = "StormLightningEnabled",
-		Title = "Грозовые молнии и вспышки в тучах",
-		Desc = "Реалистичные 3D-разряды молний в небе с отблеском света",
-		Value = false,
-		Callback = function(v)
-			State.StormLightningEnabled = v
-		end,
-	})
-	secWind:Space()
-
-	secWind:Slider({
-		Flag = "StormLightningRate",
-		Title = "Интенсивность грозы (частота молний)",
-		Step = 1,
-		Value = { Min = 1, Max = 10, Default = 5 },
-		Callback = function(v)
-			State.StormLightningRate = tonumber(v) or 5
-		end,
-	})
-	secWind:Space()
-
-	secWind:Button({
-		Title = "⚡  Создать разряд молнии прямо сейчас",
-		Justify = "Center",
-		Callback = function()
-			if Workspace.CurrentCamera then
-				spawnSkyLightningBolt(Workspace.CurrentCamera.CFrame.Position)
-			end
-		end,
-	})
-end
-
--- ============================================================================
--- ВКЛАДКА 2: ШЕЙДЕРЫ И НЕБО (LIGHTING & POST-PROCESSING STUDIO)
--- ============================================================================
-do
-	local T = Tabs.Shaders
-
-	local secLight = T:Section({
-		Title = "Базовое освещение и Время суток",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secLight:Toggle({
-		Flag = "CustomLighting",
-		Title = "Ручное управление освещением",
-		Desc = "Позволяет тонко настраивать свет и время суток вручную",
-		Value = false,
-		Callback = function(v)
-			State.CustomLighting = v
-			if v then
-				syncLightingProperties(false)
-			elseif State.ActivePreset == "Стандарт (Сброс)" then
-				restoreOriginalLighting()
-			end
-		end,
-	})
-	secLight:Space()
-
-	secLight:Toggle({
-		Flag = "Fullbright",
-		Title = "Fullbright (Полная яркость без теней)",
-		Value = false,
-		Callback = function(v)
-			State.Fullbright = v
-			if v then
-				syncLightingProperties(false)
-			else
-				if State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)" then
-					syncLightingProperties(false)
-				else
-					restoreOriginalLighting()
-				end
-			end
-		end,
-	})
-	secLight:Space()
-
-	secLight:Toggle({
-		Flag = "NoFog",
-		Title = "Убрать туман (No Fog)",
-		Value = false,
-		Callback = function(v)
-			State.NoFog = v
-			Lighting.FogEnd = v and 1000000 or OriginalLighting.FogEnd
-		end,
-	})
-	secLight:Space()
-
-	secLight:Toggle({
-		Flag = "GlobalShadows",
-		Title = "Глобальные тени (Global Shadows)",
-		Value = State.GlobalShadows,
-		Callback = function(v)
-			State.GlobalShadows = v
-			Lighting.GlobalShadows = v
-		end,
-	})
-	secLight:Space()
-
-	LiveUIRefs.ClockTime = secLight:Slider({
-		Flag = "ClockTime",
-		Title = "Время суток (ClockTime)",
-		Step = 0.1,
-		Value = { Min = 0, Max = 24, Default = math.floor(State.ClockTime * 10) / 10 },
-		Callback = function(v)
-			if IsSyncingLiveUI then
-				return
-			end
-			State.ClockTime = tonumber(v) or 14
-			if State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)" or State.TimeCycleEnabled then
-				Lighting.ClockTime = State.ClockTime
-			end
-		end,
-	})
-	secLight:Space()
-
-	secLight:Toggle({
-		Flag = "TimeCycleEnabled",
-		Title = "Живой 24ч цикл окружения (Omnius Real-Time)",
-		Desc = "Плавная смена Утра, Дня, Заката и Ночи с интерполяцией цветов и света",
-		Value = false,
-		Callback = function(v)
-			State.TimeCycleEnabled = v
-			if not v and not State.CustomLighting then
-				restoreOriginalLighting()
-			end
-		end,
-	})
-	secLight:Space()
-
-	secLight:Slider({
-		Flag = "TimeCycleLength",
-		Title = "Длительность полного 24ч круга (минуты)",
-		Step = 1,
-		Value = { Min = 1, Max = 30, Default = 10 },
-		Callback = function(v)
-			State.TimeCycleLength = tonumber(v) or 10
-		end,
-	})
-	secLight:Space()
-
-	secLight:Toggle({
-		Flag = "TimeCycle",
-		Title = "Быстрый таймлапс времени (Simple Cycle)",
-		Desc = "Ускоренное вращение солнца без перекраски Ambient",
-		Value = false,
-		Callback = function(v)
-			State.TimeCycle = v
-		end,
-	})
-	secLight:Space()
-
-	secLight:Slider({
-		Flag = "TimeCycleSpeed",
-		Title = "Скорость таймлапса",
-		Step = 0.1,
-		Value = { Min = 0.1, Max = 5.0, Default = 0.5 },
-		Callback = function(v)
-			State.TimeCycleSpeed = tonumber(v) or 0.5
-		end,
-	})
-	secLight:Space()
-
-	LiveUIRefs.Brightness = secLight:Slider({
-		Flag = "Brightness",
-		Title = "Яркость солнца (Brightness)",
-		Step = 0.1,
-		Value = { Min = 0, Max = 8, Default = 2.0 },
-		Callback = function(v)
-			if IsSyncingLiveUI then
-				return
-			end
-			State.Brightness = tonumber(v) or 2
-			if State.CustomLighting then
-				Lighting.Brightness = State.Brightness
-			end
-		end,
-	})
-	secLight:Space()
-
-	LiveUIRefs.Exposure = secLight:Slider({
-		Flag = "Exposure",
-		Title = "Экспозиция (Exposure)",
-		Step = 0.05,
-		Value = { Min = -2, Max = 2, Default = 0 },
-		Callback = function(v)
-			if IsSyncingLiveUI then
-				return
-			end
-			State.Exposure = tonumber(v) or 0
-			if State.CustomLighting then
-				Lighting.ExposureCompensation = State.Exposure
-			end
-		end,
-	})
-	secLight:Space()
-
-	secLight:Slider({
-		Flag = "ShadowSoftness",
-		Title = "Мягкость теней",
-		Step = 0.05,
-		Value = { Min = 0, Max = 1, Default = 0.2 },
-		Callback = function(v)
-			State.ShadowSoftness = tonumber(v) or 0.2
-			if State.CustomLighting then
-				Lighting.ShadowSoftness = State.ShadowSoftness
-			end
-		end,
-	})
-	secLight:Space()
-
-	secLight:Dropdown({
-		Flag = "LightingTech",
-		Title = "Технология рендера теней и света (RTX Engine)",
-		Desc = "Future включает динамические локальные тени и глянцевые блики",
-		Values = {
-			"Стандарт игры",
-			"Future (RTX Свет и Блики)",
-			"ShadowMap (Чёткие тени)",
-			"Voxel (Мягкий свет)",
-			"Compatibility (Макс. FPS)",
-		},
-		Value = "Стандарт игры",
-		Callback = function(v)
-			State.LightingTech = v
-			applyLightingTechnology(v)
-		end,
-	})
-	secLight:Space()
-
-	secLight:Slider({
-		Flag = "EnvDiffuse",
-		Title = "Отражение неба на объектах (Diffuse PBR)",
-		Step = 0.05,
-		Value = { Min = 0, Max = 1, Default = 0.5 },
-		Callback = function(v)
-			State.EnvDiffuse = tonumber(v) or 0.5
-			Lighting.EnvironmentDiffuseScale = State.EnvDiffuse
-		end,
-	})
-	secLight:Space()
-
-	secLight:Slider({
-		Flag = "EnvSpecular",
-		Title = "Зеркальные блики поверхностей (Specular PBR)",
-		Step = 0.05,
-		Value = { Min = 0, Max = 1, Default = 0.5 },
-		Callback = function(v)
-			State.EnvSpecular = tonumber(v) or 0.5
-			Lighting.EnvironmentSpecularScale = State.EnvSpecular
-		end,
-	})
-	secLight:Space()
-
-	secLight:Toggle({
-		Flag = "WetMapEnabled",
-		Title = "Шейдер мокрой карты / RTX-отражений (Wet Surfaces)",
-		Desc = "Дороги и поверхности FTAP красиво отражают небо, тучи и неон",
-		Value = false,
-		Callback = function(v)
-			State.WetMapEnabled = v
-			applyWetMapShader()
-		end,
-	})
-	secLight:Space()
-
-	secLight:Slider({
-		Flag = "WetMapReflectance",
-		Title = "Сила глянцевых отражений карты",
-		Step = 0.02,
-		Value = { Min = 0.04, Max = 0.65, Default = 0.28 },
-		Callback = function(v)
-			State.WetMapReflectance = tonumber(v) or 0.28
-			if State.WetMapEnabled then
-				applyWetMapShader()
-			end
-		end,
-	})
-	secLight:Space()
-
-	addColorpicker(secLight, {
-		Flag = "AmbientColor",
-		Title = "Цвет внутренних теней (Ambient)",
-		Default = State.Ambient,
-		Callback = function(c)
-			State.Ambient = c
-			if State.CustomLighting then
-				Lighting.Ambient = c
-			end
-		end,
-	})
-	secLight:Space()
-
-	addColorpicker(secLight, {
-		Flag = "OutdoorAmbientColor",
-		Title = "Уличный рассеянный свет (OutdoorAmbient)",
-		Default = State.OutdoorAmbient,
-		Callback = function(c)
-			State.OutdoorAmbient = c
-			if State.CustomLighting then
-				Lighting.OutdoorAmbient = c
-			end
-		end,
-	})
-	secLight:Space()
-
-	addColorpicker(secLight, {
-		Flag = "ColorShiftTop",
-		Title = "Верхний солнечный оттенок (ColorShift Top)",
-		Default = State.ColorShiftTop,
-		Callback = function(c)
-			State.ColorShiftTop = c
-			if State.CustomLighting then
-				Lighting.ColorShift_Top = c
-			end
-		end,
-	})
-
-	T:Space()
-
-	-- Секция Неба (Skybox)
-	local secSky = T:Section({
-		Title = "Небо и Звёзды (Custom Skybox)",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secSky:Toggle({
-		Flag = "CustomSky",
-		Title = "Включить кастомное небо",
-		Value = false,
-		Callback = function(v)
-			State.CustomSky = v
-			applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
-			if not v and State.ActivePreset == "Стандарт (Сброс)" then
-				setNativeLightingChildrenSuppressed(false)
-			end
-		end,
-	})
-	secSky:Space()
-
-	secSky:Dropdown({
-		Flag = "SkyPreset",
-		Title = "Текстура неба (Skybox)",
-		Values = {
-			"Dreamy Galaxy",
-			"Clear Day",
-			"Overcast Rain",
-			"Evening Clouds",
-			"Nebula Space",
-			"Pink Galaxy",
-			"Blue Space",
-			"Cloudy Soft",
-			"Sunset Horizon",
-			"Purple Void",
-			"Starry Night",
-		},
-		Value = "Dreamy Galaxy",
-		SearchBarEnabled = true,
-		Callback = function(v)
-			State.SkyPreset = v
-			if State.CustomSky then
-				applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
-			end
-		end,
-	})
-	secSky:Space()
-
-	secSky:Input({
-		Flag = "CustomSkyId",
-		Title = "Свой Asset ID неба (опционально)",
-		Desc = "Оставьте пустым для использования выбранного пресета",
-		Value = "",
-		Placeholder = "rbxassetid://...",
-		Callback = function(txt)
-			State.CustomSkyId = tostring(txt or "")
-			if State.CustomSky then
-				applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
-			end
-		end,
-	})
-	secSky:Space()
-
-	secSky:Slider({
-		Flag = "StarCount",
-		Title = "Количество звёзд",
-		Step = 100,
-		Value = { Min = 0, Max = 5000, Default = 3000 },
-		Callback = function(v)
-			State.StarCount = tonumber(v) or 3000
-			if TempoEffects.Sky then
-				TempoEffects.Sky.StarCount = State.StarCount
-			end
-		end,
-	})
-	secSky:Space()
-
-	secSky:Slider({
-		Flag = "SunSize",
-		Title = "Размер солнца",
-		Step = 1,
-		Value = { Min = 0, Max = 60, Default = 18 },
-		Callback = function(v)
-			State.SunSize = tonumber(v) or 18
-			if TempoEffects.Sky then
-				TempoEffects.Sky.SunAngularSize = State.SunSize
-			end
-		end,
-	})
-
-	T:Space()
-
-	-- Секция Пост-обработки (Шейдеры)
-	local secPost = T:Section({
-		Title = "Пост-обработка (Bloom, Цветокоррекция, Боке, Motion Blur)",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secPost:Toggle({
-		Flag = "BloomEnabled",
-		Title = "Свечение (Bloom Shader)",
-		Value = false,
-		Callback = function(v)
-			State.BloomEnabled = v
-			syncPostEffects()
-		end,
-	})
-	secPost:Space()
-	secPost:Slider({
-		Flag = "BloomIntensity",
-		Title = "Интенсивность Bloom",
-		Step = 0.05,
-		Value = { Min = 0, Max = 2, Default = 0.35 },
-		Callback = function(v)
-			State.BloomIntensity = tonumber(v) or 0.35
-			syncPostEffects()
-		end,
-	})
-	secPost:Space()
-	secPost:Slider({
-		Flag = "BloomSize",
-		Title = "Радиус свечения Bloom",
-		Step = 1,
-		Value = { Min = 4, Max = 100, Default = 36 },
-		Callback = function(v)
-			State.BloomSize = tonumber(v) or 36
-			syncPostEffects()
-		end,
-	})
-	secPost:Space()
-	secPost:Slider({
-		Flag = "BloomThreshold",
-		Title = "Порог яркости Bloom",
-		Step = 0.05,
-		Value = { Min = 0, Max = 2, Default = 0.8 },
-		Callback = function(v)
-			State.BloomThreshold = tonumber(v) or 0.8
-			syncPostEffects()
-		end,
-	})
-
-	secPost:Space()
-	secPost:Divider()
-	secPost:Space()
-
-	secPost:Toggle({
-		Flag = "CCEnabled",
-		Title = "Цветокоррекция (ColorCorrection)",
-		Value = false,
-		Callback = function(v)
-			State.CCEnabled = v
-			syncPostEffects()
-		end,
-	})
-	secPost:Space()
-	secPost:Slider({
-		Flag = "CCSaturation",
-		Title = "Насыщенность (Saturation)",
-		Step = 0.05,
-		Value = { Min = -1, Max = 1.5, Default = 0.15 },
-		Callback = function(v)
-			State.CCSaturation = tonumber(v) or 0.15
-			syncPostEffects()
-		end,
-	})
-	secPost:Space()
-	secPost:Slider({
-		Flag = "CCContrast",
-		Title = "Контрастность (Contrast)",
-		Step = 0.05,
-		Value = { Min = -0.5, Max = 1, Default = 0.1 },
-		Callback = function(v)
-			State.CCContrast = tonumber(v) or 0.1
-			syncPostEffects()
-		end,
-	})
-	secPost:Space()
-	addColorpicker(secPost, {
-		Flag = "CCTint",
-		Title = "Цветовой фильтр экрана (Tint)",
-		Default = State.CCTint,
-		Callback = function(c)
-			State.CCTint = c
-			syncPostEffects()
-		end,
-	})
-
-	secPost:Space()
-	secPost:Divider()
-	secPost:Space()
-
-	secPost:Toggle({
-		Flag = "AtmoEnabled",
-		Title = "Атмосферная дымка (Atmosphere)",
-		Value = false,
-		Callback = function(v)
-			State.AtmoEnabled = v
-			syncPostEffects()
-		end,
-	})
-	secPost:Space()
-	secPost:Slider({
-		Flag = "AtmoDensity",
-		Title = "Плотность дымки (Density)",
-		Step = 0.02,
-		Value = { Min = 0, Max = 0.9, Default = 0.3 },
-		Callback = function(v)
-			State.AtmoDensity = tonumber(v) or 0.3
-			syncPostEffects()
-		end,
-	})
-	secPost:Space()
-	addColorpicker(secPost, {
-		Flag = "AtmoColor",
-		Title = "Цвет горизонта (Atmosphere Color)",
-		Default = State.AtmoColor,
-		Callback = function(c)
-			State.AtmoColor = c
-			syncPostEffects()
-		end,
-	})
-
-	secPost:Space()
-	secPost:Divider()
-	secPost:Space()
-
-	secPost:Toggle({
-		Flag = "DOFEnabled",
-		Title = "Размытие дальнего плана (Depth of Field)",
-		Value = false,
-		Callback = function(v)
-			State.DOFEnabled = v
-			syncPostEffects()
-		end,
-	})
-	secPost:Space()
-	secPost:Slider({
-		Flag = "DOFFocusDistance",
-		Title = "Дистанция фокуса",
-		Step = 1,
-		Value = { Min = 5, Max = 150, Default = 35 },
-		Callback = function(v)
-			State.DOFFocusDistance = tonumber(v) or 35
-			syncPostEffects()
-		end,
-	})
-	secPost:Space()
-	secPost:Slider({
-		Flag = "DOFFarIntensity",
-		Title = "Сила размытия фона",
-		Step = 0.02,
-		Value = { Min = 0, Max = 1, Default = 0.22 },
-		Callback = function(v)
-			State.DOFFarIntensity = tonumber(v) or 0.22
-			syncPostEffects()
-		end,
-	})
-
-	secPost:Space()
-	secPost:Divider()
-	secPost:Space()
-
-	secPost:Toggle({
-		Flag = "SunRaysEnabled",
-		Title = "Солнечные лучи (SunRays)",
-		Value = false,
-		Callback = function(v)
-			State.SunRaysEnabled = v
-			syncPostEffects()
-		end,
-	})
-	secPost:Space()
-	secPost:Slider({
-		Flag = "SunRaysIntensity",
-		Title = "Яркость лучей солнца",
-		Step = 0.02,
-		Value = { Min = 0, Max = 0.5, Default = 0.08 },
-		Callback = function(v)
-			State.SunRaysIntensity = tonumber(v) or 0.08
-			syncPostEffects()
-		end,
-	})
-
-	secPost:Space()
-	secPost:Divider()
-	secPost:Space()
-
-	secPost:Toggle({
-		Flag = "MotionBlurEnabled",
-		Title = "Кинематографичный Motion Blur",
-		Desc = "Плавное размытие при резких поворотах камеры",
-		Value = false,
-		Callback = function(v)
-			State.MotionBlurEnabled = v
-		end,
-	})
-	secPost:Space()
-	secPost:Slider({
-		Flag = "MotionBlurStrength",
-		Title = "Сила Motion Blur",
-		Step = 0.5,
-		Value = { Min = 1, Max = 18, Default = 6 },
-		Callback = function(v)
-			State.MotionBlurStrength = tonumber(v) or 6
-		end,
-	})
-
-	secPost:Space()
-	secPost:Divider()
-	secPost:Space()
-
-	secPost:Toggle({
-		Flag = "SoftBlurEnabled",
-		Title = "Мягкий Dreamy-блюр кадра (Soft Blur Shader)",
-		Desc = "Придаёт картинке мягкое кинематографичное свечение",
-		Value = false,
-		Callback = function(v)
-			State.SoftBlurEnabled = v
-			syncPostEffects()
-		end,
-	})
-	secPost:Space()
-
-	secPost:Slider({
-		Flag = "SoftBlurSize",
-		Title = "Радиус Soft Blur",
-		Step = 0.5,
-		Value = { Min = 0.5, Max = 12, Default = 3 },
-		Callback = function(v)
-			State.SoftBlurSize = tonumber(v) or 3
-			syncPostEffects()
-		end,
-	})
-
-	secPost:Space()
-	secPost:Divider()
-	secPost:Space()
-
-	secPost:Toggle({
-		Flag = "VignetteEnabled",
-		Title = "Кинематографичная Виньетка по краям (Vignette)",
-		Value = false,
-		Callback = function(v)
-			State.VignetteEnabled = v
-			updateScreenSpaceShaders()
-		end,
-	})
-	secPost:Space()
-
-	secPost:Slider({
-		Flag = "VignetteIntensity",
-		Title = "Интенсивность затемнения краёв",
-		Step = 0.05,
-		Value = { Min = 0.1, Max = 0.9, Default = 0.45 },
-		Callback = function(v)
-			State.VignetteIntensity = tonumber(v) or 0.45
-			updateScreenSpaceShaders()
-		end,
-	})
-	secPost:Space()
-
-	secPost:Toggle({
-		Flag = "ScreenFilterEnabled",
-		Title = "Художественный экранный фильтр (Film Grade)",
-		Value = false,
-		Callback = function(v)
-			State.ScreenFilterEnabled = v
-			updateScreenSpaceShaders()
-		end,
-	})
-	secPost:Space()
-
-	secPost:Dropdown({
-		Flag = "ScreenFilterStyle",
-		Title = "Стиль экранного фильтра",
-		Values = {
-			"Warm Vintage",
-			"Cold Nord",
-			"VHS Cyber",
-			"Sakura Glow",
-			"Emerald Matrix",
-		},
-		Value = "Warm Vintage",
-		Callback = function(v)
-			State.ScreenFilterStyle = v
-			updateScreenSpaceShaders()
-		end,
-	})
-	secPost:Space()
-
-	secPost:Slider({
-		Flag = "ScreenFilterAlpha",
-		Title = "Насыщенность экранного фильтра",
-		Step = 0.02,
-		Value = { Min = 0.04, Max = 0.36, Default = 0.14 },
-		Callback = function(v)
-			State.ScreenFilterAlpha = tonumber(v) or 0.14
-			updateScreenSpaceShaders()
-		end,
-	})
-end
-
--- ============================================================================
--- ВКЛАДКА 3: ПОГОДА И КАРТА FTAP
--- ============================================================================
-do
-	local T = Tabs.World
-
-	local secEnv = T:Section({
-		Title = "Живое Окружение: Сезоны и Авто-Погода (Omnius Engine)",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secEnv:Toggle({
-		Flag = "SeasonsEnabled",
-		Title = "Включить сезонную перекраску карты",
-		Desc = "Окрашивает траву, листву и дороги под выбранный сезон без затрагивания океана и ямы",
-		Value = false,
-		Callback = function(v)
-			State.SeasonsEnabled = v
-			applySeasonMapPaint(State.CurrentSeason)
-			if v and State.AutoWeather then
-				syncSeasonAutoWeather()
-			end
-		end,
-	})
-	secEnv:Space()
-
-	LiveUIRefs.CurrentSeason = secEnv:Dropdown({
-		Flag = "CurrentSeason",
-		Title = "Текущий сезон (Season)",
-		Values = { "Winter", "Spring", "Summer", "Autumn" },
-		Value = "Winter",
-		Callback = function(v)
-			if IsSyncingLiveUI then
-				return
-			end
-			State.CurrentSeason = v
-			if State.SeasonsEnabled or State.AutoSeasonCycle then
-				applySeasonMapPaint(v)
-			end
-			if State.AutoWeather then
-				syncSeasonAutoWeather()
-			end
-		end,
-	})
-	secEnv:Space()
-
-	secEnv:Toggle({
-		Flag = "AutoSeasonCycle",
-		Title = "Автоматическая смена сезонов",
-		Desc = "Плавно чередует Весну → Лето → Осень → Зиму",
-		Value = false,
-		Callback = function(v)
-			State.AutoSeasonCycle = v
-			SeasonTimerAccum = 0
-			applySeasonMapPaint(State.CurrentSeason)
-			if v and State.AutoWeather then
-				syncSeasonAutoWeather()
-			end
-		end,
-	})
-	secEnv:Space()
-
-	secEnv:Toggle({
-		Flag = "AutoWeather",
-		Title = "Авто-погода по сезону (Dynamic Weather)",
-		Desc = "Зима = Снег, Осень = Дождь, Весна = Сакура, Лето = Ясно / Светлячки ночью",
-		Value = true,
-		Callback = function(v)
-			State.AutoWeather = v
-			if v and (State.SeasonsEnabled or State.AutoSeasonCycle) then
-				syncSeasonAutoWeather()
-			end
-		end,
-	})
-	secEnv:Space()
-
-	secEnv:Dropdown({
-		Flag = "WeatherQuality",
-		Title = "Качество частиц и эффектов (Оптимизация мобилок)",
-		Values = { "Low", "Balanced", "High" },
-		Value = "Balanced",
-		Callback = function(v)
-			State.WeatherQuality = v
-			syncWeatherEngine()
-		end,
-	})
-
-	T:Space()
-
-	local secWeather = T:Section({
-		Title = "3D Погодные эффекты вокруг камеры",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	LiveUIRefs.WeatherEnabled = secWeather:Toggle({
-		Flag = "WeatherEnabled",
-		Title = "Включить 3D-погоду",
-		Desc = "Объёмные частицы без коллизий, следующие за камерой",
-		Value = false,
-		Callback = function(v)
-			if IsSyncingLiveUI then
-				return
-			end
-			State.WeatherEnabled = v
-			syncWeatherEngine()
-		end,
-	})
-	secWeather:Space()
-
-	LiveUIRefs.WeatherType = secWeather:Dropdown({
-		Flag = "WeatherType",
-		Title = "Тип погодного эффекта",
-		Values = {
-			"Снегопад (Snow)",
-			"Метель (Blizzard)",
-			"Дождь (Rain)",
-			"Туманная морось (Fog)",
-			"Лепестки сакуры (Sakura)",
-			"Светлячки (Fireflies)",
-			"Звёздная пыль (Starlight)",
-			"Пепел / Искры (Embers)",
-		},
-		Value = "Снегопад (Snow)",
-		Callback = function(v)
-			if IsSyncingLiveUI then
-				return
-			end
-			State.WeatherType = v
-			syncWeatherEngine()
-		end,
-	})
-	secWeather:Space()
-
-	secWeather:Slider({
-		Flag = "WeatherRate",
-		Title = "Плотность осадков / частиц",
-		Step = 5,
-		Value = { Min = 15, Max = 250, Default = 85 },
-		Callback = function(v)
-			State.WeatherRate = tonumber(v) or 85
-			syncWeatherEngine()
-		end,
-	})
-	secWeather:Space()
-
-	secWeather:Slider({
-		Flag = "WeatherWind",
-		Title = "Сила бокового ветра",
-		Step = 1,
-		Value = { Min = -20, Max = 20, Default = 6 },
-		Callback = function(v)
-			State.WeatherWind = tonumber(v) or 6
-			syncWeatherEngine()
-		end,
-	})
-	secWeather:Space()
-
-	secWeather:Slider({
-		Flag = "WindSlant",
-		Title = "Наклон капель дождя (Wind Slant)",
-		Step = 1,
-		Value = { Min = -18, Max = 18, Default = 8 },
-		Callback = function(v)
-			State.WindSlant = tonumber(v) or 8
-			syncWeatherEngine()
-		end,
-	})
-	secWeather:Space()
-
-	secWeather:Slider({
-		Flag = "RainDarkness",
-		Title = "Плавное затемнение неба в дождь (Rain Darkness)",
-		Step = 0.05,
-		Value = { Min = 0, Max = 0.75, Default = 0.35 },
-		Callback = function(v)
-			State.RainDarkness = tonumber(v) or 0.35
-		end,
-	})
-	secWeather:Space()
-
-	secWeather:Toggle({
-		Flag = "WeatherAutoColor",
-		Title = "Автоматический цвет по типу погоды",
-		Value = true,
-		Callback = function(v)
-			State.WeatherAutoColor = v
-			syncWeatherEngine()
-		end,
-	})
-	secWeather:Space()
-
-	addColorpicker(secWeather, {
-		Flag = "WeatherColor",
-		Title = "Свой цвет частиц погоды",
-		Default = State.WeatherColor,
-		Callback = function(c)
-			State.WeatherColor = c
-			syncWeatherEngine()
-		end,
-	})
-
-	T:Space()
-
-	local secMap = T:Section({
-		Title = "Перекраска и Темы карты FTAP",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secMap:Dropdown({
-		Flag = "MapTheme",
-		Title = "Визуальная тема карты FTAP",
-		Desc = "Перекрашивает траву, листву и дороги с полным сохранением оригинала",
-		Values = {
-			"Оригинал (Стандарт)",
-			"Зимняя сказка (Snow)",
-			"Сакура (Cherry Blossom)",
-			"Неоновый Киберпанк (Cyber Dark)",
-			"Золотая Осень (Autumn)",
-			"Свой цвет карты (Custom)",
-		},
-		Value = "Оригинал (Стандарт)",
-		Callback = function(v)
-			State.MapTheme = v
-			applyFTAPMapTheme()
-		end,
-	})
-	secMap:Space()
-
-	addColorpicker(secMap, {
-		Flag = "MapGrassColor",
-		Title = "Свой цвет травы и листвы",
-		Default = State.MapGrassColor,
-		Callback = function(c)
-			State.MapGrassColor = c
-			if State.MapTheme == "Свой цвет карты (Custom)" then
-				applyFTAPMapTheme()
-			end
-		end,
-	})
-	secMap:Space()
-
-	addColorpicker(secMap, {
-		Flag = "MapGroundColor",
-		Title = "Свой цвет дорог и камня",
-		Default = State.MapGroundColor,
-		Callback = function(c)
-			State.MapGroundColor = c
-			if State.MapTheme == "Свой цвет карты (Custom)" then
-				applyFTAPMapTheme()
-			end
-		end,
-	})
-	secMap:Space()
-
-	secMap:Toggle({
-		Flag = "MapNeonAccents",
-		Title = "Неоновые границы участков и фонари",
-		Value = false,
-		Callback = function(v)
-			State.MapNeonAccents = v
-			updateMapNeonAccents()
-		end,
-	})
-
-	T:Space()
-
-	local secOcean = T:Section({
-		Title = "Океан и Ядовитая яма FTAP",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secOcean:Toggle({
-		Flag = "OceanCustom",
-		Title = "Кастомный Океан FTAP",
-		Value = false,
-		Callback = function(v)
-			State.OceanCustom = v
-			updateOceanVisuals()
-		end,
-	})
-	secOcean:Space()
-
-	addColorpicker(secOcean, {
-		Flag = "OceanColor",
-		Title = "Цвет воды океана",
-		Default = State.OceanColor,
-		Callback = function(c)
-			State.OceanColor = c
-			if State.OceanCustom and not State.OceanRainbow then
-				updateOceanVisuals()
-			end
-		end,
-	})
-	secOcean:Space()
-
-	secOcean:Dropdown({
-		Flag = "OceanMaterial",
-		Title = "Материал поверхности океана",
-		Values = { "Glass", "Neon", "ForceField", "SmoothPlastic", "Foil" },
-		Value = "Glass",
-		Callback = function(v)
-			State.OceanMaterial = v
-			if State.OceanCustom then
-				updateOceanVisuals()
-			end
-		end,
-	})
-	secOcean:Space()
-
-	secOcean:Toggle({
-		Flag = "OceanRainbow",
-		Title = "Радужный перелив океана",
-		Value = false,
-		Callback = function(v)
-			State.OceanRainbow = v
-			if not v and State.OceanCustom then
-				updateOceanVisuals()
-			end
-		end,
-	})
-	secOcean:Space()
-	secOcean:Divider()
-	secOcean:Space()
-
-	secOcean:Toggle({
-		Flag = "DynamicWaterEnabled",
-		Title = "Объёмная реалистичная вода с волнами (Realistic Water)",
-		Desc = "Глубокий цвет, отражения и живые Beam-гребни волн без лагов и потери коллизий",
-		Value = false,
-		Callback = function(v)
-			State.DynamicWaterEnabled = v
-			applyDynamicTerrainWater()
-		end,
-	})
-	secOcean:Space()
-
-	secOcean:Toggle({
-		Flag = "NonSwimmableWater",
-		Title = "Хождение по воде океана (Non-Swimmable Water)",
-		Desc = "Делает поверхность океана FTAP твёрдой, чтобы не проваливаться в воду",
-		Value = false,
-		Callback = function(v)
-			State.NonSwimmableWater = v
-			applyNonSwimmableWater()
-		end,
-	})
-	secOcean:Space()
-
-	secOcean:Slider({
-		Flag = "WaterWaveSize",
-		Title = "Высота морских волн",
-		Step = 0.05,
-		Value = { Min = 0, Max = 1.0, Default = 0.55 },
-		Callback = function(v)
-			State.WaterWaveSize = tonumber(v) or 0.55
-			syncTerrainWaterProps()
-		end,
-	})
-	secOcean:Space()
-
-	secOcean:Slider({
-		Flag = "WaterWaveSpeed",
-		Title = "Скорость движения волн",
-		Step = 1,
-		Value = { Min = 0, Max = 40, Default = 14 },
-		Callback = function(v)
-			State.WaterWaveSpeed = tonumber(v) or 14
-			if State.DynamicWaterEnabled then
-				applyDynamicTerrainWater()
-			else
-				syncTerrainWaterProps()
-			end
-		end,
-	})
-	secOcean:Space()
-
-	secOcean:Slider({
-		Flag = "WaterTransparency",
-		Title = "Прозрачность глубокой воды",
-		Step = 0.05,
-		Value = { Min = 0, Max = 1, Default = 0.18 },
-		Callback = function(v)
-			State.WaterTransparency = tonumber(v) or 0.18
-			if State.DynamicWaterEnabled then
-				applyDynamicTerrainWater()
-			else
-				syncTerrainWaterProps()
-			end
-		end,
-	})
-	secOcean:Space()
-
-	addColorpicker(secOcean, {
-		Flag = "WaterColor",
-		Title = "Цвет глубокой воды и волн",
-		Default = State.WaterColor,
-		Callback = function(c)
-			State.WaterColor = c
-			if State.DynamicWaterEnabled then
-				applyDynamicTerrainWater()
-			else
-				syncTerrainWaterProps()
-			end
-		end,
-	})
-	secOcean:Space()
-	secOcean:Divider()
-	secOcean:Space()
-
-	secOcean:Toggle({
-		Flag = "VoidEffectEnabled",
-		Title = "Эффект приближения к яме / бездне (Void Proximity)",
-		Desc = "Плавный фиолетовый оттенок и лёгкое размытие вблизи ямы или края карты",
-		Value = true,
-		Callback = function(v)
-			State.VoidEffectEnabled = v
-		end,
-	})
-	secOcean:Space()
-
-	secOcean:Toggle({
-		Flag = "PoisonCustom",
-		Title = "Перекрасить ядовитую яму (Poison Hole)",
-		Value = false,
-		Callback = function(v)
-			State.PoisonCustom = v
-			updatePoisonVisuals()
-		end,
-	})
-	secOcean:Space()
-
-	addColorpicker(secOcean, {
-		Flag = "PoisonColor",
-		Title = "Цвет свечения ямы",
-		Default = State.PoisonColor,
-		Callback = function(c)
-			State.PoisonColor = c
-			if State.PoisonCustom then
-				updatePoisonVisuals()
-			end
-		end,
-	})
-end
-
--- ============================================================================
--- ВКЛАДКА 4: ЛУЧ ГРАБА FTAP (GRAB BEAM CUSTOMIZER)
--- ============================================================================
-do
-	local T = Tabs.Grab
-
-	local secBeam = T:Section({
-		Title = "Визуал и Скины Луча Захвата (Grab Beam)",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secBeam:Toggle({
-		Flag = "GrabEnabled",
-		Title = "Включить кастомизацию луча граба",
-		Desc = "Заменяет цвет, текстуру, форму и эффекты луча в FTAP",
-		Value = false,
-		Callback = function(v)
-			State.GrabEnabled = v
-			if not v then
-				clearGrabFX(true)
-			elseif Workspace:FindFirstChild("GrabParts") then
-				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
-			end
-		end,
-	})
-	secBeam:Space()
-
-	secBeam:Dropdown({
-		Flag = "GrabSkin",
-		Title = "Текстура / Скин луча",
-		Values = {
-			"Default",
-			"Gamepass",
-			"Wave",
-			"Fire",
-			"Chain",
-			"Pyramid",
-			"Dots",
-			"Audio Visualizer",
-			"No Texture (Чистый неон)",
-		},
-		Value = "Default",
-		Callback = function(v)
-			State.GrabSkin = v
-		end,
-	})
-	secBeam:Space()
-
-	addColorpicker(secBeam, {
-		Flag = "GrabColor1",
-		Title = "Начальный цвет луча",
-		Default = State.GrabColor1,
-		Callback = function(c)
-			State.GrabColor1 = c
-			pushServerLineGradient(State.GrabColor1, State.GrabColor2)
-		end,
-	})
-	secBeam:Space()
-
-	addColorpicker(secBeam, {
-		Flag = "GrabColor2",
-		Title = "Конечный цвет луча (Градиент)",
-		Default = State.GrabColor2,
-		Callback = function(c)
-			State.GrabColor2 = c
-			pushServerLineGradient(State.GrabColor1, State.GrabColor2)
-		end,
-	})
-	secBeam:Space()
-
-	secBeam:Toggle({
-		Flag = "GrabRainbow",
-		Title = "Радужный перелив луча (Rainbow)",
-		Value = false,
-		Callback = function(v)
-			State.GrabRainbow = v
-		end,
-	})
-	secBeam:Space()
-
-	secBeam:Slider({
-		Flag = "GrabRainbowSpeed",
-		Title = "Скорость радуги луча",
-		Step = 0.1,
-		Value = { Min = 0.2, Max = 4.0, Default = 1.0 },
-		Callback = function(v)
-			State.GrabRainbowSpeed = tonumber(v) or 1.0
-		end,
-	})
-	secBeam:Space()
-
-	secBeam:Toggle({
-		Flag = "GrabSyncServer",
-		Title = "Синхронизация цвета с сервером (UpdateLineColors)",
-		Desc = "Передаёт 9-точечный градиент серверу при наличии поддержки",
-		Value = false,
-		Callback = function(v)
-			State.GrabSyncServer = v
-		end,
-	})
-	secBeam:Space()
-
-	secBeam:Slider({
-		Flag = "GrabWidth",
-		Title = "Толщина луча",
-		Step = 0.05,
-		Value = { Min = 0.05, Max = 2.2, Default = 0.35 },
-		Callback = function(v)
-			State.GrabWidth = tonumber(v) or 0.35
-		end,
-	})
-	secBeam:Space()
-
-	secBeam:Slider({
-		Flag = "GrabTextureSpeed",
-		Title = "Скорость движения текстуры",
-		Step = 0.2,
-		Value = { Min = 0, Max = 10, Default = 2.0 },
-		Callback = function(v)
-			State.GrabTextureSpeed = tonumber(v) or 2.0
-		end,
-	})
-	secBeam:Space()
-
-	secBeam:Slider({
-		Flag = "GrabCurve",
-		Title = "Дуга / Изгиб луча",
-		Step = 0.2,
-		Value = { Min = -5, Max = 5, Default = 0 },
-		Callback = function(v)
-			State.GrabCurve = tonumber(v) or 0
-		end,
-	})
-	secBeam:Space()
-
-	secBeam:Slider({
-		Flag = "GrabTransparency",
-		Title = "Прозрачность луча",
-		Step = 0.05,
-		Value = { Min = 0, Max = 0.95, Default = 0.05 },
-		Callback = function(v)
-			State.GrabTransparency = tonumber(v) or 0.05
-		end,
-	})
-
-	T:Space()
-
-	local secHand = T:Section({
-		Title = "Луч из руки, Звук и 3D-эффекты захвата",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secHand:Toggle({
-		Flag = "GrabHandView",
-		Title = "Реалистичный луч из руки (Hand Grab Beam)",
-		Desc = "Луч исходит прямо из ладони вашего персонажа",
-		Value = false,
-		Callback = function(v)
-			State.GrabHandView = v
-		end,
-	})
-	secHand:Space()
-
-	secHand:Dropdown({
-		Flag = "GrabHandSide",
-		Title = "Выбор руки",
-		Values = { "Правая рука", "Левая рука" },
-		Value = "Правая рука",
-		Callback = function(v)
-			State.GrabHandSide = v
-		end,
-	})
-	secHand:Space()
-
-	secHand:Dropdown({
-		Flag = "GrabSoundMode",
-		Title = "Звук луча захвата",
-		Values = { "Стандартный", "Старый (Old FTAP)", "Без звука" },
-		Value = "Стандартный",
-		Callback = function(v)
-			State.GrabSoundMode = v
-		end,
-	})
-	secHand:Space()
-	secHand:Divider()
-	secHand:Space()
-
-	secHand:Toggle({
-		Flag = "GrabSnapBurst",
-		Title = "Вспышка и искры при броске (Grab Snap Burst)",
-		Desc = "Неоновая сфера и 20 искр в точке отпускания или броска предмета",
-		Value = true,
-		Callback = function(v)
-			State.GrabSnapBurst = v
-		end,
-	})
-	secHand:Space()
-
-	secHand:Toggle({
-		Flag = "GrabOrb",
-		Title = "Пульсирующая сфера в точке захвата (Grab Orb)",
-		Value = false,
-		Callback = function(v)
-			State.GrabOrb = v
-			if Workspace:FindFirstChild("GrabParts") then
-				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
-			end
-		end,
-	})
-	secHand:Space()
-
-	secHand:Slider({
-		Flag = "GrabOrbSize",
-		Title = "Размер сферы захвата",
-		Step = 0.1,
-		Value = { Min = 0.4, Max = 3.0, Default = 1.1 },
-		Callback = function(v)
-			State.GrabOrbSize = tonumber(v) or 1.1
-		end,
-	})
-	secHand:Space()
-
-	secHand:Toggle({
-		Flag = "GrabPointLight",
-		Title = "Динамическое освещение вокруг сферы",
-		Value = true,
-		Callback = function(v)
-			State.GrabPointLight = v
-		end,
-	})
-	secHand:Space()
-
-	secHand:Toggle({
-		Flag = "GrabSparks",
-		Title = "Искры в точке захвата",
-		Value = false,
-		Callback = function(v)
-			State.GrabSparks = v
-			if Workspace:FindFirstChild("GrabParts") then
-				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
-			end
-		end,
-	})
-	secHand:Space()
-
-	secHand:Toggle({
-		Flag = "Grab3DEffect",
-		Title = "3D-геометрия вдоль луча захвата",
-		Value = false,
-		Callback = function(v)
-			State.Grab3DEffect = v
-			if Workspace:FindFirstChild("GrabParts") then
-				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
-			end
-		end,
-	})
-	secHand:Space()
-
-	secHand:Dropdown({
-		Flag = "Grab3DStyle",
-		Title = "Стиль 3D-эффекта луча",
-		Values = {
-			"Энергетические кольца",
-			"Цепь (3D Chain)",
-			"Двойная спираль (DNA Helix)",
-		},
-		Value = "Энергетические кольца",
-		Callback = function(v)
-			State.Grab3DStyle = v
-		end,
-	})
-	secHand:Space()
-
-	secHand:Toggle({
-		Flag = "GrabTargetHighlight",
-		Title = "Неоновая обводка схваченного объекта / игрока",
-		Desc = "Подсвечивает цель, которую вы удерживаете лучом в FTAP",
-		Value = false,
-		Callback = function(v)
-			State.GrabTargetHighlight = v
-			if not v and ActiveGrabFX.TargetHL then
-				safeDestroy(ActiveGrabFX.TargetHL)
-				ActiveGrabFX.TargetHL = nil
-			end
-		end,
-	})
-end
-
--- ============================================================================
--- ВКЛАДКА 5: КОСМЕТИКА И АУРЫ ПЕРСОНАЖА
--- ============================================================================
-do
-	local T = Tabs.Cosmetics
-
-	local secPalette = T:Section({
-		Title = "Единая палитра косметики",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	addColorpicker(secPalette, {
-		Flag = "CosmeticColor1",
-		Title = "Основной цвет косметики",
-		Default = State.CosmeticColor1,
-		Callback = function(c)
-			State.CosmeticColor1 = c
-			rebuildCosmetics()
-			if State.MapNeonAccents then
-				updateMapNeonAccents()
-			end
-		end,
-	})
-	secPalette:Space()
-
-	addColorpicker(secPalette, {
-		Flag = "CosmeticColor2",
-		Title = "Дополнительный цвет (Градиент)",
-		Default = State.CosmeticColor2,
-		Callback = function(c)
-			State.CosmeticColor2 = c
-			rebuildCosmetics()
-		end,
-	})
-	secPalette:Space()
-
-	secPalette:Toggle({
-		Flag = "CosmeticRainbow",
-		Title = "Радужный режим всей косметики",
-		Value = false,
-		Callback = function(v)
-			State.CosmeticRainbow = v
-			if not v then
-				rebuildCosmetics()
-			end
-		end,
-	})
-
-	T:Space()
-
-	local secWings = T:Section({
-		Title = "Анимированные Крылья, Нимб и China Hat",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secWings:Toggle({
-		Flag = "WingsEnabled",
-		Title = "Анимированные крылья за спиной",
-		Desc = "Без коллизий и веса — не влияют на физику грабов в FTAP",
-		Value = false,
-		Callback = function(v)
-			State.WingsEnabled = v
-			rebuildCosmetics()
-		end,
-	})
-	secWings:Space()
-
-	secWings:Dropdown({
-		Flag = "WingsStyle",
-		Title = "Стиль крыльев",
-		Values = {
-			"Ангельские (Angel)",
-			"Демонические (Demon)",
-			"Кибер-неон (Cyber)",
-			"Бабочка (Butterfly)",
-		},
-		Value = "Ангельские (Angel)",
-		Callback = function(v)
-			State.WingsStyle = v
-			rebuildCosmetics()
-		end,
-	})
-	secWings:Space()
-
-	secWings:Slider({
-		Flag = "WingsScale",
-		Title = "Размах крыльев",
-		Step = 0.1,
-		Value = { Min = 0.5, Max = 2.5, Default = 1.0 },
-		Callback = function(v)
-			State.WingsScale = tonumber(v) or 1.0
-		end,
-	})
-	secWings:Space()
-
-	secWings:Slider({
-		Flag = "WingsSpeed",
-		Title = "Скорость взмахов",
-		Step = 0.2,
-		Value = { Min = 0.4, Max = 5.0, Default = 2.2 },
-		Callback = function(v)
-			State.WingsSpeed = tonumber(v) or 2.2
-		end,
-	})
-	secWings:Space()
-	secWings:Divider()
-	secWings:Space()
-
-	secWings:Toggle({
-		Flag = "HaloEnabled",
-		Title = "Парящий Нимб над головой (Halo)",
-		Value = false,
-		Callback = function(v)
-			State.HaloEnabled = v
-			rebuildCosmetics()
-		end,
-	})
-	secWings:Space()
-
-	secWings:Dropdown({
-		Flag = "HaloStyle",
-		Title = "Форма нимба",
-		Values = { "Кольцо света", "Двойной нимб", "Звёздная корона" },
-		Value = "Кольцо света",
-		Callback = function(v)
-			State.HaloStyle = v
-			rebuildCosmetics()
-		end,
-	})
-	secWings:Space()
-	secWings:Divider()
-	secWings:Space()
-
-	secWings:Toggle({
-		Flag = "ChinaHatEnabled",
-		Title = "Светящаяся конусная шляпа (China Hat)",
-		Value = false,
-		Callback = function(v)
-			State.ChinaHatEnabled = v
-			rebuildCosmetics()
-		end,
-	})
-	secWings:Space()
-
-	secWings:Slider({
-		Flag = "ChinaHatSize",
-		Title = "Размер шляпы",
-		Step = 0.1,
-		Value = { Min = 0.5, Max = 2.2, Default = 1.0 },
-		Callback = function(v)
-			State.ChinaHatSize = tonumber(v) or 1.0
-		end,
-	})
-	secWings:Space()
-
-	secWings:Slider({
-		Flag = "ChinaHatTransparency",
-		Title = "Прозрачность шляпы",
-		Step = 0.05,
-		Value = { Min = 0, Max = 0.85, Default = 0.25 },
-		Callback = function(v)
-			State.ChinaHatTransparency = tonumber(v) or 0.25
-		end,
-	})
-
-	T:Space()
-
-	local secFX = T:Section({
-		Title = "Орбиты, Ауры, Шлейфы и Материал Аватара",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secFX:Toggle({
-		Flag = "OrbsEnabled",
-		Title = "Орбитальные сферы со шлейфами",
-		Value = false,
-		Callback = function(v)
-			State.OrbsEnabled = v
-			rebuildCosmetics()
-		end,
-	})
-	secFX:Space()
-
-	secFX:Slider({
-		Flag = "OrbsCount",
-		Title = "Количество сфер",
-		Step = 1,
-		Value = { Min = 2, Max = 8, Default = 4 },
-		Callback = function(v)
-			State.OrbsCount = tonumber(v) or 4
-			if State.OrbsEnabled then
-				rebuildCosmetics()
-			end
-		end,
-	})
-	secFX:Space()
-
-	secFX:Slider({
-		Flag = "OrbsSpeed",
-		Title = "Скорость вращения орбит",
-		Step = 0.2,
-		Value = { Min = 0.4, Max = 5.0, Default = 1.8 },
-		Callback = function(v)
-			State.OrbsSpeed = tonumber(v) or 1.8
-		end,
-	})
-	secFX:Space()
-
-	secFX:Toggle({
-		Flag = "AuraEnabled",
-		Title = "Аура частиц вокруг персонажа",
-		Value = false,
-		Callback = function(v)
-			State.AuraEnabled = v
-			rebuildCosmetics()
-		end,
-	})
-	secFX:Space()
-
-	secFX:Dropdown({
-		Flag = "AuraStyle",
-		Title = "Стиль ауры",
-		Values = {
-			"Космические искры",
-			"Лепестки сакуры",
-			"Теневое пламя",
-			"Электричество",
-			"Сердечки",
-		},
-		Value = "Космические искры",
-		Callback = function(v)
-			State.AuraStyle = v
-			if State.AuraEnabled then
-				rebuildCosmetics()
-			end
-		end,
-	})
-	secFX:Space()
-
-	secFX:Toggle({
-		Flag = "TrailsEnabled",
-		Title = "Неоновые шлейфы при движении (Trails)",
-		Value = false,
-		Callback = function(v)
-			State.TrailsEnabled = v
-			rebuildCosmetics()
-		end,
-	})
-	secFX:Space()
-
-	secFX:Slider({
-		Flag = "TrailLifetime",
-		Title = "Длина шлейфа",
-		Step = 0.05,
-		Value = { Min = 0.15, Max = 2.0, Default = 0.65 },
-		Callback = function(v)
-			State.TrailLifetime = tonumber(v) or 0.65
-			if State.TrailsEnabled then
-				rebuildCosmetics()
-			end
-		end,
-	})
-	secFX:Space()
-
-	secFX:Toggle({
-		Flag = "JumpRingsEnabled",
-		Title = "Неоновые кольца прыжка и приземления (Jump Rings)",
-		Desc = "Лёгкое расширяющееся кольцо за 0.3 сек при каждом прыжке и касании земли",
-		Value = true,
-		Callback = function(v)
-			State.JumpRingsEnabled = v
-		end,
-	})
-	secFX:Space()
-
-	addColorpicker(secFX, {
-		Flag = "RingColor",
-		Title = "Цвет колец прыжка (Ring Color)",
-		Default = State.RingColor,
-		Callback = function(c)
-			State.RingColor = c
-		end,
-	})
-	secFX:Space()
-
-	secFX:Slider({
-		Flag = "RingRadius",
-		Title = "Радиус колец прыжка (Ring Radius)",
-		Step = 0.5,
-		Value = { Min = 2.0, Max = 12.0, Default = 5.5 },
-		Callback = function(v)
-			State.RingRadius = tonumber(v) or 5.5
-		end,
-	})
-	secFX:Space()
-
-	secFX:Slider({
-		Flag = "RingThickness",
-		Title = "Толщина колец прыжка (Ring Thickness)",
-		Step = 0.02,
-		Value = { Min = 0.04, Max = 0.45, Default = 0.14 },
-		Callback = function(v)
-			State.RingThickness = tonumber(v) or 0.14
-		end,
-	})
-	secFX:Space()
-
-	secFX:Toggle({
-		Flag = "GhostTrailEnabled",
-		Title = "Призрачный ForceField-шлейф при беге (Ghost Trail)",
-		Desc = "Плавный силуэт за персонажем при скорости > 15",
-		Value = false,
-		Callback = function(v)
-			State.GhostTrailEnabled = v
-		end,
-	})
-	secFX:Space()
-
-	secFX:Toggle({
-		Flag = "JumpWaveEnabled",
-		Title = "Крупная ударная волна при прыжке",
-		Value = false,
-		Callback = function(v)
-			State.JumpWaveEnabled = v
-		end,
-	})
-	secFX:Space()
-
-	secFX:Toggle({
-		Flag = "FootstepRipples",
-		Title = "Неоновые круги под ногами при ходьбе",
-		Value = false,
-		Callback = function(v)
-			State.FootstepRipples = v
-		end,
-	})
-	secFX:Space()
-	secFX:Divider()
-	secFX:Space()
-
-	secFX:Toggle({
-		Flag = "SelfChamsEnabled",
-		Title = "Свой материал аватара (Self Chams)",
-		Value = false,
-		Callback = function(v)
-			State.SelfChamsEnabled = v
-			applySelfChams()
-		end,
-	})
-	secFX:Space()
-
-	secFX:Dropdown({
-		Flag = "SelfChamsMaterial",
-		Title = "Материал персонажа",
-		Values = { "ForceField", "Neon", "Glass", "Foil" },
-		Value = "ForceField",
-		Callback = function(v)
-			State.SelfChamsMaterial = v
-			applySelfChams()
-		end,
-	})
-	secFX:Space()
-
-	secFX:Slider({
-		Flag = "SelfChamsTransparency",
-		Title = "Прозрачность аватара",
-		Step = 0.05,
-		Value = { Min = 0, Max = 0.85, Default = 0.2 },
-		Callback = function(v)
-			State.SelfChamsTransparency = tonumber(v) or 0.2
-			applySelfChams()
-		end,
-	})
-end
-
--- ============================================================================
--- ВКЛАДКА 6: ЭСТЕТИЧНАЯ ПОДСВЕТКА ИГРОКОВ И PCLD
--- ============================================================================
-do
-	local T = Tabs.Players
-
-	local secHL = T:Section({
-		Title = "Визуальная подсветка игроков (Highlights)",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secHL:Toggle({
-		Flag = "ChamsEnabled",
-		Title = "Включить подсветку игроков",
-		Value = false,
-		Callback = function(v)
-			State.ChamsEnabled = v
-		end,
-	})
-	secHL:Space()
-
-	addColorpicker(secHL, {
-		Flag = "ChamsFillColor",
-		Title = "Цвет заливки (Fill)",
-		Default = State.ChamsFillColor,
-		Callback = function(c)
-			State.ChamsFillColor = c
-		end,
-	})
-	secHL:Space()
-
-	addColorpicker(secHL, {
-		Flag = "ChamsOutlineColor",
-		Title = "Цвет контура (Outline)",
-		Default = State.ChamsOutlineColor,
-		Callback = function(c)
-			State.ChamsOutlineColor = c
-		end,
-	})
-	secHL:Space()
-
-	secHL:Toggle({
-		Flag = "ChamsHighlightFriends",
-		Title = "Выделять друзей в Roblox отдельным цветом",
-		Value = true,
-		Callback = function(v)
-			State.ChamsHighlightFriends = v
-		end,
-	})
-	secHL:Space()
-
-	addColorpicker(secHL, {
-		Flag = "ChamsFriendColor",
-		Title = "Цвет друзей",
-		Default = State.ChamsFriendColor,
-		Callback = function(c)
-			State.ChamsFriendColor = c
-		end,
-	})
-	secHL:Space()
-
-	secHL:Slider({
-		Flag = "ChamsFillTrans",
-		Title = "Прозрачность заливки",
-		Step = 0.05,
-		Value = { Min = 0, Max = 1, Default = 0.65 },
-		Callback = function(v)
-			State.ChamsFillTrans = tonumber(v) or 0.65
-		end,
-	})
-	secHL:Space()
-
-	secHL:Slider({
-		Flag = "ChamsOutlineTrans",
-		Title = "Прозрачность контура",
-		Step = 0.05,
-		Value = { Min = 0, Max = 1, Default = 0.1 },
-		Callback = function(v)
-			State.ChamsOutlineTrans = tonumber(v) or 0.1
-		end,
-	})
-	secHL:Space()
-
-	secHL:Toggle({
-		Flag = "ChamsRainbow",
-		Title = "Радужная подсветка",
-		Value = false,
-		Callback = function(v)
-			State.ChamsRainbow = v
-		end,
-	})
-	secHL:Space()
-
-	secHL:Toggle({
-		Flag = "ChamsAlwaysOnTop",
-		Title = "Отображать поверх объектов (AlwaysOnTop)",
-		Value = true,
-		Callback = function(v)
-			State.ChamsAlwaysOnTop = v
-		end,
-	})
-	secHL:Space()
-
-	secHL:Toggle({
-		Flag = "NametagsEnabled",
-		Title = "Теги над головой (Player | Дистанция + ★ Друзья)",
-		Desc = "Обновляет дистанцию в метрах и помечает друзей звездой ★",
-		Value = true,
-		Callback = function(v)
-			State.NametagsEnabled = v
-		end,
-	})
-	secHL:Space()
-
-	secHL:Toggle({
-		Flag = "PalletGlowEnabled",
-		Title = "Подсветка и неоновый шлейф паллетов (Pallet Glow)",
-		Desc = "Находит паллеты на карте FTAP и добавляет контур + лёгкий шлейф",
-		Value = true,
-		Callback = function(v)
-			State.PalletGlowEnabled = v
-			if not v then
-				clearAllPallets()
-			end
-		end,
-	})
-
-	T:Space()
-
-	local secPCLD = T:Section({
-		Title = "Индикатор серверного хитбокса FTAP (PCLD)",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secPCLD:Toggle({
-		Flag = "PCLDEnabled",
-		Title = "Плавный визуал PCLD (Location Detector)",
-		Desc = "Отображает сглаженный бокс PlayerCharacterLocationDetector в FTAP",
-		Value = false,
-		Callback = function(v)
-			State.PCLDEnabled = v
-			if not v then
-				clearAllPCLD()
-			end
-		end,
-	})
-	secPCLD:Space()
-
-	addColorpicker(secPCLD, {
-		Flag = "PCLDColor",
-		Title = "Цвет индикатора PCLD",
-		Default = State.PCLDColor,
-		Callback = function(c)
-			State.PCLDColor = c
-		end,
-	})
-	secPCLD:Space()
-
-	secPCLD:Toggle({
-		Flag = "PCLDGlow",
-		Title = "Свечение вокруг PCLD",
-		Value = true,
-		Callback = function(v)
-			State.PCLDGlow = v
-		end,
-	})
-end
-
--- ============================================================================
--- ВКЛАДКА 6B: PALLET CUSTOMIZER PRO (PNG / JPG / GIF V2)
--- ============================================================================
-do
-	local T = Tabs.Pallets
-
-	local secMain = T:Section({
-		Title = "Кастомизатор Паллет FTAP (PNG / JPG / GIF V2)",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	local statusPara = secMain:Paragraph({
-		Title = "Статус кастомизатора",
-		Desc = PalletCustomizerAPI.CanCustomAsset()
-			and "Готов: поддерживаются прямые ссылки PNG / JPG / GIF и Roblox Asset ID."
-			or "Режим Asset ID: экзекутор без writefile/getcustomasset (работают Roblox ID и rbxassetid://).",
-	})
-	secMain:Space()
-
-	PalletCustomizerAPI.SetStatusListener(function(msg, isErr)
-		pcall(function()
-			if statusPara and statusPara.SetDesc then
-				statusPara:SetDesc(msg)
-			end
-		end)
-		if isErr and WindUI and WindUI.Notify then
-			pcall(function()
-				WindUI:Notify({
-					Title = "Pallet Customizer",
-					Content = msg,
-					Icon = "lucide:alert-circle",
-					Duration = 3,
-				})
-			end)
-		end
-	end)
-
-	secMain:Toggle({
-		Flag = "PalletCustomEnabled",
-		Title = "Включить кастомизацию паллет (Pallet Customizer)",
-		Desc = "Оформляет верх, низ и 4 боковые грани паллет с полной обратимостью при выключении",
-		Value = State.PalletCustomEnabled,
-		Callback = function(v)
-			TogglePalletEnabled(v)
-		end,
-	})
-	secMain:Space()
-
-	secMain:Toggle({
-		Flag = "PalletOnlyMine",
-		Title = "Только мои паллеты (Only My Toys)",
-		Desc = "Ищет в папке <ВашНик>SpawnedInToys, иначе — во всём Workspace",
-		Value = State.PalletOnlyMine,
-		Callback = function(v)
-			State.PalletOnlyMine = v
-			if State.PalletCustomEnabled then
-				PalletCustomizerAPI.ConnectContainer()
-			end
-		end,
-	})
-	secMain:Space()
-
-	secMain:Input({
-		Flag = "PalletImageUrl",
-		Title = "Ссылка (PNG / JPG / GIF) или Roblox Asset ID",
-		Desc = "Вставьте прямую ссылку на картинку/GIF или числовой ID декали/изображения",
-		Value = State.PalletImageUrl,
-		Placeholder = "https://.../image.gif или 123456789",
-		Callback = function(val)
-			SetPalletImage(val)
-		end,
-	})
-	secMain:Space()
-
-	secMain:Input({
-		Flag = "PalletText",
-		Title = "Текст по 4 сторонам паллеты",
-		Desc = "Отображается сверху и снизу паллеты по краям",
-		Value = State.PalletText,
-		Placeholder = "Введите текст...",
-		Callback = function(val)
-			SetPalletText(val)
-		end,
-	})
-	secMain:Space()
-
-	addColorpicker(secMain, {
-		Flag = "PalletColor",
-		Title = "Основной цвет паллеты",
-		Default = State.PalletColor,
-		Callback = function(c)
-			SetPalletColor(c)
-		end,
-	})
-	secMain:Space()
-
-	secMain:Toggle({
-		Flag = "PalletTransparent",
-		Title = "Прозрачная паллета при картинке",
-		Desc = "Скрывает деревянную текстуру паллеты, пока применено изображение или GIF",
-		Value = State.PalletTransparent,
-		Callback = function(v)
-			State.PalletTransparent = v
-			if State.PalletCustomEnabled then
-				PalletCustomizerAPI.RefreshAll()
-			end
-		end,
-	})
-	secMain:Space()
-
-	secMain:Toggle({
-		Flag = "PalletBorders",
-		Title = "Боковые цветные рамки (Borders)",
-		Desc = "Окрашивает 4 торца паллеты в доминирующий цвет картинки или каждого кадра GIF",
-		Value = State.PalletBorders,
-		Callback = function(v)
-			State.PalletBorders = v
-			if State.PalletCustomEnabled then
-				PalletCustomizerAPI.RefreshAll()
-			end
-		end,
-	})
-	secMain:Space()
-
-	secMain:Button({
-		Title = "Сбросить настройки паллет по умолчанию",
-		Icon = "lucide:rotate-ccw",
-		Justify = "Center",
-		Callback = function()
-			PalletCustomizerAPI.ResetDefaults()
-		end,
-	})
-
-	T:Space()
-
-	local secFiles = T:Section({
-		Title = "Локальная коллекция (workspace/PalletImages)",
-		Box = true,
-		BoxBorder = true,
-		Opened = false,
-	})
-
-	if PalletCustomizerAPI.CanCustomAsset() then
-		local saveFileName = ""
-		local initialFiles = PalletCustomizerAPI.ListImages()
-		local selectedSavedFile = initialFiles[1] or ""
-
-		secFiles:Input({
-			Title = "Имя файла для сохранения (без расширения)",
-			Placeholder = "my_pallet_gif",
-			Value = "",
-			Callback = function(v)
-				saveFileName = tostring(v or "")
-			end,
-		})
-		secFiles:Space()
-
-		local savedDropdown = secFiles:Dropdown({
-			Title = "Сохранённые изображения в PalletImages",
-			Values = (#initialFiles > 0) and initialFiles or { "(папка пуста)" },
-			Value = (#initialFiles > 0) and initialFiles[1] or "(папка пуста)",
-			Callback = function(v)
-				if v ~= "(папка пуста)" then
-					selectedSavedFile = v
-				end
-			end,
-		})
-		secFiles:Space()
-
-		secFiles:Button({
-			Title = "Сохранить текущую картинку / GIF в PalletImages",
-			Icon = "lucide:save",
-			Justify = "Center",
-			Callback = function()
-				local saved, err = PalletCustomizerAPI.SaveImage(saveFileName)
-				if saved then
-					selectedSavedFile = saved
-					local updated = PalletCustomizerAPI.ListImages()
-					pcall(function()
-						savedDropdown:Refresh((#updated > 0) and updated or { "(папка пуста)" })
-					end)
-					WindUI:Notify({
-						Title = "Сохранено",
-						Content = "Файл: PalletImages/" .. saved,
-						Icon = "lucide:check",
-						Duration = 3,
-					})
-				else
-					WindUI:Notify({
-						Title = "Ошибка сохранения",
-						Content = tostring(err),
-						Icon = "lucide:alert-circle",
-						Duration = 3,
-					})
-				end
-			end,
-		})
-		secFiles:Space()
-
-		secFiles:Button({
-			Title = "Загрузить выбранный файл из PalletImages",
-			Icon = "lucide:folder-open",
-			Justify = "Center",
-			Callback = function()
-				local okLoad, why = PalletCustomizerAPI.LoadFile(selectedSavedFile)
-				if not okLoad then
-					WindUI:Notify({
-						Title = "PalletImages",
-						Content = tostring(why),
-						Icon = "lucide:alert-circle",
-						Duration = 3,
-					})
-				end
-			end,
-		})
-	else
-		secFiles:Paragraph({
-			Title = "Локальный кэш недоступен",
-			Desc = "Экзекутор не поддерживает writefile / getcustomasset. Вы можете использовать числовые Roblox Asset ID во вкладке выше.",
-		})
-	end
-end
-
--- ============================================================================
--- ВКЛАДКА 7: КАМЕРА, ПРИЦЕЛ, HUD И FPS BOOST
--- ============================================================================
-do
-	local T = Tabs.CameraHUD
-
-	local secCam = T:Section({
-		Title = "Камера, Вид от 1-го лица и Растяг экрана",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secCam:Toggle({
-		Flag = "DisableRagdollBlur",
-		Title = "Отключить размытие при регдолле FTAP (Disable Ragdoll Blur)",
-		Desc = "Убирает мыльный блюр экрана, когда вас хватают и кидают в FTAP",
-		Value = true,
-		Callback = function(v)
-			State.DisableRagdollBlur = v
-			if not v then
-				restoreRagdollBlurs()
-			end
-		end,
-	})
-	secCam:Space()
-
-	secCam:Toggle({
-		Flag = "CustomFOV",
-		Title = "Кастомное поле зрения (FOV)",
-		Value = false,
-		Callback = function(v)
-			State.CustomFOV = v
-			if not v and not IsOptifineZooming and Workspace.CurrentCamera and not State.FOVSmoothness then
-				CurrentSmoothFOV = OriginalCamera.FieldOfView
-				Workspace.CurrentCamera.FieldOfView = OriginalCamera.FieldOfView
-			end
-		end,
-	})
-	secCam:Space()
-
-	secCam:Slider({
-		Flag = "FOVValue",
-		Title = "Угол обзора (FOV)",
-		Step = 1,
-		Value = { Min = 40, Max = 120, Default = 85 },
-		Callback = function(v)
-			State.FOVValue = tonumber(v) or 85
-		end,
-	})
-	secCam:Space()
-
-	secCam:Toggle({
-		Flag = "FOVSmoothness",
-		Title = "Плавная инерция смены FOV (FOV Smoothness)",
-		Value = true,
-		Callback = function(v)
-			State.FOVSmoothness = v
-		end,
-	})
-	secCam:Space()
-
-	secCam:Toggle({
-		Flag = "OptifineZoomEnabled",
-		Title = "Плавный бинокль-зум (Optifine Zoom → 30 FOV)",
-		Desc = "Зажмите клавишу зума (по умолчанию C) для мягкого приближения",
-		Value = true,
-		Callback = function(v)
-			State.OptifineZoomEnabled = v
-			if not v then
-				IsOptifineZooming = false
-			end
-		end,
-	})
-	secCam:Space()
-
-	secCam:Dropdown({
-		Flag = "ZoomKeyChoice",
-		Title = "Клавиша зажатия Optifine Zoom",
-		Values = { "C", "Z", "X", "G", "LeftAlt" },
-		Value = "C",
-		Callback = function(v)
-			IsOptifineZooming = false
-			pcall(function()
-				if type(v) == "string" and Enum.KeyCode[v] then
-					State.ZoomKey = Enum.KeyCode[v]
-				end
-			end)
-		end,
-	})
-	secCam:Space()
-
-	LiveUIRefs.SpeedLinesActive = secCam:Toggle({
-		Flag = "SpeedLinesActive",
-		Title = "Режим Speed Lines & Velocity FOV (Клавиша V)",
-		Desc = "При высокой скорости (> порога) включает экранные линии скорости и мягкий рывок FOV",
-		Value = false,
-		Callback = function(v)
-			if IsSyncingLiveUI then
-				return
-			end
-			State.SpeedLinesActive = v
-			createSpeedLinesUI()
-		end,
-	})
-	secCam:Space()
-
-	secCam:Slider({
-		Flag = "SpeedThreshold",
-		Title = "Порог скорости для Speed Lines",
-		Step = 5,
-		Value = { Min = 20, Max = 120, Default = 45 },
-		Callback = function(v)
-			State.SpeedThreshold = tonumber(v) or 45
-		end,
-	})
-	secCam:Space()
-
-	secCam:Toggle({
-		Flag = "SpeedFOVEnabled",
-		Title = "Динамическое расширение FOV на скорости (+12°)",
-		Desc = "Плавно расширяет угол обзора при активном режиме Speed Lines [V]",
-		Value = true,
-		Callback = function(v)
-			State.SpeedFOVEnabled = v
-		end,
-	})
-	secCam:Space()
-
-	secCam:Toggle({
-		Flag = "RealFirstPerson",
-		Title = "Видимые руки и тело от 1-го лица (Real FP)",
-		Desc = "Отлично сочетается с лучом граба из руки",
-		Value = false,
-		Callback = function(v)
-			State.RealFirstPerson = v
-			if not v and LocalPlayer.Character and Workspace.CurrentCamera then
-				local head = LocalPlayer.Character:FindFirstChild("Head")
-				if head and (Workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude < 1.8 then
-					for _, part in ipairs(LocalPlayer.Character:GetChildren()) do
-						if part:IsA("BasePart") and part.Name ~= "Head" and part.Name ~= "HumanoidRootPart" then
-							part.LocalTransparencyModifier = 1
-						end
-					end
-				end
-			end
-		end,
-	})
-	secCam:Space()
-
-	secCam:Slider({
-		Flag = "RFPArmTrans",
-		Title = "Прозрачность рук от 1-го лица",
-		Step = 0.05,
-		Value = { Min = 0, Max = 0.85, Default = 0.15 },
-		Callback = function(v)
-			State.RFPArmTrans = tonumber(v) or 0.15
-		end,
-	})
-	secCam:Space()
-
-	secCam:Toggle({
-		Flag = "UnlockZoom",
-		Title = "Снять лимит отдаления камеры",
-		Value = false,
-		Callback = function(v)
-			State.UnlockZoom = v
-			if not v then
-				LocalPlayer.CameraMaxZoomDistance = OriginalCamera.MaxZoom
-			end
-		end,
-	})
-	secCam:Space()
-
-	secCam:Slider({
-		Flag = "MaxZoom",
-		Title = "Максимальный зум камеры",
-		Step = 10,
-		Value = { Min = 20, Max = 1000, Default = 250 },
-		Callback = function(v)
-			State.MaxZoom = tonumber(v) or 250
-		end,
-	})
-	secCam:Space()
-
-	secCam:Toggle({
-		Flag = "StretchEnabled",
-		Title = "Растяг экрана (Aspect Ratio / 4:3)",
-		Value = false,
-		Callback = function(v)
-			State.StretchEnabled = v
-		end,
-	})
-	secCam:Space()
-
-	secCam:Slider({
-		Flag = "StretchRatio",
-		Title = "Коэффициент растяга (0.75 = 4:3)",
-		Step = 0.05,
-		Value = { Min = 0.55, Max = 1.15, Default = 0.80 },
-		Callback = function(v)
-			State.StretchRatio = tonumber(v) or 0.80
-		end,
-	})
-	secCam:Space()
-
-	secCam:Toggle({
-		Flag = "CinemaBars",
-		Title = "Кинематографичные полосы (Cinema Bars)",
-		Desc = "Чёрные рамки сверху и снизу для красивых эдитов и клипов",
-		Value = false,
-		Callback = function(v)
-			State.CinemaBars = v
-			updateCinemaBars()
-		end,
-	})
-
-	T:Space()
-
-	local secCross = T:Section({
-		Title = "Кастомный Прицел (Crosshair)",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secCross:Toggle({
-		Flag = "CrosshairEnabled",
-		Title = "Включить кастомный прицел",
-		Value = false,
-		Callback = function(v)
-			State.CrosshairEnabled = v
-			if not v then
-				UserInputService.MouseIconEnabled = true
-			elseif State.HideMouseIcon then
-				UserInputService.MouseIconEnabled = false
-			end
-		end,
-	})
-	secCross:Space()
-
-	secCross:Dropdown({
-		Flag = "CrosshairStyle",
-		Title = "Форма прицела",
-		Values = {
-			"Крест с точкой (Plus + Dot)",
-			"Классический крест (Cross)",
-			"Точка (Dot)",
-			"Кольцо (Circle)",
-			"Вращающийся сюрикен (Spin)",
-		},
-		Value = "Крест с точкой (Plus + Dot)",
-		Callback = function(v)
-			State.CrosshairStyle = v
-		end,
-	})
-	secCross:Space()
-
-	secCross:Slider({
-		Flag = "CrosshairSize",
-		Title = "Размер прицела",
-		Step = 1,
-		Value = { Min = 3, Max = 28, Default = 10 },
-		Callback = function(v)
-			State.CrosshairSize = tonumber(v) or 10
-		end,
-	})
-	secCross:Space()
-
-	secCross:Slider({
-		Flag = "CrosshairThickness",
-		Title = "Толщина линий",
-		Step = 1,
-		Value = { Min = 1, Max = 6, Default = 2 },
-		Callback = function(v)
-			State.CrosshairThickness = tonumber(v) or 2
-		end,
-	})
-	secCross:Space()
-
-	secCross:Slider({
-		Flag = "CrosshairGap",
-		Title = "Центральный зазор (Gap)",
-		Step = 1,
-		Value = { Min = 0, Max = 20, Default = 5 },
-		Callback = function(v)
-			State.CrosshairGap = tonumber(v) or 5
-		end,
-	})
-	secCross:Space()
-
-	addColorpicker(secCross, {
-		Flag = "CrosshairColor",
-		Title = "Цвет прицела",
-		Default = State.CrosshairColor,
-		Callback = function(c)
-			State.CrosshairColor = c
-		end,
-	})
-	secCross:Space()
-
-	secCross:Toggle({
-		Flag = "CrosshairRainbow",
-		Title = "Радужный прицел",
-		Value = false,
-		Callback = function(v)
-			State.CrosshairRainbow = v
-		end,
-	})
-	secCross:Space()
-
-	secCross:Toggle({
-		Flag = "HideMouseIcon",
-		Title = "Скрывать стандартную иконку курсора",
-		Value = false,
-		Callback = function(v)
-			State.HideMouseIcon = v
-			if State.CrosshairEnabled then
-				UserInputService.MouseIconEnabled = not v
-			end
-		end,
-	})
-
-	T:Space()
-
-	local secHUD = T:Section({
-		Title = "Ватермарка Tempo HUD и Оптимизация FPS",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	secHUD:Toggle({
-		Flag = "HUDEnabled",
-		Title = "Показывать оверлей Tempo HUD",
-		Desc = "Стильная стеклянная панель с FPS, Пингом, Временем и Пресетом",
-		Value = true,
-		Callback = function(v)
-			State.HUDEnabled = v
-			updateHUDPosition()
-		end,
-	})
-	secHUD:Space()
-
-	secHUD:Dropdown({
-		Flag = "HUDPosition",
-		Title = "Расположение HUD на экране",
-		Values = {
-			"Сверху справа",
-			"Сверху слева",
-			"Сверху по центру",
-			"Снизу слева",
-		},
-		Value = "Сверху справа",
-		Callback = function(v)
-			State.HUDPosition = v
-			updateHUDPosition()
-		end,
-	})
-	secHUD:Space()
-
-	addColorpicker(secHUD, {
-		Flag = "HUDColor",
-		Title = "Акцентный цвет рамки HUD",
-		Default = State.HUDColor,
-		Callback = function(c)
-			State.HUDColor = c
-		end,
-	})
-	secHUD:Space()
-
-	secHUD:Toggle({
-		Flag = "HUDRainbow",
-		Title = "Радужная подсветка рамки HUD",
-		Value = false,
-		Callback = function(v)
-			State.HUDRainbow = v
-		end,
-	})
-	secHUD:Space()
-	secHUD:Divider()
-	secHUD:Space()
-
-	secHUD:Toggle({
-		Flag = "FPSBoost",
-		Title = "Режим повышения FPS (SmoothPlastic + Без теней)",
-		Value = false,
-		Callback = function(v)
-			State.FPSBoost = v
-			applyFPSBoost(v)
-		end,
-	})
-end
-
--- ============================================================================
--- 14. ФУНКЦИЯ ПОЛНОГО СБРОСА И ВЫГРУЗКИ (CLEANUP)
+-- 14. ФУНКЦИИ ПОЛНОГО СБРОСА, СЕРИАЛИЗАЦИИ STATE И СИСТЕМЫ КОНФИГОВ (JSON)
 -- ============================================================================
 local function resetAllVisuals()
 	State.TimeCycleEnabled = false
@@ -10860,14 +7903,3288 @@ end
 
 GlobalEnv.__TempoVisualsCleanup = fullDestroy
 
+-- Снимок эталонного State до инициализации элементов вкладок
+;(function()
+	local snap = {}
+	for k, v in pairs(State) do
+		if k ~= "PalletAnim" then
+			if typeof(v) == "Color3" or (type(v) == "table" and type(v.R) == "number" and type(v.G) == "number" and type(v.B) == "number") then
+				snap[k] = Color3.new(v.R, v.G, v.B)
+			else
+				snap[k] = v
+			end
+		end
+	end
+	RegisteredUIControls.__DefaultState = snap
+end)()
+
 -- ============================================================================
--- ВКЛАДКА 8: НАСТРОЙКИ UI, ТЕМЫ И МЕНЕДЖЕР КОНФИГОВ
+-- ВКЛАДКА 1: PRESETS (ПРЕСЕТЫ ОСВЕЩЕНИЯ И БЫСТРЫЕ СЦЕНЫ)
 -- ============================================================================
-do
+;(function()
+	local T = Tabs.Presets
+
+	local secPresetMain = T:Section({
+		Title = "Atmosphere Presets",
+		Icon = "lucide:wand-sparkles",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	local presetNames = {
+		"Стандарт (Сброс)",
+		"Tempo Aurora",
+		"RTX Realistic Midday",
+		"RTX Golden Evening",
+		"Tokyowami Shader",
+		"Pale Frost Shader",
+		"Dreamy Night Shader",
+		"Stormy Thunder",
+		"Dreamy Galaxy",
+		"Bright Day",
+		"Sunset Inari",
+		"Rainy Overcast",
+		"Desert Mirage",
+		"Sakura Blossom",
+		"Cyberpunk Night",
+		"Arctic Winter",
+		"Vaporwave 80s",
+		"Deep Nebula",
+	}
+
+	local PresetDropdown = secPresetMain:Dropdown({
+		Flag = "ActivePreset",
+		Title = "Выбор пресета атмосферы",
+		Desc = "Применяет Skybox, Bloom, ColorCorrection, Atmosphere и освещение",
+		Values = presetNames,
+		Value = "Стандарт (Сброс)",
+		SearchBarEnabled = true,
+		Callback = function(selected)
+			applyPreset(selected)
+			WindUI:Notify({
+				Title = "Пресет применён",
+				Content = "Активна атмосфера: " .. tostring(selected),
+				Icon = "lucide:sparkles",
+				Duration = 3,
+			})
+		end,
+	})
+
+
+	secPresetMain:Toggle({
+		Flag = "SmoothPresetTransition",
+		Title = "Плавный переход освещения (Tween)",
+		Desc = "Мягкая анимация смены яркости, времени и оттенков",
+		Value = true,
+		Callback = function(v)
+			State.SmoothPresetTransition = v
+		end,
+	})
+
+
+	local secQuickScenes = T:Section({
+		Title = "Quick Scenes",
+		Icon = "lucide:sparkles",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	local quickScenes = {
+		{ Name = "Tempo Aurora", Desc = "Фирменное северное сияние и глубокие фиолетово-голубые тона", Color = "#7C3AED" },
+		{ Name = "RTX Realistic Midday", Desc = "Фотореалистичный день с объёмными облаками, бликами и боке", Color = "#0EA5E9" },
+		{ Name = "Tokyowami Shader", Desc = "Японский закатный шейдер с мягким блюром и тёплыми облаками", Color = "#EA580C" },
+		{ Name = "Pale Frost Shader", Desc = "Морозная северная атмосфера с густой дымкой и ярким свечением", Color = "#60A5FA" },
+		{ Name = "Dreamy Night Shader", Desc = "Сказочная неоновая ночь с софт-блюром и звёздным небом", Color = "#6366F1" },
+		{ Name = "Stormy Thunder", Desc = "Свинцовые грозовые тучи, мрачный контраст и молнии в небе", Color = "#475569" },
+		{ Name = "Sakura Blossom", Desc = "Весенний розовый закат в стиле цветущей сакуры", Color = "#EC4899" },
+		{ Name = "Cyberpunk Night", Desc = "Неоновая полночь с контрастными бликами", Color = "#06B6D4" },
+	}
+
+	for _, sc in ipairs(quickScenes) do
+		secQuickScenes:Button({
+			Title = "✦  " .. sc.Name,
+			Desc = sc.Desc,
+			Color = Color3.fromHex(sc.Color),
+			Callback = function()
+				pcall(function()
+					PresetDropdown:Select(sc.Name)
+				end)
+				applyPreset(sc.Name)
+			end,
+		})
+	end
+
+	secQuickScenes:Divider()
+	secQuickScenes:Button({
+		Title = "Сбросить освещение к стандарту FTAP",
+		Icon = "lucide:rotate-ccw",
+		Justify = "Center",
+		Callback = function()
+			pcall(function()
+				PresetDropdown:Select("Стандарт (Сброс)")
+			end)
+			restoreOriginalLighting()
+			WindUI:Notify({
+				Title = "Освещение сброшено",
+				Content = "Восстановлены стандартные настройки карты FTAP",
+				Icon = "lucide:check",
+				Duration = 3,
+			})
+		end,
+	})
+end)()
+
+-- ============================================================================
+-- ВКЛАДКА 2: VISUALS (LIGHTING, WEATHER & TIME, CLOUDS & SKYBOX, POST-EFFECTS)
+-- ============================================================================
+;(function()
+	local T = Tabs.Visuals
+
+	-- 1. Lighting
+	local secLighting = T:Section({
+		Title = "Lighting",
+		Icon = "lucide:sun",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secLighting:Toggle({
+		Flag = "CustomLighting",
+		Title = "Ручное управление освещением",
+		Desc = "Позволяет тонко настраивать свет и время суток вручную",
+		Value = false,
+		Callback = function(v)
+			State.CustomLighting = v
+			if v then
+				syncLightingProperties(false)
+			elseif State.ActivePreset == "Стандарт (Сброс)" then
+				restoreOriginalLighting()
+			end
+		end,
+	})
+
+	secLighting:Toggle({
+		Flag = "Fullbright",
+		Title = "Fullbright (Полная яркость без теней)",
+		Value = false,
+		Callback = function(v)
+			State.Fullbright = v
+			if v then
+				syncLightingProperties(false)
+			else
+				if State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)" then
+					syncLightingProperties(false)
+				else
+					restoreOriginalLighting()
+				end
+			end
+		end,
+	})
+
+	secLighting:Toggle({
+		Flag = "NoFog",
+		Title = "Убрать туман (No Fog)",
+		Value = false,
+		Callback = function(v)
+			State.NoFog = v
+			Lighting.FogEnd = v and 1000000 or OriginalLighting.FogEnd
+		end,
+	})
+
+	secLighting:Toggle({
+		Flag = "GlobalShadows",
+		Title = "Глобальные тени (Global Shadows)",
+		Value = State.GlobalShadows,
+		Callback = function(v)
+			State.GlobalShadows = v
+			Lighting.GlobalShadows = v
+		end,
+	})
+	secLighting:Divider()
+	LiveUIRefs.Brightness = secLighting:Slider({
+		Flag = "Brightness",
+		Title = "Яркость солнца (Brightness)",
+		Step = 0.1,
+		Value = { Min = 0, Max = 8, Default = 2.0 },
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.Brightness = tonumber(v) or 2
+			if State.CustomLighting then
+				Lighting.Brightness = State.Brightness
+			end
+		end,
+	})
+
+	LiveUIRefs.Exposure = secLighting:Slider({
+		Flag = "Exposure",
+		Title = "Экспозиция (Exposure)",
+		Step = 0.05,
+		Value = { Min = -2, Max = 2, Default = 0 },
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.Exposure = tonumber(v) or 0
+			if State.CustomLighting then
+				Lighting.ExposureCompensation = State.Exposure
+			end
+		end,
+	})
+
+	secLighting:Slider({
+		Flag = "ShadowSoftness",
+		Title = "Мягкость теней",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1, Default = 0.2 },
+		Callback = function(v)
+			State.ShadowSoftness = tonumber(v) or 0.2
+			if State.CustomLighting then
+				Lighting.ShadowSoftness = State.ShadowSoftness
+			end
+		end,
+	})
+
+	secLighting:Dropdown({
+		Flag = "LightingTech",
+		Title = "Технология рендера теней и света (RTX Engine)",
+		Desc = "Future включает динамические локальные тени и глянцевые блики",
+		Values = {
+			"Стандарт игры",
+			"Future (RTX Свет и Блики)",
+			"ShadowMap (Чёткие тени)",
+			"Voxel (Мягкий свет)",
+			"Compatibility (Макс. FPS)",
+		},
+		Value = "Стандарт игры",
+		Callback = function(v)
+			State.LightingTech = v
+			applyLightingTechnology(v)
+		end,
+	})
+
+	secLighting:Slider({
+		Flag = "EnvDiffuse",
+		Title = "Отражение неба на объектах (Diffuse PBR)",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1, Default = 0.5 },
+		Callback = function(v)
+			State.EnvDiffuse = tonumber(v) or 0.5
+			Lighting.EnvironmentDiffuseScale = State.EnvDiffuse
+		end,
+	})
+
+	secLighting:Slider({
+		Flag = "EnvSpecular",
+		Title = "Зеркальные блики поверхностей (Specular PBR)",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1, Default = 0.5 },
+		Callback = function(v)
+			State.EnvSpecular = tonumber(v) or 0.5
+			Lighting.EnvironmentSpecularScale = State.EnvSpecular
+		end,
+	})
+
+	secLighting:Toggle({
+		Flag = "WetMapEnabled",
+		Title = "Шейдер мокрой карты / RTX-отражений (Wet Surfaces)",
+		Desc = "Дороги и поверхности FTAP красиво отражают небо, тучи и неон",
+		Value = false,
+		Callback = function(v)
+			State.WetMapEnabled = v
+			applyWetMapShader()
+		end,
+	})
+
+	secLighting:Slider({
+		Flag = "WetMapReflectance",
+		Title = "Сила глянцевых отражений карты",
+		Step = 0.02,
+		Value = { Min = 0.04, Max = 0.65, Default = 0.28 },
+		Callback = function(v)
+			State.WetMapReflectance = tonumber(v) or 0.28
+			if State.WetMapEnabled then
+				applyWetMapShader()
+			end
+		end,
+	})
+
+	addColorpicker(secLighting, {
+		Flag = "Ambient",
+		Title = "Цвет внутренних теней (Ambient)",
+		Default = State.Ambient,
+		Callback = function(c)
+			State.Ambient = c
+			if State.CustomLighting then
+				Lighting.Ambient = c
+			end
+		end,
+	})
+
+	addColorpicker(secLighting, {
+		Flag = "OutdoorAmbient",
+		Title = "Уличный рассеянный свет (OutdoorAmbient)",
+		Default = State.OutdoorAmbient,
+		Callback = function(c)
+			State.OutdoorAmbient = c
+			if State.CustomLighting then
+				Lighting.OutdoorAmbient = c
+			end
+		end,
+	})
+
+	addColorpicker(secLighting, {
+		Flag = "ColorShiftTop",
+		Title = "Верхний солнечный оттенок (ColorShift Top)",
+		Default = State.ColorShiftTop,
+		Callback = function(c)
+			State.ColorShiftTop = c
+			if State.CustomLighting then
+				Lighting.ColorShift_Top = c
+			end
+		end,
+	})
+
+	-- 2. Weather & Time
+	local secWeatherTime = T:Section({
+		Title = "Weather & Time",
+		Icon = "lucide:cloud-snow",
+		Box = true,
+		BoxBorder = true,
+		Opened = false,
+	})
+
+	LiveUIRefs.ClockTime = secWeatherTime:Slider({
+		Flag = "ClockTime",
+		Title = "Время суток (ClockTime)",
+		Step = 0.1,
+		Value = { Min = 0, Max = 24, Default = math.floor(State.ClockTime * 10) / 10 },
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.ClockTime = tonumber(v) or 14
+			if State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)" or State.TimeCycleEnabled then
+				Lighting.ClockTime = State.ClockTime
+			end
+		end,
+	})
+
+	secWeatherTime:Toggle({
+		Flag = "TimeCycleEnabled",
+		Title = "Живой 24ч цикл суток (Real-Time Cycle)",
+		Desc = "Плавная смена Утра, Дня, Заката и Ночи с интерполяцией цветов и света",
+		Value = false,
+		Callback = function(v)
+			State.TimeCycleEnabled = v
+			if not v and not State.CustomLighting then
+				restoreOriginalLighting()
+			end
+		end,
+	})
+
+	secWeatherTime:Slider({
+		Flag = "TimeCycleLength",
+		Title = "Длительность полного 24ч круга (минуты)",
+		Step = 1,
+		Value = { Min = 1, Max = 30, Default = 10 },
+		Callback = function(v)
+			State.TimeCycleLength = tonumber(v) or 10
+		end,
+	})
+
+	secWeatherTime:Toggle({
+		Flag = "TimeCycle",
+		Title = "Быстрый таймлапс времени (Simple Cycle)",
+		Desc = "Ускоренное вращение солнца без перекраски Ambient",
+		Value = false,
+		Callback = function(v)
+			State.TimeCycle = v
+		end,
+	})
+
+	secWeatherTime:Slider({
+		Flag = "TimeCycleSpeed",
+		Title = "Скорость таймлапса",
+		Step = 0.1,
+		Value = { Min = 0.1, Max = 5.0, Default = 0.5 },
+		Callback = function(v)
+			State.TimeCycleSpeed = tonumber(v) or 0.5
+		end,
+	})
+
+	secWeatherTime:Divider()
+	secWeatherTime:Toggle({
+		Flag = "SeasonsEnabled",
+		Title = "Включить сезонную перекраску карты",
+		Desc = "Окрашивает траву, листву и дороги под выбранный сезон без затрагивания океана и ямы",
+		Value = false,
+		Callback = function(v)
+			State.SeasonsEnabled = v
+			applySeasonMapPaint(State.CurrentSeason)
+			if v and State.AutoWeather then
+				syncSeasonAutoWeather()
+			end
+		end,
+	})
+
+	LiveUIRefs.CurrentSeason = secWeatherTime:Dropdown({
+		Flag = "CurrentSeason",
+		Title = "Текущий сезон (Season)",
+		Values = { "Winter", "Spring", "Summer", "Autumn" },
+		Value = "Winter",
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.CurrentSeason = v
+			if State.SeasonsEnabled or State.AutoSeasonCycle then
+				applySeasonMapPaint(v)
+				if State.AutoWeather then
+					syncSeasonAutoWeather()
+				end
+			end
+		end,
+	})
+
+	secWeatherTime:Toggle({
+		Flag = "AutoSeasonCycle",
+		Title = "Автоматическая смена сезонов",
+		Desc = "Плавно чередует Весну → Лето → Осень → Зиму",
+		Value = false,
+		Callback = function(v)
+			State.AutoSeasonCycle = v
+			SeasonTimerAccum = 0
+			applySeasonMapPaint(State.CurrentSeason)
+			if v and State.AutoWeather then
+				syncSeasonAutoWeather()
+			end
+		end,
+	})
+
+	secWeatherTime:Toggle({
+		Flag = "AutoWeather",
+		Title = "Авто-погода по сезону (Dynamic Weather)",
+		Desc = "Зима = Снег, Осень = Дождь, Весна = Сакура, Лето = Ясно / Светлячки ночью",
+		Value = true,
+		Callback = function(v)
+			State.AutoWeather = v
+			if v and (State.SeasonsEnabled or State.AutoSeasonCycle) then
+				syncSeasonAutoWeather()
+			end
+		end,
+	})
+
+	secWeatherTime:Dropdown({
+		Flag = "WeatherQuality",
+		Title = "Качество частиц и эффектов (Оптимизация мобилок)",
+		Values = { "Low", "Balanced", "High" },
+		Value = "Balanced",
+		Callback = function(v)
+			State.WeatherQuality = v
+			syncWeatherEngine()
+		end,
+	})
+	secWeatherTime:Divider()
+	LiveUIRefs.WeatherEnabled = secWeatherTime:Toggle({
+		Flag = "WeatherEnabled",
+		Title = "Включить 3D-погоду",
+		Desc = "Объёмные частицы без коллизий, следующие за камерой",
+		Value = false,
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.WeatherEnabled = v
+			syncWeatherEngine()
+		end,
+	})
+
+	LiveUIRefs.WeatherType = secWeatherTime:Dropdown({
+		Flag = "WeatherType",
+		Title = "Тип погодного эффекта",
+		Values = {
+			"Снегопад (Snow)",
+			"Метель (Blizzard)",
+			"Дождь (Rain)",
+			"Туманная морось (Fog)",
+			"Лепестки сакуры (Sakura)",
+			"Светлячки (Fireflies)",
+			"Звёздная пыль (Starlight)",
+			"Пепел / Искры (Embers)",
+		},
+		Value = "Снегопад (Snow)",
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.WeatherType = v
+			syncWeatherEngine()
+		end,
+	})
+
+	secWeatherTime:Slider({
+		Flag = "WeatherRate",
+		Title = "Плотность осадков / частиц",
+		Step = 5,
+		Value = { Min = 15, Max = 250, Default = 85 },
+		Callback = function(v)
+			State.WeatherRate = tonumber(v) or 85
+			syncWeatherEngine()
+		end,
+	})
+
+	secWeatherTime:Slider({
+		Flag = "WeatherWind",
+		Title = "Сила бокового ветра",
+		Step = 1,
+		Value = { Min = -20, Max = 20, Default = 6 },
+		Callback = function(v)
+			State.WeatherWind = tonumber(v) or 6
+			syncWeatherEngine()
+		end,
+	})
+
+	secWeatherTime:Slider({
+		Flag = "WindSlant",
+		Title = "Наклон капель дождя (Wind Slant)",
+		Step = 1,
+		Value = { Min = -18, Max = 18, Default = 8 },
+		Callback = function(v)
+			State.WindSlant = tonumber(v) or 8
+			syncWeatherEngine()
+		end,
+	})
+
+	secWeatherTime:Slider({
+		Flag = "RainDarkness",
+		Title = "Плавное затемнение неба в дождь (Rain Darkness)",
+		Step = 0.05,
+		Value = { Min = 0, Max = 0.75, Default = 0.35 },
+		Callback = function(v)
+			State.RainDarkness = tonumber(v) or 0.35
+		end,
+	})
+
+	secWeatherTime:Toggle({
+		Flag = "WeatherAutoColor",
+		Title = "Автоматический цвет по типу погоды",
+		Value = true,
+		Callback = function(v)
+			State.WeatherAutoColor = v
+			syncWeatherEngine()
+		end,
+	})
+
+	addColorpicker(secWeatherTime, {
+		Flag = "WeatherColor",
+		Title = "Свой цвет частиц погоды",
+		Default = State.WeatherColor,
+		Callback = function(c)
+			State.WeatherColor = c
+			syncWeatherEngine()
+		end,
+	})
+
+	-- 3. Clouds & Skybox
+	local secCloudsSky = T:Section({
+		Title = "Clouds & Skybox",
+		Icon = "lucide:cloud-lightning",
+		Box = true,
+		BoxBorder = true,
+		Opened = false,
+	})
+
+	secCloudsSky:Toggle({
+		Flag = "CloudsEnabled",
+		Title = "Включить кастомные объёмные тучи",
+		Desc = "Создаёт настоящие 3D raymarched облака и тучи в небе FTAP",
+		Value = false,
+		Callback = function(v)
+			State.CloudsEnabled = v
+			syncCloudsEngine()
+		end,
+	})
+
+	secCloudsSky:Toggle({
+		Flag = "CloudsHideAll",
+		Title = "Полностью скрыть все облака в небе",
+		Value = false,
+		Callback = function(v)
+			State.CloudsHideAll = v
+			syncCloudsEngine()
+		end,
+	})
+
+	local cloudCoverSlider, cloudDensitySlider, cloudWindSlider
+	local cloudColorPicker
+
+	secCloudsSky:Dropdown({
+		Flag = "CloudsPreset",
+		Title = "Готовый пресет туч",
+		Values = {
+			"Лёгкие перистые (Wispy)",
+			"Пушистые кучевые (Cumulus)",
+			"Грозовые свинцовые тучи (Storm)",
+			"Кровавый закат (Crimson Sunset)",
+			"Сахарная вата (Cotton Candy)",
+			"Северное сияние (Aurora Mist)",
+			"Токсичный смог (Acid Fog)",
+			"Густой оверкаст (Heavy Overcast)",
+		},
+		Value = "Пушистые кучевые (Cumulus)",
+		Callback = function(presetName)
+			State.CloudsPreset = presetName
+			local cp = CLOUD_PRESETS[presetName]
+			if cp then
+				State.CloudsCover = cp.Cover
+				State.CloudsDensity = cp.Density
+				State.CloudsColor = cp.Color
+				State.CloudsWindSpeed = cp.Wind
+				pcall(function()
+					if cloudCoverSlider then cloudCoverSlider:Set(cp.Cover) end
+					if cloudDensitySlider then cloudDensitySlider:Set(cp.Density) end
+					if cloudWindSlider then cloudWindSlider:Set(cp.Wind) end
+					if cloudColorPicker then cloudColorPicker:Set(cp.Color) end
+				end)
+				syncCloudsEngine()
+				if State.LowCloudsEnabled then
+					syncLowCloudsLayer()
+				end
+			end
+		end,
+	})
+
+	cloudCoverSlider = secCloudsSky:Slider({
+		Flag = "CloudsCover",
+		Title = "Покрытие неба тучами (Cloud Cover)",
+		Desc = "От редких облаков (0.2) до сплошного грозового фронта (0.98)",
+		Step = 0.02,
+		Value = { Min = 0, Max = 1, Default = 0.62 },
+		Callback = function(v)
+			State.CloudsCover = tonumber(v) or 0.62
+			syncCloudsEngine()
+		end,
+	})
+
+	cloudDensitySlider = secCloudsSky:Slider({
+		Flag = "CloudsDensity",
+		Title = "Плотность и тяжесть туч (Density)",
+		Step = 0.02,
+		Value = { Min = 0, Max = 1, Default = 0.55 },
+		Callback = function(v)
+			State.CloudsDensity = tonumber(v) or 0.55
+			syncCloudsEngine()
+		end,
+	})
+
+	cloudColorPicker = addColorpicker(secCloudsSky, {
+		Flag = "CloudsColor",
+		Title = "Цвет туч и облаков",
+		Default = State.CloudsColor,
+		Callback = function(c)
+			State.CloudsColor = c
+			syncCloudsEngine()
+			if State.LowCloudsEnabled then
+				syncLowCloudsLayer()
+			end
+		end,
+	})
+
+	secCloudsSky:Toggle({
+		Flag = "CloudsDynamicTint",
+		Title = "Авто-окраска туч по солнцу (Рассвет / Закат / Ночь)",
+		Desc = "Плавная смена оттенка облаков в зависимости от времени суток",
+		Value = false,
+		Callback = function(v)
+			State.CloudsDynamicTint = v
+			if not v then
+				syncCloudsEngine()
+			end
+		end,
+	})
+
+	secCloudsSky:Toggle({
+		Flag = "CloudsRainbow",
+		Title = "Радужный перелив туч (Rainbow Clouds)",
+		Value = false,
+		Callback = function(v)
+			State.CloudsRainbow = v
+			if not v then
+				syncCloudsEngine()
+			end
+		end,
+	})
+
+	secCloudsSky:Slider({
+		Flag = "CloudsRainbowSpeed",
+		Title = "Скорость радужного перелива туч",
+		Step = 0.1,
+		Value = { Min = 0.2, Max = 3.5, Default = 0.8 },
+		Callback = function(v)
+			State.CloudsRainbowSpeed = tonumber(v) or 0.8
+		end,
+	})
+	secCloudsSky:Divider()
+	cloudWindSlider = secCloudsSky:Slider({
+		Flag = "CloudsWindSpeed",
+		Title = "Скорость плывущих туч (GlobalWind)",
+		Step = 1,
+		Value = { Min = 0, Max = 80, Default = 14 },
+		Callback = function(v)
+			State.CloudsWindSpeed = tonumber(v) or 14
+			syncCloudsEngine()
+			if State.LowCloudsEnabled then
+				syncLowCloudsLayer()
+			end
+		end,
+	})
+
+	secCloudsSky:Slider({
+		Flag = "CloudsWindAngle",
+		Title = "Направление движения туч (Градусы)",
+		Step = 5,
+		Value = { Min = 0, Max = 360, Default = 45 },
+		Callback = function(v)
+			State.CloudsWindAngle = tonumber(v) or 45
+			syncCloudsEngine()
+			if State.LowCloudsEnabled then
+				syncLowCloudsLayer()
+			end
+		end,
+	})
+	secCloudsSky:Divider()
+
+	secCloudsSky:Toggle({
+		Flag = "LowCloudsEnabled",
+		Title = "Низкая облачность / Море облаков у земли",
+		Desc = "Объёмный клубящийся туман на выбранной высоте карты FTAP",
+		Value = false,
+		Callback = function(v)
+			State.LowCloudsEnabled = v
+			syncLowCloudsLayer()
+		end,
+	})
+
+	secCloudsSky:Slider({
+		Flag = "LowCloudsHeight",
+		Title = "Высота слоя низких облаков (Y)",
+		Step = 2,
+		Value = { Min = -10, Max = 140, Default = 2 },
+		Callback = function(v)
+			State.LowCloudsHeight = tonumber(v) or 2
+		end,
+	})
+
+	secCloudsSky:Slider({
+		Flag = "LowCloudsOpacity",
+		Title = "Густота низких облаков",
+		Step = 0.05,
+		Value = { Min = 0.1, Max = 0.85, Default = 0.45 },
+		Callback = function(v)
+			State.LowCloudsOpacity = tonumber(v) or 0.45
+			syncLowCloudsLayer()
+		end,
+	})
+	secCloudsSky:Divider()
+
+	secCloudsSky:Toggle({
+		Flag = "StormLightningEnabled",
+		Title = "Грозовые молнии и вспышки в тучах",
+		Desc = "Реалистичные 3D-разряды молний в небе с отблеском света",
+		Value = false,
+		Callback = function(v)
+			State.StormLightningEnabled = v
+		end,
+	})
+
+	secCloudsSky:Slider({
+		Flag = "StormLightningRate",
+		Title = "Интенсивность грозы (частота молний)",
+		Step = 1,
+		Value = { Min = 1, Max = 10, Default = 5 },
+		Callback = function(v)
+			State.StormLightningRate = tonumber(v) or 5
+		end,
+	})
+
+	secCloudsSky:Button({
+		Title = "⚡  Создать разряд молнии прямо сейчас",
+		Justify = "Center",
+		Callback = function()
+			if Workspace.CurrentCamera then
+				spawnSkyLightningBolt(Workspace.CurrentCamera.CFrame.Position)
+			end
+		end,
+	})
+	secCloudsSky:Divider()
+	secCloudsSky:Toggle({
+		Flag = "CustomSky",
+		Title = "Включить кастомное небо",
+		Value = false,
+		Callback = function(v)
+			State.CustomSky = v
+			applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
+			if not v and State.ActivePreset == "Стандарт (Сброс)" then
+				setNativeLightingChildrenSuppressed(false)
+			end
+		end,
+	})
+
+	secCloudsSky:Dropdown({
+		Flag = "SkyPreset",
+		Title = "Текстура неба (Skybox)",
+		Values = {
+			"Dreamy Galaxy",
+			"Clear Day",
+			"Overcast Rain",
+			"Evening Clouds",
+			"Nebula Space",
+			"Pink Galaxy",
+			"Blue Space",
+			"Cloudy Soft",
+			"Sunset Horizon",
+			"Purple Void",
+			"Starry Night",
+		},
+		Value = "Dreamy Galaxy",
+		SearchBarEnabled = true,
+		Callback = function(v)
+			State.SkyPreset = v
+			if State.CustomSky then
+				applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
+			end
+		end,
+	})
+
+	secCloudsSky:Input({
+		Flag = "CustomSkyId",
+		Title = "Свой Asset ID неба (опционально)",
+		Desc = "Оставьте пустым для использования выбранного пресета",
+		Value = "",
+		Placeholder = "rbxassetid://...",
+		Callback = function(txt)
+			State.CustomSkyId = tostring(txt or "")
+			if State.CustomSky then
+				applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
+			end
+		end,
+	})
+
+	secCloudsSky:Slider({
+		Flag = "StarCount",
+		Title = "Количество звёзд",
+		Step = 100,
+		Value = { Min = 0, Max = 5000, Default = 3000 },
+		Callback = function(v)
+			State.StarCount = tonumber(v) or 3000
+			if TempoEffects.Sky then
+				TempoEffects.Sky.StarCount = State.StarCount
+			end
+		end,
+	})
+
+	secCloudsSky:Slider({
+		Flag = "SunSize",
+		Title = "Размер солнца",
+		Step = 1,
+		Value = { Min = 0, Max = 60, Default = 18 },
+		Callback = function(v)
+			State.SunSize = tonumber(v) or 18
+			if TempoEffects.Sky then
+				TempoEffects.Sky.SunAngularSize = State.SunSize
+			end
+		end,
+	})
+
+
+	-- 4. Post-Effects
+	local secPost = T:Section({
+		Title = "Post-Effects",
+		Icon = "lucide:sparkles",
+		Box = true,
+		BoxBorder = true,
+		Opened = false,
+	})
+
+	secPost:Toggle({
+		Flag = "BloomEnabled",
+		Title = "Свечение (Bloom Shader)",
+		Value = false,
+		Callback = function(v)
+			State.BloomEnabled = v
+			syncPostEffects()
+		end,
+	})
+	secPost:Slider({
+		Flag = "BloomIntensity",
+		Title = "Интенсивность Bloom",
+		Step = 0.05,
+		Value = { Min = 0, Max = 2, Default = 0.35 },
+		Callback = function(v)
+			State.BloomIntensity = tonumber(v) or 0.35
+			syncPostEffects()
+		end,
+	})
+	secPost:Slider({
+		Flag = "BloomSize",
+		Title = "Радиус свечения Bloom",
+		Step = 1,
+		Value = { Min = 4, Max = 100, Default = 36 },
+		Callback = function(v)
+			State.BloomSize = tonumber(v) or 36
+			syncPostEffects()
+		end,
+	})
+	secPost:Slider({
+		Flag = "BloomThreshold",
+		Title = "Порог яркости Bloom",
+		Step = 0.05,
+		Value = { Min = 0, Max = 2, Default = 0.8 },
+		Callback = function(v)
+			State.BloomThreshold = tonumber(v) or 0.8
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Divider()
+
+	secPost:Toggle({
+		Flag = "CCEnabled",
+		Title = "Цветокоррекция (ColorCorrection)",
+		Value = false,
+		Callback = function(v)
+			State.CCEnabled = v
+			syncPostEffects()
+		end,
+	})
+	secPost:Slider({
+		Flag = "CCSaturation",
+		Title = "Насыщенность (Saturation)",
+		Step = 0.05,
+		Value = { Min = -1, Max = 1.5, Default = 0.15 },
+		Callback = function(v)
+			State.CCSaturation = tonumber(v) or 0.15
+			syncPostEffects()
+		end,
+	})
+	secPost:Slider({
+		Flag = "CCContrast",
+		Title = "Контрастность (Contrast)",
+		Step = 0.05,
+		Value = { Min = -0.5, Max = 1, Default = 0.1 },
+		Callback = function(v)
+			State.CCContrast = tonumber(v) or 0.1
+			syncPostEffects()
+		end,
+	})
+	addColorpicker(secPost, {
+		Flag = "CCTint",
+		Title = "Цветовой фильтр экрана (Tint)",
+		Default = State.CCTint,
+		Callback = function(c)
+			State.CCTint = c
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Divider()
+
+	secPost:Toggle({
+		Flag = "AtmoEnabled",
+		Title = "Атмосферная дымка (Atmosphere)",
+		Value = false,
+		Callback = function(v)
+			State.AtmoEnabled = v
+			syncPostEffects()
+		end,
+	})
+	secPost:Slider({
+		Flag = "AtmoDensity",
+		Title = "Плотность дымки (Density)",
+		Step = 0.02,
+		Value = { Min = 0, Max = 0.9, Default = 0.3 },
+		Callback = function(v)
+			State.AtmoDensity = tonumber(v) or 0.3
+			syncPostEffects()
+		end,
+	})
+	addColorpicker(secPost, {
+		Flag = "AtmoColor",
+		Title = "Цвет горизонта (Atmosphere Color)",
+		Default = State.AtmoColor,
+		Callback = function(c)
+			State.AtmoColor = c
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Divider()
+
+	secPost:Toggle({
+		Flag = "DOFEnabled",
+		Title = "Размытие дальнего плана (Depth of Field)",
+		Value = false,
+		Callback = function(v)
+			State.DOFEnabled = v
+			syncPostEffects()
+		end,
+	})
+	secPost:Slider({
+		Flag = "DOFFocusDistance",
+		Title = "Дистанция фокуса",
+		Step = 1,
+		Value = { Min = 5, Max = 150, Default = 35 },
+		Callback = function(v)
+			State.DOFFocusDistance = tonumber(v) or 35
+			syncPostEffects()
+		end,
+	})
+	secPost:Slider({
+		Flag = "DOFFarIntensity",
+		Title = "Сила размытия фона",
+		Step = 0.02,
+		Value = { Min = 0, Max = 1, Default = 0.22 },
+		Callback = function(v)
+			State.DOFFarIntensity = tonumber(v) or 0.22
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Divider()
+
+	secPost:Toggle({
+		Flag = "SunRaysEnabled",
+		Title = "Солнечные лучи (SunRays)",
+		Value = false,
+		Callback = function(v)
+			State.SunRaysEnabled = v
+			syncPostEffects()
+		end,
+	})
+	secPost:Slider({
+		Flag = "SunRaysIntensity",
+		Title = "Яркость лучей солнца",
+		Step = 0.02,
+		Value = { Min = 0, Max = 0.5, Default = 0.08 },
+		Callback = function(v)
+			State.SunRaysIntensity = tonumber(v) or 0.08
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Divider()
+
+	secPost:Toggle({
+		Flag = "MotionBlurEnabled",
+		Title = "Кинематографичный Motion Blur",
+		Desc = "Плавное размытие при резких поворотах камеры",
+		Value = false,
+		Callback = function(v)
+			State.MotionBlurEnabled = v
+		end,
+	})
+	secPost:Slider({
+		Flag = "MotionBlurStrength",
+		Title = "Сила Motion Blur",
+		Step = 0.5,
+		Value = { Min = 1, Max = 18, Default = 6 },
+		Callback = function(v)
+			State.MotionBlurStrength = tonumber(v) or 6
+		end,
+	})
+
+	secPost:Divider()
+
+	secPost:Toggle({
+		Flag = "SoftBlurEnabled",
+		Title = "Мягкий Dreamy-блюр кадра (Soft Blur Shader)",
+		Desc = "Придаёт картинке мягкое кинематографичное свечение",
+		Value = false,
+		Callback = function(v)
+			State.SoftBlurEnabled = v
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Slider({
+		Flag = "SoftBlurSize",
+		Title = "Радиус Soft Blur",
+		Step = 0.5,
+		Value = { Min = 0.5, Max = 12, Default = 3 },
+		Callback = function(v)
+			State.SoftBlurSize = tonumber(v) or 3
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Divider()
+
+	secPost:Toggle({
+		Flag = "VignetteEnabled",
+		Title = "Кинематографичная Виньетка по краям (Vignette)",
+		Value = false,
+		Callback = function(v)
+			State.VignetteEnabled = v
+			updateScreenSpaceShaders()
+		end,
+	})
+
+	secPost:Slider({
+		Flag = "VignetteIntensity",
+		Title = "Интенсивность затемнения краёв",
+		Step = 0.05,
+		Value = { Min = 0.1, Max = 0.9, Default = 0.45 },
+		Callback = function(v)
+			State.VignetteIntensity = tonumber(v) or 0.45
+			updateScreenSpaceShaders()
+		end,
+	})
+
+	secPost:Toggle({
+		Flag = "ScreenFilterEnabled",
+		Title = "Художественный экранный фильтр (Film Grade)",
+		Value = false,
+		Callback = function(v)
+			State.ScreenFilterEnabled = v
+			updateScreenSpaceShaders()
+		end,
+	})
+
+	secPost:Dropdown({
+		Flag = "ScreenFilterStyle",
+		Title = "Стиль экранного фильтра",
+		Values = {
+			"Warm Vintage",
+			"Cold Nord",
+			"VHS Cyber",
+			"Sakura Glow",
+			"Emerald Matrix",
+		},
+		Value = "Warm Vintage",
+		Callback = function(v)
+			State.ScreenFilterStyle = v
+			updateScreenSpaceShaders()
+		end,
+	})
+
+	secPost:Slider({
+		Flag = "ScreenFilterAlpha",
+		Title = "Насыщенность экранного фильтра",
+		Step = 0.02,
+		Value = { Min = 0.04, Max = 0.36, Default = 0.14 },
+		Callback = function(v)
+			State.ScreenFilterAlpha = tonumber(v) or 0.14
+			updateScreenSpaceShaders()
+		end,
+	})
+end)()
+
+-- ============================================================================
+-- ВКЛАДКА 3: PLAYER (CHARACTER COSMETICS & PLAYER ESP)
+-- ============================================================================
+;(function()
+	local T = Tabs.Player
+
+	-- 1. Character Cosmetics
+	local secCharCosmetics = T:Section({
+		Title = "Character Cosmetics",
+		Icon = "lucide:crown",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	addColorpicker(secCharCosmetics, {
+		Flag = "CosmeticColor1",
+		Title = "Основной цвет косметики",
+		Default = State.CosmeticColor1,
+		Callback = function(c)
+			State.CosmeticColor1 = c
+			rebuildCosmetics()
+			if State.MapNeonAccents then
+				updateMapNeonAccents()
+			end
+		end,
+	})
+
+	addColorpicker(secCharCosmetics, {
+		Flag = "CosmeticColor2",
+		Title = "Дополнительный цвет (Градиент)",
+		Default = State.CosmeticColor2,
+		Callback = function(c)
+			State.CosmeticColor2 = c
+			rebuildCosmetics()
+		end,
+	})
+
+	secCharCosmetics:Toggle({
+		Flag = "CosmeticRainbow",
+		Title = "Радужный режим всей косметики",
+		Value = false,
+		Callback = function(v)
+			State.CosmeticRainbow = v
+			if not v then
+				rebuildCosmetics()
+			end
+		end,
+	})
+	secCharCosmetics:Divider()
+	secCharCosmetics:Toggle({
+		Flag = "WingsEnabled",
+		Title = "Анимированные крылья за спиной",
+		Desc = "Без коллизий и веса — не влияют на физику грабов в FTAP",
+		Value = false,
+		Callback = function(v)
+			State.WingsEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+
+	secCharCosmetics:Dropdown({
+		Flag = "WingsStyle",
+		Title = "Стиль крыльев",
+		Values = {
+			"Ангельские (Angel)",
+			"Демонические (Demon)",
+			"Кибер-неон (Cyber)",
+			"Бабочка (Butterfly)",
+		},
+		Value = "Ангельские (Angel)",
+		Callback = function(v)
+			State.WingsStyle = v
+			rebuildCosmetics()
+		end,
+	})
+
+	secCharCosmetics:Slider({
+		Flag = "WingsScale",
+		Title = "Размах крыльев",
+		Step = 0.1,
+		Value = { Min = 0.5, Max = 2.5, Default = 1.0 },
+		Callback = function(v)
+			State.WingsScale = tonumber(v) or 1.0
+		end,
+	})
+
+	secCharCosmetics:Slider({
+		Flag = "WingsSpeed",
+		Title = "Скорость взмахов",
+		Step = 0.2,
+		Value = { Min = 0.4, Max = 5.0, Default = 2.2 },
+		Callback = function(v)
+			State.WingsSpeed = tonumber(v) or 2.2
+		end,
+	})
+	secCharCosmetics:Divider()
+
+	secCharCosmetics:Toggle({
+		Flag = "HaloEnabled",
+		Title = "Парящий Нимб над головой (Halo)",
+		Value = false,
+		Callback = function(v)
+			State.HaloEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+
+	secCharCosmetics:Dropdown({
+		Flag = "HaloStyle",
+		Title = "Форма нимба",
+		Values = { "Кольцо света", "Двойной нимб", "Звёздная корона" },
+		Value = "Кольцо света",
+		Callback = function(v)
+			State.HaloStyle = v
+			rebuildCosmetics()
+		end,
+	})
+	secCharCosmetics:Divider()
+
+	secCharCosmetics:Toggle({
+		Flag = "ChinaHatEnabled",
+		Title = "Светящаяся конусная шляпа (China Hat)",
+		Value = false,
+		Callback = function(v)
+			State.ChinaHatEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+
+	secCharCosmetics:Slider({
+		Flag = "ChinaHatSize",
+		Title = "Размер шляпы",
+		Step = 0.1,
+		Value = { Min = 0.5, Max = 2.2, Default = 1.0 },
+		Callback = function(v)
+			State.ChinaHatSize = tonumber(v) or 1.0
+		end,
+	})
+
+	secCharCosmetics:Slider({
+		Flag = "ChinaHatTransparency",
+		Title = "Прозрачность шляпы",
+		Step = 0.05,
+		Value = { Min = 0, Max = 0.85, Default = 0.25 },
+		Callback = function(v)
+			State.ChinaHatTransparency = tonumber(v) or 0.25
+		end,
+	})
+	secCharCosmetics:Divider()
+	secCharCosmetics:Toggle({
+		Flag = "OrbsEnabled",
+		Title = "Орбитальные сферы со шлейфами",
+		Value = false,
+		Callback = function(v)
+			State.OrbsEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+
+	secCharCosmetics:Slider({
+		Flag = "OrbsCount",
+		Title = "Количество сфер",
+		Step = 1,
+		Value = { Min = 2, Max = 8, Default = 4 },
+		Callback = function(v)
+			State.OrbsCount = tonumber(v) or 4
+			if State.OrbsEnabled then
+				rebuildCosmetics()
+			end
+		end,
+	})
+
+	secCharCosmetics:Slider({
+		Flag = "OrbsSpeed",
+		Title = "Скорость вращения орбит",
+		Step = 0.2,
+		Value = { Min = 0.4, Max = 5.0, Default = 1.8 },
+		Callback = function(v)
+			State.OrbsSpeed = tonumber(v) or 1.8
+		end,
+	})
+
+	secCharCosmetics:Toggle({
+		Flag = "AuraEnabled",
+		Title = "Аура частиц вокруг персонажа",
+		Value = false,
+		Callback = function(v)
+			State.AuraEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+
+	secCharCosmetics:Dropdown({
+		Flag = "AuraStyle",
+		Title = "Стиль ауры",
+		Values = {
+			"Космические искры",
+			"Лепестки сакуры",
+			"Теневое пламя",
+			"Электричество",
+			"Сердечки",
+		},
+		Value = "Космические искры",
+		Callback = function(v)
+			State.AuraStyle = v
+			if State.AuraEnabled then
+				rebuildCosmetics()
+			end
+		end,
+	})
+
+	secCharCosmetics:Toggle({
+		Flag = "TrailsEnabled",
+		Title = "Неоновые шлейфы при движении (Trails)",
+		Value = false,
+		Callback = function(v)
+			State.TrailsEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+
+	secCharCosmetics:Slider({
+		Flag = "TrailLifetime",
+		Title = "Длина шлейфа",
+		Step = 0.05,
+		Value = { Min = 0.15, Max = 2.0, Default = 0.65 },
+		Callback = function(v)
+			State.TrailLifetime = tonumber(v) or 0.65
+			if State.TrailsEnabled then
+				rebuildCosmetics()
+			end
+		end,
+	})
+
+	secCharCosmetics:Toggle({
+		Flag = "JumpRingsEnabled",
+		Title = "Неоновые кольца прыжка и приземления (Jump Rings)",
+		Desc = "Лёгкое расширяющееся кольцо за 0.3 сек при каждом прыжке и касании земли",
+		Value = true,
+		Callback = function(v)
+			State.JumpRingsEnabled = v
+		end,
+	})
+
+	addColorpicker(secCharCosmetics, {
+		Flag = "RingColor",
+		Title = "Цвет колец прыжка (Ring Color)",
+		Default = State.RingColor,
+		Callback = function(c)
+			State.RingColor = c
+		end,
+	})
+
+	secCharCosmetics:Slider({
+		Flag = "RingRadius",
+		Title = "Радиус колец прыжка (Ring Radius)",
+		Step = 0.5,
+		Value = { Min = 2.0, Max = 12.0, Default = 5.5 },
+		Callback = function(v)
+			State.RingRadius = tonumber(v) or 5.5
+		end,
+	})
+
+	secCharCosmetics:Slider({
+		Flag = "RingThickness",
+		Title = "Толщина колец прыжка (Ring Thickness)",
+		Step = 0.02,
+		Value = { Min = 0.04, Max = 0.45, Default = 0.14 },
+		Callback = function(v)
+			State.RingThickness = tonumber(v) or 0.14
+		end,
+	})
+
+	secCharCosmetics:Toggle({
+		Flag = "GhostTrailEnabled",
+		Title = "Призрачный ForceField-шлейф при беге (Ghost Trail)",
+		Desc = "Плавный силуэт за персонажем при скорости > 15",
+		Value = false,
+		Callback = function(v)
+			State.GhostTrailEnabled = v
+		end,
+	})
+
+	secCharCosmetics:Toggle({
+		Flag = "JumpWaveEnabled",
+		Title = "Крупная ударная волна при прыжке",
+		Value = false,
+		Callback = function(v)
+			State.JumpWaveEnabled = v
+		end,
+	})
+
+	secCharCosmetics:Toggle({
+		Flag = "FootstepRipples",
+		Title = "Неоновые круги под ногами при ходьбе",
+		Value = false,
+		Callback = function(v)
+			State.FootstepRipples = v
+		end,
+	})
+	secCharCosmetics:Divider()
+
+	secCharCosmetics:Toggle({
+		Flag = "SelfChamsEnabled",
+		Title = "Свой материал аватара (Self Chams)",
+		Value = false,
+		Callback = function(v)
+			State.SelfChamsEnabled = v
+			applySelfChams()
+		end,
+	})
+
+	secCharCosmetics:Dropdown({
+		Flag = "SelfChamsMaterial",
+		Title = "Материал персонажа",
+		Values = { "ForceField", "Neon", "Glass", "Foil" },
+		Value = "ForceField",
+		Callback = function(v)
+			State.SelfChamsMaterial = v
+			applySelfChams()
+		end,
+	})
+
+	secCharCosmetics:Slider({
+		Flag = "SelfChamsTransparency",
+		Title = "Прозрачность аватара",
+		Step = 0.05,
+		Value = { Min = 0, Max = 0.85, Default = 0.2 },
+		Callback = function(v)
+			State.SelfChamsTransparency = tonumber(v) or 0.2
+			applySelfChams()
+		end,
+	})
+
+	-- 2. Player ESP
+	local secPlayerESP = T:Section({
+		Title = "Player ESP",
+		Icon = "lucide:users",
+		Box = true,
+		BoxBorder = true,
+		Opened = false,
+	})
+
+	secPlayerESP:Toggle({
+		Flag = "ChamsEnabled",
+		Title = "Включить подсветку игроков",
+		Value = false,
+		Callback = function(v)
+			State.ChamsEnabled = v
+		end,
+	})
+
+	addColorpicker(secPlayerESP, {
+		Flag = "ChamsFillColor",
+		Title = "Цвет заливки (Fill)",
+		Default = State.ChamsFillColor,
+		Callback = function(c)
+			State.ChamsFillColor = c
+		end,
+	})
+
+	addColorpicker(secPlayerESP, {
+		Flag = "ChamsOutlineColor",
+		Title = "Цвет контура (Outline)",
+		Default = State.ChamsOutlineColor,
+		Callback = function(c)
+			State.ChamsOutlineColor = c
+		end,
+	})
+
+	secPlayerESP:Toggle({
+		Flag = "ChamsHighlightFriends",
+		Title = "Выделять друзей в Roblox отдельным цветом",
+		Value = true,
+		Callback = function(v)
+			State.ChamsHighlightFriends = v
+		end,
+	})
+
+	addColorpicker(secPlayerESP, {
+		Flag = "ChamsFriendColor",
+		Title = "Цвет друзей",
+		Default = State.ChamsFriendColor,
+		Callback = function(c)
+			State.ChamsFriendColor = c
+		end,
+	})
+
+	secPlayerESP:Slider({
+		Flag = "ChamsFillTrans",
+		Title = "Прозрачность заливки",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1, Default = 0.65 },
+		Callback = function(v)
+			State.ChamsFillTrans = tonumber(v) or 0.65
+		end,
+	})
+
+	secPlayerESP:Slider({
+		Flag = "ChamsOutlineTrans",
+		Title = "Прозрачность контура",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1, Default = 0.1 },
+		Callback = function(v)
+			State.ChamsOutlineTrans = tonumber(v) or 0.1
+		end,
+	})
+
+	secPlayerESP:Toggle({
+		Flag = "ChamsRainbow",
+		Title = "Радужная подсветка",
+		Value = false,
+		Callback = function(v)
+			State.ChamsRainbow = v
+		end,
+	})
+
+	secPlayerESP:Toggle({
+		Flag = "ChamsAlwaysOnTop",
+		Title = "Отображать поверх объектов (AlwaysOnTop)",
+		Value = true,
+		Callback = function(v)
+			State.ChamsAlwaysOnTop = v
+		end,
+	})
+
+	secPlayerESP:Toggle({
+		Flag = "NametagsEnabled",
+		Title = "Теги над головой (Player | Дистанция + ★ Друзья)",
+		Desc = "Обновляет дистанцию в метрах и помечает друзей звездой ★",
+		Value = true,
+		Callback = function(v)
+			State.NametagsEnabled = v
+		end,
+	})
+
+	secPlayerESP:Toggle({
+		Flag = "PalletGlowEnabled",
+		Title = "Подсветка и неоновый шлейф паллетов (Pallet Glow)",
+		Desc = "Находит паллеты на карте FTAP и добавляет контур + лёгкий шлейф",
+		Value = true,
+		Callback = function(v)
+			State.PalletGlowEnabled = v
+			if not v then
+				clearAllPallets()
+			end
+		end,
+	})
+	secPlayerESP:Divider()
+	secPlayerESP:Toggle({
+		Flag = "PCLDEnabled",
+		Title = "Плавный визуал PCLD (Location Detector)",
+		Desc = "Отображает сглаженный бокс PlayerCharacterLocationDetector в FTAP",
+		Value = false,
+		Callback = function(v)
+			State.PCLDEnabled = v
+			if not v then
+				clearAllPCLD()
+			end
+		end,
+	})
+
+	addColorpicker(secPlayerESP, {
+		Flag = "PCLDColor",
+		Title = "Цвет индикатора PCLD",
+		Default = State.PCLDColor,
+		Callback = function(c)
+			State.PCLDColor = c
+		end,
+	})
+
+	secPlayerESP:Toggle({
+		Flag = "PCLDGlow",
+		Title = "Свечение вокруг PCLD",
+		Value = true,
+		Callback = function(v)
+			State.PCLDGlow = v
+		end,
+	})
+end)()
+
+-- ============================================================================
+-- ВКЛАДКА 4: MAP & GRAB (GRAB BEAM, PALLETS, MAP VISUALS)
+-- ============================================================================
+;(function()
+	local T = Tabs.MapGrab
+
+	-- 1. Grab Beam
+	local secGrabBeam = T:Section({
+		Title = "Grab Beam",
+		Icon = "lucide:zap",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secGrabBeam:Toggle({
+		Flag = "GrabEnabled",
+		Title = "Включить кастомизацию луча граба",
+		Desc = "Заменяет цвет, текстуру, форму и эффекты луча в FTAP",
+		Value = false,
+		Callback = function(v)
+			State.GrabEnabled = v
+			if not v then
+				clearGrabFX(true)
+			elseif Workspace:FindFirstChild("GrabParts") then
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
+			end
+		end,
+	})
+
+	secGrabBeam:Dropdown({
+		Flag = "GrabSkin",
+		Title = "Текстура / Скин луча",
+		Values = {
+			"Default",
+			"Gamepass",
+			"Wave",
+			"Fire",
+			"Chain",
+			"Pyramid",
+			"Dots",
+			"Audio Visualizer",
+			"No Texture (Чистый неон)",
+		},
+		Value = "Default",
+		Callback = function(v)
+			State.GrabSkin = v
+		end,
+	})
+
+	addColorpicker(secGrabBeam, {
+		Flag = "GrabColor1",
+		Title = "Начальный цвет луча",
+		Default = State.GrabColor1,
+		Callback = function(c)
+			State.GrabColor1 = c
+			pushServerLineGradient(State.GrabColor1, State.GrabColor2)
+		end,
+	})
+
+	addColorpicker(secGrabBeam, {
+		Flag = "GrabColor2",
+		Title = "Конечный цвет луча (Градиент)",
+		Default = State.GrabColor2,
+		Callback = function(c)
+			State.GrabColor2 = c
+			pushServerLineGradient(State.GrabColor1, State.GrabColor2)
+		end,
+	})
+
+	secGrabBeam:Toggle({
+		Flag = "GrabRainbow",
+		Title = "Радужный перелив луча (Rainbow)",
+		Value = false,
+		Callback = function(v)
+			State.GrabRainbow = v
+		end,
+	})
+
+	secGrabBeam:Slider({
+		Flag = "GrabRainbowSpeed",
+		Title = "Скорость радуги луча",
+		Step = 0.1,
+		Value = { Min = 0.2, Max = 4.0, Default = 1.0 },
+		Callback = function(v)
+			State.GrabRainbowSpeed = tonumber(v) or 1.0
+		end,
+	})
+
+	secGrabBeam:Toggle({
+		Flag = "GrabSyncServer",
+		Title = "Синхронизация цвета с сервером (UpdateLineColors)",
+		Desc = "Передаёт 9-точечный градиент серверу при наличии поддержки",
+		Value = false,
+		Callback = function(v)
+			State.GrabSyncServer = v
+		end,
+	})
+
+	secGrabBeam:Slider({
+		Flag = "GrabWidth",
+		Title = "Толщина луча",
+		Step = 0.05,
+		Value = { Min = 0.05, Max = 2.2, Default = 0.35 },
+		Callback = function(v)
+			State.GrabWidth = tonumber(v) or 0.35
+		end,
+	})
+
+	secGrabBeam:Slider({
+		Flag = "GrabTextureSpeed",
+		Title = "Скорость движения текстуры",
+		Step = 0.2,
+		Value = { Min = 0, Max = 10, Default = 2.0 },
+		Callback = function(v)
+			State.GrabTextureSpeed = tonumber(v) or 2.0
+		end,
+	})
+
+	secGrabBeam:Slider({
+		Flag = "GrabCurve",
+		Title = "Дуга / Изгиб луча",
+		Step = 0.2,
+		Value = { Min = -5, Max = 5, Default = 0 },
+		Callback = function(v)
+			State.GrabCurve = tonumber(v) or 0
+		end,
+	})
+
+	secGrabBeam:Slider({
+		Flag = "GrabTransparency",
+		Title = "Прозрачность луча",
+		Step = 0.05,
+		Value = { Min = 0, Max = 0.95, Default = 0.05 },
+		Callback = function(v)
+			State.GrabTransparency = tonumber(v) or 0.05
+		end,
+	})
+	secGrabBeam:Divider()
+	secGrabBeam:Toggle({
+		Flag = "GrabHandView",
+		Title = "Реалистичный луч из руки (Hand Grab Beam)",
+		Desc = "Луч исходит прямо из ладони вашего персонажа",
+		Value = false,
+		Callback = function(v)
+			State.GrabHandView = v
+		end,
+	})
+
+	secGrabBeam:Dropdown({
+		Flag = "GrabHandSide",
+		Title = "Выбор руки",
+		Values = { "Правая рука", "Левая рука" },
+		Value = "Правая рука",
+		Callback = function(v)
+			State.GrabHandSide = v
+		end,
+	})
+
+	secGrabBeam:Dropdown({
+		Flag = "GrabSoundMode",
+		Title = "Звук луча захвата",
+		Values = { "Стандартный", "Старый (Old FTAP)", "Без звука" },
+		Value = "Стандартный",
+		Callback = function(v)
+			State.GrabSoundMode = v
+		end,
+	})
+	secGrabBeam:Divider()
+
+	secGrabBeam:Toggle({
+		Flag = "GrabSnapBurst",
+		Title = "Вспышка и искры при броске (Grab Snap Burst)",
+		Desc = "Неоновая сфера и 20 искр в точке отпускания или броска предмета",
+		Value = true,
+		Callback = function(v)
+			State.GrabSnapBurst = v
+		end,
+	})
+
+	secGrabBeam:Toggle({
+		Flag = "GrabOrb",
+		Title = "Пульсирующая сфера в точке захвата (Grab Orb)",
+		Value = false,
+		Callback = function(v)
+			State.GrabOrb = v
+			if Workspace:FindFirstChild("GrabParts") then
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
+			end
+		end,
+	})
+
+	secGrabBeam:Slider({
+		Flag = "GrabOrbSize",
+		Title = "Размер сферы захвата",
+		Step = 0.1,
+		Value = { Min = 0.4, Max = 3.0, Default = 1.1 },
+		Callback = function(v)
+			State.GrabOrbSize = tonumber(v) or 1.1
+		end,
+	})
+
+	secGrabBeam:Toggle({
+		Flag = "GrabPointLight",
+		Title = "Динамическое освещение вокруг сферы",
+		Value = true,
+		Callback = function(v)
+			State.GrabPointLight = v
+		end,
+	})
+
+	secGrabBeam:Toggle({
+		Flag = "GrabSparks",
+		Title = "Искры в точке захвата",
+		Value = false,
+		Callback = function(v)
+			State.GrabSparks = v
+			if Workspace:FindFirstChild("GrabParts") then
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
+			end
+		end,
+	})
+
+	secGrabBeam:Toggle({
+		Flag = "Grab3DEffect",
+		Title = "3D-геометрия вдоль луча захвата",
+		Value = false,
+		Callback = function(v)
+			State.Grab3DEffect = v
+			if Workspace:FindFirstChild("GrabParts") then
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
+			end
+		end,
+	})
+
+	secGrabBeam:Dropdown({
+		Flag = "Grab3DStyle",
+		Title = "Стиль 3D-эффекта луча",
+		Values = {
+			"Энергетические кольца",
+			"Цепь (3D Chain)",
+			"Двойная спираль (DNA Helix)",
+		},
+		Value = "Энергетические кольца",
+		Callback = function(v)
+			State.Grab3DStyle = v
+		end,
+	})
+
+	secGrabBeam:Toggle({
+		Flag = "GrabTargetHighlight",
+		Title = "Неоновая обводка схваченного объекта / игрока",
+		Desc = "Подсвечивает цель, которую вы удерживаете лучом в FTAP",
+		Value = false,
+		Callback = function(v)
+			State.GrabTargetHighlight = v
+			if not v and ActiveGrabFX.TargetHL then
+				safeDestroy(ActiveGrabFX.TargetHL)
+				ActiveGrabFX.TargetHL = nil
+			end
+		end,
+	})
+
+	-- 2. Pallets
+	local secPallets = T:Section({
+		Title = "Pallets",
+		Icon = "lucide:image",
+		Box = true,
+		BoxBorder = true,
+		Opened = false,
+	})
+
+	local statusPara = secPallets:Paragraph({
+		Title = "Статус кастомизатора",
+		Desc = PalletCustomizerAPI.CanCustomAsset()
+			and "Готов: поддерживаются прямые ссылки PNG / JPG / GIF и Roblox Asset ID."
+			or "Режим Asset ID: экзекутор без writefile/getcustomasset (работают Roblox ID и rbxassetid://).",
+	})
+
+	PalletCustomizerAPI.SetStatusListener(function(msg, isErr)
+		pcall(function()
+			if statusPara and statusPara.SetDesc then
+				statusPara:SetDesc(msg)
+			end
+		end)
+		if isErr and WindUI and WindUI.Notify then
+			pcall(function()
+				WindUI:Notify({
+					Title = "Pallet Customizer",
+					Content = msg,
+					Icon = "lucide:alert-circle",
+					Duration = 3,
+				})
+			end)
+		end
+	end)
+
+	secPallets:Toggle({
+		Flag = "PalletCustomEnabled",
+		Title = "Включить кастомизацию паллет (Pallet Customizer)",
+		Desc = "Оформляет верх, низ и 4 боковые грани паллет с полной обратимостью при выключении",
+		Value = State.PalletCustomEnabled,
+		Callback = function(v)
+			TogglePalletEnabled(v)
+		end,
+	})
+
+	secPallets:Toggle({
+		Flag = "PalletOnlyMine",
+		Title = "Только мои паллеты (Only My Toys)",
+		Desc = "Ищет в папке <ВашНик>SpawnedInToys, иначе — во всём Workspace",
+		Value = State.PalletOnlyMine,
+		Callback = function(v)
+			State.PalletOnlyMine = v
+			if State.PalletCustomEnabled then
+				PalletCustomizerAPI.ConnectContainer()
+			end
+		end,
+	})
+
+	secPallets:Input({
+		Flag = "PalletImageUrl",
+		Title = "Ссылка (PNG / JPG / GIF) или Roblox Asset ID",
+		Desc = "Вставьте прямую ссылку на картинку/GIF или числовой ID декали/изображения",
+		Value = State.PalletImageUrl,
+		Placeholder = "https://.../image.gif или 123456789",
+		Callback = function(val)
+			SetPalletImage(val)
+		end,
+	})
+
+	secPallets:Input({
+		Flag = "PalletText",
+		Title = "Текст по 4 сторонам паллеты",
+		Desc = "Отображается сверху и снизу паллеты по краям",
+		Value = State.PalletText,
+		Placeholder = "Введите текст...",
+		Callback = function(val)
+			SetPalletText(val)
+		end,
+	})
+
+	addColorpicker(secPallets, {
+		Flag = "PalletColor",
+		Title = "Основной цвет паллеты",
+		Default = State.PalletColor,
+		Callback = function(c)
+			SetPalletColor(c)
+		end,
+	})
+
+	secPallets:Toggle({
+		Flag = "PalletTransparent",
+		Title = "Прозрачная паллета при картинке",
+		Desc = "Скрывает деревянную текстуру паллеты, пока применено изображение или GIF",
+		Value = State.PalletTransparent,
+		Callback = function(v)
+			State.PalletTransparent = v
+			if State.PalletCustomEnabled then
+				PalletCustomizerAPI.RefreshAll()
+			end
+		end,
+	})
+
+	secPallets:Toggle({
+		Flag = "PalletBorders",
+		Title = "Боковые цветные рамки (Borders)",
+		Desc = "Окрашивает 4 торца паллеты в доминирующий цвет картинки или каждого кадра GIF",
+		Value = State.PalletBorders,
+		Callback = function(v)
+			State.PalletBorders = v
+			if State.PalletCustomEnabled then
+				PalletCustomizerAPI.RefreshAll()
+			end
+		end,
+	})
+
+	secPallets:Button({
+		Title = "Сбросить настройки паллет по умолчанию",
+		Icon = "lucide:rotate-ccw",
+		Justify = "Center",
+		Callback = function()
+			PalletCustomizerAPI.ResetDefaults()
+		end,
+	})
+	secPallets:Divider()
+	if PalletCustomizerAPI.CanCustomAsset() then
+		local saveFileName = ""
+		local initialFiles = PalletCustomizerAPI.ListImages()
+		local selectedSavedFile = initialFiles[1] or ""
+
+		secPallets:Input({
+			Title = "Имя файла для сохранения (без расширения)",
+			Placeholder = "my_pallet_gif",
+			Value = "",
+			Callback = function(v)
+				saveFileName = tostring(v or "")
+			end,
+		})
+
+		local savedDropdown = secPallets:Dropdown({
+			Title = "Сохранённые изображения в PalletImages",
+			Values = (#initialFiles > 0) and initialFiles or { "(папка пуста)" },
+			Value = (#initialFiles > 0) and initialFiles[1] or "(папка пуста)",
+			Callback = function(v)
+				if v ~= "(папка пуста)" then
+					selectedSavedFile = v
+				end
+			end,
+		})
+
+		secPallets:Button({
+			Title = "Сохранить текущую картинку / GIF в PalletImages",
+			Icon = "lucide:save",
+			Justify = "Center",
+			Callback = function()
+				local saved, err = PalletCustomizerAPI.SaveImage(saveFileName)
+				if saved then
+					selectedSavedFile = saved
+					local updated = PalletCustomizerAPI.ListImages()
+					pcall(function()
+						savedDropdown:Refresh((#updated > 0) and updated or { "(папка пуста)" })
+					end)
+					WindUI:Notify({
+						Title = "Сохранено",
+						Content = "Файл: PalletImages/" .. saved,
+						Icon = "lucide:check",
+						Duration = 3,
+					})
+				else
+					WindUI:Notify({
+						Title = "Ошибка сохранения",
+						Content = tostring(err),
+						Icon = "lucide:alert-circle",
+						Duration = 3,
+					})
+				end
+			end,
+		})
+
+		secPallets:Button({
+			Title = "Загрузить выбранный файл из PalletImages",
+			Icon = "lucide:folder-open",
+			Justify = "Center",
+			Callback = function()
+				local okLoad, why = PalletCustomizerAPI.LoadFile(selectedSavedFile)
+				if not okLoad then
+					WindUI:Notify({
+						Title = "PalletImages",
+						Content = tostring(why),
+						Icon = "lucide:alert-circle",
+						Duration = 3,
+					})
+				end
+			end,
+		})
+	else
+		secPallets:Paragraph({
+			Title = "Локальный кэш недоступен",
+			Desc = "Экзекутор не поддерживает writefile / getcustomasset. Вы можете использовать числовые Roblox Asset ID во вкладке выше.",
+		})
+	end
+
+	-- 3. Map Visuals
+	local secMapVisuals = T:Section({
+		Title = "Map Visuals",
+		Icon = "lucide:map",
+		Box = true,
+		BoxBorder = true,
+		Opened = false,
+	})
+
+	secMapVisuals:Dropdown({
+		Flag = "MapTheme",
+		Title = "Визуальная тема карты FTAP",
+		Desc = "Перекрашивает траву, листву и дороги с полным сохранением оригинала",
+		Values = {
+			"Оригинал (Стандарт)",
+			"Зимняя сказка (Snow)",
+			"Сакура (Cherry Blossom)",
+			"Неоновый Киберпанк (Cyber Dark)",
+			"Золотая Осень (Autumn)",
+			"Свой цвет карты (Custom)",
+		},
+		Value = "Оригинал (Стандарт)",
+		Callback = function(v)
+			State.MapTheme = v
+			applyFTAPMapTheme()
+		end,
+	})
+
+	addColorpicker(secMapVisuals, {
+		Flag = "MapGrassColor",
+		Title = "Свой цвет травы и листвы",
+		Default = State.MapGrassColor,
+		Callback = function(c)
+			State.MapGrassColor = c
+			if State.MapTheme == "Свой цвет карты (Custom)" then
+				applyFTAPMapTheme()
+			end
+		end,
+	})
+
+	addColorpicker(secMapVisuals, {
+		Flag = "MapGroundColor",
+		Title = "Свой цвет дорог и камня",
+		Default = State.MapGroundColor,
+		Callback = function(c)
+			State.MapGroundColor = c
+			if State.MapTheme == "Свой цвет карты (Custom)" then
+				applyFTAPMapTheme()
+			end
+		end,
+	})
+
+	secMapVisuals:Toggle({
+		Flag = "MapNeonAccents",
+		Title = "Неоновые границы участков и фонари",
+		Value = false,
+		Callback = function(v)
+			State.MapNeonAccents = v
+			updateMapNeonAccents()
+		end,
+	})
+	secMapVisuals:Divider()
+	secMapVisuals:Toggle({
+		Flag = "OceanCustom",
+		Title = "Кастомный Океан FTAP",
+		Value = false,
+		Callback = function(v)
+			State.OceanCustom = v
+			updateOceanVisuals()
+		end,
+	})
+
+	addColorpicker(secMapVisuals, {
+		Flag = "OceanColor",
+		Title = "Цвет воды океана",
+		Default = State.OceanColor,
+		Callback = function(c)
+			State.OceanColor = c
+			if State.OceanCustom and not State.OceanRainbow then
+				updateOceanVisuals()
+			end
+		end,
+	})
+
+	secMapVisuals:Dropdown({
+		Flag = "OceanMaterial",
+		Title = "Материал поверхности океана",
+		Values = { "Glass", "Neon", "ForceField", "SmoothPlastic", "Foil" },
+		Value = "Glass",
+		Callback = function(v)
+			State.OceanMaterial = v
+			if State.OceanCustom then
+				updateOceanVisuals()
+			end
+		end,
+	})
+
+	secMapVisuals:Toggle({
+		Flag = "OceanRainbow",
+		Title = "Радужный перелив океана",
+		Value = false,
+		Callback = function(v)
+			State.OceanRainbow = v
+			if not v and State.OceanCustom then
+				updateOceanVisuals()
+			end
+		end,
+	})
+	secMapVisuals:Divider()
+
+	secMapVisuals:Toggle({
+		Flag = "DynamicWaterEnabled",
+		Title = "Объёмная реалистичная вода с волнами (Realistic Water)",
+		Desc = "Глубокий цвет, отражения и живые Beam-гребни волн без лагов и потери коллизий",
+		Value = false,
+		Callback = function(v)
+			State.DynamicWaterEnabled = v
+			applyDynamicTerrainWater()
+		end,
+	})
+
+	secMapVisuals:Toggle({
+		Flag = "NonSwimmableWater",
+		Title = "Хождение по воде океана (Non-Swimmable Water)",
+		Desc = "Делает поверхность океана FTAP твёрдой, чтобы не проваливаться в воду",
+		Value = false,
+		Callback = function(v)
+			State.NonSwimmableWater = v
+			applyNonSwimmableWater()
+		end,
+	})
+
+	secMapVisuals:Slider({
+		Flag = "WaterWaveSize",
+		Title = "Высота морских волн",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1.0, Default = 0.55 },
+		Callback = function(v)
+			State.WaterWaveSize = tonumber(v) or 0.55
+			syncTerrainWaterProps()
+		end,
+	})
+
+	secMapVisuals:Slider({
+		Flag = "WaterWaveSpeed",
+		Title = "Скорость движения волн",
+		Step = 1,
+		Value = { Min = 0, Max = 40, Default = 14 },
+		Callback = function(v)
+			State.WaterWaveSpeed = tonumber(v) or 14
+			if State.DynamicWaterEnabled then
+				applyDynamicTerrainWater()
+			else
+				syncTerrainWaterProps()
+			end
+		end,
+	})
+
+	secMapVisuals:Slider({
+		Flag = "WaterTransparency",
+		Title = "Прозрачность глубокой воды",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1, Default = 0.18 },
+		Callback = function(v)
+			State.WaterTransparency = tonumber(v) or 0.18
+			if State.DynamicWaterEnabled then
+				applyDynamicTerrainWater()
+			else
+				syncTerrainWaterProps()
+			end
+		end,
+	})
+
+	addColorpicker(secMapVisuals, {
+		Flag = "WaterColor",
+		Title = "Цвет глубокой воды и волн",
+		Default = State.WaterColor,
+		Callback = function(c)
+			State.WaterColor = c
+			if State.DynamicWaterEnabled then
+				applyDynamicTerrainWater()
+			else
+				syncTerrainWaterProps()
+			end
+		end,
+	})
+	secMapVisuals:Divider()
+
+	secMapVisuals:Toggle({
+		Flag = "VoidEffectEnabled",
+		Title = "Эффект приближения к яме / бездне (Void Proximity)",
+		Desc = "Плавный фиолетовый оттенок и лёгкое размытие вблизи ямы или края карты",
+		Value = true,
+		Callback = function(v)
+			State.VoidEffectEnabled = v
+		end,
+	})
+
+	secMapVisuals:Toggle({
+		Flag = "PoisonCustom",
+		Title = "Перекрасить ядовитую яму (Poison Hole)",
+		Value = false,
+		Callback = function(v)
+			State.PoisonCustom = v
+			updatePoisonVisuals()
+		end,
+	})
+
+	addColorpicker(secMapVisuals, {
+		Flag = "PoisonColor",
+		Title = "Цвет свечения ямы",
+		Default = State.PoisonColor,
+		Callback = function(c)
+			State.PoisonColor = c
+			if State.PoisonCustom then
+				updatePoisonVisuals()
+			end
+		end,
+	})
+end)()
+
+-- ============================================================================
+-- ВКЛАДКА 5: CAMERA & HUD (CAMERA & FOV, CROSSHAIR, TEMPO HUD & PERFORMANCE)
+-- ============================================================================
+;(function()
+	local T = Tabs.CameraHUD
+
+	local secCam = T:Section({
+		Title = "Camera & FOV",
+		Icon = "lucide:camera",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secCam:Toggle({
+		Flag = "DisableRagdollBlur",
+		Title = "Отключить размытие при регдолле FTAP (Disable Ragdoll Blur)",
+		Desc = "Убирает мыльный блюр экрана, когда вас хватают и кидают в FTAP",
+		Value = true,
+		Callback = function(v)
+			State.DisableRagdollBlur = v
+			if not v then
+				restoreRagdollBlurs()
+			end
+		end,
+	})
+
+	secCam:Toggle({
+		Flag = "CustomFOV",
+		Title = "Кастомное поле зрения (FOV)",
+		Value = false,
+		Callback = function(v)
+			State.CustomFOV = v
+			if not v and not IsOptifineZooming and Workspace.CurrentCamera and not State.FOVSmoothness then
+				CurrentSmoothFOV = OriginalCamera.FieldOfView
+				Workspace.CurrentCamera.FieldOfView = OriginalCamera.FieldOfView
+			end
+		end,
+	})
+
+	secCam:Slider({
+		Flag = "FOVValue",
+		Title = "Угол обзора (FOV)",
+		Step = 1,
+		Value = { Min = 40, Max = 120, Default = 85 },
+		Callback = function(v)
+			State.FOVValue = tonumber(v) or 85
+		end,
+	})
+
+	secCam:Toggle({
+		Flag = "FOVSmoothness",
+		Title = "Плавная инерция смены FOV (FOV Smoothness)",
+		Value = true,
+		Callback = function(v)
+			State.FOVSmoothness = v
+		end,
+	})
+
+	secCam:Toggle({
+		Flag = "OptifineZoomEnabled",
+		Title = "Плавный бинокль-зум (Optifine Zoom → 30 FOV)",
+		Desc = "Зажмите клавишу зума (по умолчанию C) для мягкого приближения",
+		Value = true,
+		Callback = function(v)
+			State.OptifineZoomEnabled = v
+			if not v then
+				IsOptifineZooming = false
+			end
+		end,
+	})
+
+	secCam:Dropdown({
+		Flag = "ZoomKeyChoice",
+		Title = "Клавиша зажатия Optifine Zoom",
+		Values = { "C", "Z", "X", "G", "LeftAlt" },
+		Value = "C",
+		Callback = function(v)
+			IsOptifineZooming = false
+			pcall(function()
+				if type(v) == "string" and Enum.KeyCode[v] then
+					State.ZoomKey = Enum.KeyCode[v]
+				end
+			end)
+		end,
+	})
+
+	LiveUIRefs.SpeedLinesActive = secCam:Toggle({
+		Flag = "SpeedLinesActive",
+		Title = "Режим Speed Lines & Velocity FOV (Клавиша V)",
+		Desc = "При высокой скорости (> порога) включает экранные линии скорости и мягкий рывок FOV",
+		Value = false,
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.SpeedLinesActive = v
+			createSpeedLinesUI()
+		end,
+	})
+
+	secCam:Slider({
+		Flag = "SpeedThreshold",
+		Title = "Порог скорости для Speed Lines",
+		Step = 5,
+		Value = { Min = 20, Max = 120, Default = 45 },
+		Callback = function(v)
+			State.SpeedThreshold = tonumber(v) or 45
+		end,
+	})
+
+	secCam:Toggle({
+		Flag = "SpeedFOVEnabled",
+		Title = "Динамическое расширение FOV на скорости (+12°)",
+		Desc = "Плавно расширяет угол обзора при активном режиме Speed Lines [V]",
+		Value = true,
+		Callback = function(v)
+			State.SpeedFOVEnabled = v
+		end,
+	})
+
+	secCam:Toggle({
+		Flag = "RealFirstPerson",
+		Title = "Видимые руки и тело от 1-го лица (Real FP)",
+		Desc = "Отлично сочетается с лучом граба из руки",
+		Value = false,
+		Callback = function(v)
+			State.RealFirstPerson = v
+			if not v and LocalPlayer.Character and Workspace.CurrentCamera then
+				local head = LocalPlayer.Character:FindFirstChild("Head")
+				if head and (Workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude < 1.8 then
+					for _, part in ipairs(LocalPlayer.Character:GetChildren()) do
+						if part:IsA("BasePart") and part.Name ~= "Head" and part.Name ~= "HumanoidRootPart" then
+							part.LocalTransparencyModifier = 1
+						end
+					end
+				end
+			end
+		end,
+	})
+
+	secCam:Slider({
+		Flag = "RFPArmTrans",
+		Title = "Прозрачность рук от 1-го лица",
+		Step = 0.05,
+		Value = { Min = 0, Max = 0.85, Default = 0.15 },
+		Callback = function(v)
+			State.RFPArmTrans = tonumber(v) or 0.15
+		end,
+	})
+
+	secCam:Toggle({
+		Flag = "UnlockZoom",
+		Title = "Снять лимит отдаления камеры",
+		Value = false,
+		Callback = function(v)
+			State.UnlockZoom = v
+			if not v then
+				LocalPlayer.CameraMaxZoomDistance = OriginalCamera.MaxZoom
+			end
+		end,
+	})
+
+	secCam:Slider({
+		Flag = "MaxZoom",
+		Title = "Максимальный зум камеры",
+		Step = 10,
+		Value = { Min = 20, Max = 1000, Default = 250 },
+		Callback = function(v)
+			State.MaxZoom = tonumber(v) or 250
+		end,
+	})
+
+	secCam:Toggle({
+		Flag = "StretchEnabled",
+		Title = "Растяг экрана (Aspect Ratio / 4:3)",
+		Value = false,
+		Callback = function(v)
+			State.StretchEnabled = v
+		end,
+	})
+
+	secCam:Slider({
+		Flag = "StretchRatio",
+		Title = "Коэффициент растяга (0.75 = 4:3)",
+		Step = 0.05,
+		Value = { Min = 0.55, Max = 1.15, Default = 0.80 },
+		Callback = function(v)
+			State.StretchRatio = tonumber(v) or 0.80
+		end,
+	})
+
+	secCam:Toggle({
+		Flag = "CinemaBars",
+		Title = "Кинематографичные полосы (Cinema Bars)",
+		Desc = "Чёрные рамки сверху и снизу для красивых эдитов и клипов",
+		Value = false,
+		Callback = function(v)
+			State.CinemaBars = v
+			updateCinemaBars()
+		end,
+	})
+
+	local secCross = T:Section({
+		Title = "Crosshair",
+		Icon = "lucide:crosshair",
+		Box = true,
+		BoxBorder = true,
+		Opened = false,
+	})
+
+	secCross:Toggle({
+		Flag = "CrosshairEnabled",
+		Title = "Включить кастомный прицел",
+		Value = false,
+		Callback = function(v)
+			State.CrosshairEnabled = v
+			if not v then
+				UserInputService.MouseIconEnabled = true
+			elseif State.HideMouseIcon then
+				UserInputService.MouseIconEnabled = false
+			end
+		end,
+	})
+
+	secCross:Dropdown({
+		Flag = "CrosshairStyle",
+		Title = "Форма прицела",
+		Values = {
+			"Крест с точкой (Plus + Dot)",
+			"Классический крест (Cross)",
+			"Точка (Dot)",
+			"Кольцо (Circle)",
+			"Вращающийся сюрикен (Spin)",
+		},
+		Value = "Крест с точкой (Plus + Dot)",
+		Callback = function(v)
+			State.CrosshairStyle = v
+		end,
+	})
+
+	secCross:Slider({
+		Flag = "CrosshairSize",
+		Title = "Размер прицела",
+		Step = 1,
+		Value = { Min = 3, Max = 28, Default = 10 },
+		Callback = function(v)
+			State.CrosshairSize = tonumber(v) or 10
+		end,
+	})
+
+	secCross:Slider({
+		Flag = "CrosshairThickness",
+		Title = "Толщина линий",
+		Step = 1,
+		Value = { Min = 1, Max = 6, Default = 2 },
+		Callback = function(v)
+			State.CrosshairThickness = tonumber(v) or 2
+		end,
+	})
+
+	secCross:Slider({
+		Flag = "CrosshairGap",
+		Title = "Центральный зазор (Gap)",
+		Step = 1,
+		Value = { Min = 0, Max = 20, Default = 5 },
+		Callback = function(v)
+			State.CrosshairGap = tonumber(v) or 5
+		end,
+	})
+
+	addColorpicker(secCross, {
+		Flag = "CrosshairColor",
+		Title = "Цвет прицела",
+		Default = State.CrosshairColor,
+		Callback = function(c)
+			State.CrosshairColor = c
+		end,
+	})
+
+	secCross:Toggle({
+		Flag = "CrosshairRainbow",
+		Title = "Радужный прицел",
+		Value = false,
+		Callback = function(v)
+			State.CrosshairRainbow = v
+		end,
+	})
+
+	secCross:Toggle({
+		Flag = "HideMouseIcon",
+		Title = "Скрывать стандартную иконку курсора",
+		Value = false,
+		Callback = function(v)
+			State.HideMouseIcon = v
+			if State.CrosshairEnabled then
+				UserInputService.MouseIconEnabled = not v
+			end
+		end,
+	})
+
+	local secHUD = T:Section({
+		Title = "Tempo HUD & Performance",
+		Icon = "lucide:gauge",
+		Box = true,
+		BoxBorder = true,
+		Opened = false,
+	})
+
+	secHUD:Toggle({
+		Flag = "HUDEnabled",
+		Title = "Показывать оверлей Tempo HUD",
+		Desc = "Стильная стеклянная панель с FPS, Пингом, Временем и Пресетом",
+		Value = true,
+		Callback = function(v)
+			State.HUDEnabled = v
+			updateHUDPosition()
+		end,
+	})
+
+	secHUD:Dropdown({
+		Flag = "HUDPosition",
+		Title = "Расположение HUD на экране",
+		Values = {
+			"Сверху справа",
+			"Сверху слева",
+			"Сверху по центру",
+			"Снизу слева",
+		},
+		Value = "Сверху справа",
+		Callback = function(v)
+			State.HUDPosition = v
+			updateHUDPosition()
+		end,
+	})
+
+	addColorpicker(secHUD, {
+		Flag = "HUDColor",
+		Title = "Акцентный цвет рамки HUD",
+		Default = State.HUDColor,
+		Callback = function(c)
+			State.HUDColor = c
+		end,
+	})
+
+	secHUD:Toggle({
+		Flag = "HUDRainbow",
+		Title = "Радужная подсветка рамки HUD",
+		Value = false,
+		Callback = function(v)
+			State.HUDRainbow = v
+		end,
+	})
+	secHUD:Divider()
+
+	secHUD:Toggle({
+		Flag = "FPSBoost",
+		Title = "Режим повышения FPS (SmoothPlastic + Без теней)",
+		Value = false,
+		Callback = function(v)
+			State.FPSBoost = v
+			applyFPSBoost(v)
+		end,
+	})
+end)()
+
+-- ============================================================================
+-- ВКЛАДКА 6: CONFIGS (СОХРАНЕНИЕ / ЗАГРУЗКА / СБРОС STATE В JSON)
+-- ============================================================================
+;(function()
+	local CONFIG_FOLDER = "TempoConfigs"
+	local TRANSIENT_KEYS = {
+		PalletAnim = true,
+	}
+
+	local function isColor3Val(v)
+		if typeof(v) == "Color3" then
+			return true
+		end
+		return type(v) == "table"
+			and type(v.R) == "number"
+			and type(v.G) == "number"
+			and type(v.B) == "number"
+			and v.__type == nil
+	end
+
+	local function isEnumItemVal(v)
+		return typeof(v) == "EnumItem"
+	end
+
+	local function cloneStateValue(v)
+		if isColor3Val(v) then
+			return Color3.new(v.R, v.G, v.B)
+		end
+		return v
+	end
+
+	-- Снимок дефолтного State для точного сброса (Reset)
+	local DefaultStateSnapshot = RegisteredUIControls.__DefaultState or {}
+
+	-- Сериализация Color3 / EnumItem / примитивов для JSONEncode
+	local function serializeStateValue(v)
+		if isColor3Val(v) then
+			return {
+				__type = "Color3",
+				r = math.round(math.clamp(v.R, 0, 1) * 255),
+				g = math.round(math.clamp(v.G, 0, 1) * 255),
+				b = math.round(math.clamp(v.B, 0, 1) * 255),
+			}
+		elseif isEnumItemVal(v) then
+			return {
+				__type = "EnumItem",
+				enumType = tostring(v.EnumType),
+				name = tostring(v.Name),
+			}
+		end
+		local vt = type(v)
+		if vt == "boolean" or vt == "number" or vt == "string" then
+			return v
+		end
+		return nil
+	end
+
+	-- Десериализация обратно в Color3 / EnumItem / примитивы после JSONDecode
+	local function deserializeStateValue(raw, fallback)
+		if type(raw) == "table" then
+			if raw.__type == "Color3" or (raw.r ~= nil and raw.g ~= nil and raw.b ~= nil) then
+				local r = math.clamp(tonumber(raw.r) or 255, 0, 255)
+				local g = math.clamp(tonumber(raw.g) or 255, 0, 255)
+				local b = math.clamp(tonumber(raw.b) or 255, 0, 255)
+				return Color3.fromRGB(r, g, b)
+			elseif raw.__type == "EnumItem" and type(raw.enumType) == "string" and type(raw.name) == "string" then
+				local ok, enumItem = pcall(function()
+					return Enum[raw.enumType][raw.name]
+				end)
+				if ok and enumItem ~= nil then
+					return enumItem
+				end
+				return fallback
+			elseif #raw == 3 and type(raw[1]) == "number" and type(raw[2]) == "number" and type(raw[3]) == "number" then
+				return Color3.fromRGB(
+					math.clamp(raw[1], 0, 255),
+					math.clamp(raw[2], 0, 255),
+					math.clamp(raw[3], 0, 255)
+				)
+			end
+			return fallback
+		elseif type(raw) == "string" then
+			if fallback ~= nil and isEnumItemVal(fallback) then
+				local et, en = raw:match("^Enum%.([%w_]+)%.([%w_]+)$")
+				if not et then
+					et, en = raw:match("^([%w_]+)%.([%w_]+)$")
+				end
+				if et and en then
+					local ok, enumItem = pcall(function()
+						return Enum[et][en]
+					end)
+					if ok and enumItem ~= nil then
+						return enumItem
+					end
+				end
+				return fallback
+			end
+			return raw
+		elseif type(raw) == "boolean" or type(raw) == "number" then
+			return raw
+		end
+		return fallback
+	end
+
+	local function serializeStateTable(srcState)
+		local payload = {}
+		for k, v in pairs(srcState) do
+			if not TRANSIENT_KEYS[k] then
+				local encodedVal = serializeStateValue(v)
+				if encodedVal ~= nil then
+					payload[k] = encodedVal
+				end
+			end
+		end
+		return payload
+	end
+
+	local function syncUIControlsFromState()
+		IsSyncingConfigUI = true
+		for flag, entry in pairs(RegisteredUIControls) do
+			if flag ~= "__DefaultState" then
+				local val = State[flag]
+				if val ~= nil and type(entry) == "table" and entry.Element then
+					pcall(function()
+						if entry.Kind == "Dropdown" and type(entry.Element.Select) == "function" then
+							entry.Element:Select(val)
+						elseif type(entry.Element.Set) == "function" then
+							entry.Element:Set(val)
+						end
+					end)
+				end
+			end
+		end
+		IsSyncingConfigUI = false
+	end
+
+	-- Полное применение текущих значений State ко всем модулям визуалов
+	local function applyLoadedStateToVisuals()
+		applyLightingTechnology(State.LightingTech)
+		pcall(function()
+			Lighting.GlobalShadows = State.GlobalShadows
+			if State.NoFog then
+				Lighting.FogEnd = 1000000
+			end
+		end)
+
+		applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
+		syncPostEffects()
+		if State.CustomLighting or State.Fullbright or State.ActivePreset ~= "Стандарт (Сброс)" or State.TimeCycleEnabled then
+			syncLightingProperties(true)
+		else
+			restoreOriginalLighting()
+		end
+
+		syncCloudsEngine()
+		syncLowCloudsLayer()
+
+		applySeasonMapPaint(State.CurrentSeason)
+		if (State.SeasonsEnabled or State.AutoSeasonCycle) and State.AutoWeather then
+			syncSeasonAutoWeather()
+		end
+		syncWeatherEngine()
+
+		applyFTAPMapTheme()
+		updateMapNeonAccents()
+		applyWetMapShader()
+		updateOceanVisuals()
+		updatePoisonVisuals()
+		applyNonSwimmableWater()
+		applyDynamicTerrainWater()
+
+		if not State.GrabEnabled then
+			clearGrabFX(true, true)
+		end
+
+		TogglePalletEnabled(State.PalletCustomEnabled == true)
+		if State.PalletCustomEnabled then
+			if State.PalletImageUrl ~= "" then
+				SetPalletImage(State.PalletImageUrl)
+			end
+			SetPalletText(State.PalletText)
+			SetPalletColor(State.PalletColor)
+			if PalletCustomizerAPI and PalletCustomizerAPI.RefreshAll then
+				PalletCustomizerAPI.RefreshAll()
+			end
+		end
+
+		if State.SelfChamsEnabled then
+			applySelfChams()
+		else
+			restoreSelfChams()
+		end
+		rebuildCosmetics()
+
+		if not State.ChamsEnabled and not State.NametagsEnabled then
+			for plr in pairs(PlayerVisuals) do
+				clearPlayerVisual(plr)
+			end
+		end
+		if not State.PalletGlowEnabled then
+			clearAllPallets()
+		end
+		if not State.PCLDEnabled then
+			clearAllPCLD()
+		end
+		if not State.VoidEffectEnabled then
+			clearVoidProximityEffect()
+		end
+
+		applyFPSBoost(State.FPSBoost == true)
+		if not State.DisableRagdollBlur then
+			restoreRagdollBlurs()
+		end
+		if not State.SpeedLinesActive and SpeedLinesUI then
+			SpeedLinesUI.ImageTransparency = 1
+		end
+		if Workspace.CurrentCamera then
+			Workspace.CurrentCamera.FieldOfView = State.CustomFOV and State.FOVValue or OriginalCamera.FieldOfView
+		end
+		LocalPlayer.CameraMaxZoomDistance = State.UnlockZoom and State.MaxZoom or OriginalCamera.MaxZoom
+		updateCinemaBars()
+		updateScreenSpaceShaders()
+		updateHUDPosition()
+		if OverlayGui then
+			local hud = OverlayGui:FindFirstChild("TempoHUD")
+			if hud then
+				hud.Visible = (State.HUDEnabled == true)
+			end
+		end
+
+		syncUIControlsFromState()
+	end
+
+	local function sanitizeConfigName(raw)
+		local name = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
+		name = name:gsub("%.json$", "")
+		name = name:gsub("[^%w_%-]", "_")
+		name = name:gsub("_+", "_"):gsub("^_+", ""):gsub("_+$", "")
+		if name == "" then
+			return "default"
+		end
+		return name
+	end
+
+	local function ensureConfigFolder()
+		if type(isfolder) == "function" and type(makefolder) == "function" then
+			local ok, exists = pcall(isfolder, CONFIG_FOLDER)
+			if ok and not exists then
+				pcall(makefolder, CONFIG_FOLDER)
+			end
+		end
+	end
+
+	local function scanConfigFolder()
+		local results = {}
+		if type(listfiles) ~= "function" then
+			return results
+		end
+		ensureConfigFolder()
+		local ok, files = pcall(listfiles, CONFIG_FOLDER)
+		if not ok or type(files) ~= "table" then
+			return results
+		end
+		for _, path in ipairs(files) do
+			if type(path) == "string" then
+				local base = path:match("([^/\\]+)%.json$")
+				if base and base ~= "" then
+					table.insert(results, base)
+				end
+			end
+		end
+		table.sort(results)
+		return results
+	end
+
+	local function saveConfigToFile(rawName)
+		if type(writefile) ~= "function" then
+			return false, "Экзекутор не поддерживает writefile"
+		end
+		ensureConfigFolder()
+		local cleanName = sanitizeConfigName(rawName)
+		local filePath = CONFIG_FOLDER .. "/" .. cleanName .. ".json"
+
+		local serialized = serializeStateTable(State)
+		local okEnc, jsonStr = pcall(function()
+			return HttpService:JSONEncode(serialized)
+		end)
+		if not okEnc or type(jsonStr) ~= "string" then
+			return false, "Ошибка JSONEncode: " .. tostring(jsonStr)
+		end
+
+		local okWr, wrErr = pcall(writefile, filePath, jsonStr)
+		if not okWr then
+			return false, "Ошибка записи файла: " .. tostring(wrErr)
+		end
+		return true, cleanName
+	end
+
+	local function loadConfigFromFile(rawName)
+		if type(readfile) ~= "function" then
+			return false, "Экзекутор не поддерживает readfile"
+		end
+		local cleanName = sanitizeConfigName(rawName)
+		local filePath = CONFIG_FOLDER .. "/" .. cleanName .. ".json"
+
+		if type(isfile) == "function" then
+			local okEx, exists = pcall(isfile, filePath)
+			if okEx and not exists then
+				return false, "Файл не найден: " .. filePath
+			end
+		end
+
+		local okRd, jsonStr = pcall(readfile, filePath)
+		if not okRd or type(jsonStr) ~= "string" or jsonStr == "" then
+			return false, "Не удалось прочитать " .. filePath
+		end
+
+		local okDec, decoded = pcall(function()
+			return HttpService:JSONDecode(jsonStr)
+		end)
+		if not okDec or type(decoded) ~= "table" then
+			return false, "Повреждённый JSON в " .. filePath
+		end
+
+		-- Сначала применяем базовый пресет (если выбран), затем накладываем сохранённые поля State
+		local targetPreset = type(decoded.ActivePreset) == "string" and decoded.ActivePreset or "Стандарт (Сброс)"
+		if targetPreset ~= "Стандарт (Сброс)" and PRESETS[targetPreset] then
+			applyPreset(targetPreset)
+		else
+			restoreOriginalLighting()
+		end
+
+		for k, defaultVal in pairs(DefaultStateSnapshot) do
+			if decoded[k] ~= nil then
+				State[k] = deserializeStateValue(decoded[k], defaultVal)
+			else
+				State[k] = cloneStateValue(defaultVal)
+			end
+		end
+
+		applyLoadedStateToVisuals()
+		return true, cleanName
+	end
+
+	local function resetConfigToDefaults()
+		resetAllVisuals()
+		for k, defaultVal in pairs(DefaultStateSnapshot) do
+			State[k] = cloneStateValue(defaultVal)
+		end
+		applyLoadedStateToVisuals()
+	end
+
+	-- Построение UI вкладки Configs
+	local T = Tabs.Configs
+	local EMPTY_PLACEHOLDER = "(нет сохранённых конфигов)"
+	local typedConfigName = "default"
+	local initialList = scanConfigFolder()
+	local selectedConfigName = initialList[1] or "default"
+
+	local secSave = T:Section({
+		Title = "Create & Save",
+		Icon = "lucide:save",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	local configNameInput = secSave:Input({
+		Title = "Config Name",
+		Desc = "Файл будет сохранён по пути TempoConfigs/<имя>.json",
+		Value = "default",
+		Placeholder = "Введите название конфига...",
+		Callback = function(val)
+			typedConfigName = sanitizeConfigName(val)
+		end,
+	})
+
+	local configListDropdown
+
+	local function refreshConfigDropdown(preferredSelection)
+		local list = scanConfigFolder()
+		local displayValues = (#list > 0) and list or { EMPTY_PLACEHOLDER }
+		local pick = preferredSelection or selectedConfigName
+		if #list > 0 then
+			local found = false
+			for _, item in ipairs(list) do
+				if item == pick then
+					found = true
+					break
+				end
+			end
+			if not found then
+				pick = list[1]
+			end
+			selectedConfigName = pick
+		else
+			pick = EMPTY_PLACEHOLDER
+		end
+		if configListDropdown then
+			pcall(function()
+				configListDropdown:Refresh(displayValues)
+				configListDropdown:Select(pick)
+			end)
+		end
+	end
+
+	secSave:Button({
+		Title = "Save Config",
+		Desc = "Сохранить текущий State в TempoConfigs/<имя>.json",
+		Icon = "lucide:save",
+		Color = Color3.fromHex("#7C3AED"),
+		Justify = "Center",
+		Callback = function()
+			local ok, resultOrErr = saveConfigToFile(typedConfigName)
+			if ok then
+				selectedConfigName = resultOrErr
+				refreshConfigDropdown(resultOrErr)
+				WindUI:Notify({
+					Title = "Config Saved",
+					Content = "Сохранён файл TempoConfigs/" .. resultOrErr .. ".json",
+					Icon = "lucide:check",
+					Duration = 3,
+				})
+			else
+				WindUI:Notify({
+					Title = "Save Error",
+					Content = tostring(resultOrErr),
+					Icon = "lucide:alert-circle",
+					Duration = 4,
+				})
+			end
+		end,
+	})
+
+	local secLoad = T:Section({
+		Title = "Load & Manage Configs",
+		Icon = "lucide:folder-open",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	configListDropdown = secLoad:Dropdown({
+		Title = "Saved Configs (TempoConfigs)",
+		Desc = "Автоматическое сканирование папки TempoConfigs",
+		Values = (#initialList > 0) and initialList or { EMPTY_PLACEHOLDER },
+		Value = (#initialList > 0) and initialList[1] or EMPTY_PLACEHOLDER,
+		SearchBarEnabled = true,
+		Callback = function(val)
+			if val and val ~= EMPTY_PLACEHOLDER then
+				selectedConfigName = val
+				typedConfigName = val
+				pcall(function()
+					if configNameInput and configNameInput.Set then
+						configNameInput:Set(val)
+					end
+				end)
+			end
+		end,
+	})
+
+	secLoad:Button({
+		Title = "Load Config",
+		Desc = "Прочитать выбранный JSON и применить все визуалы",
+		Icon = "lucide:download",
+		Color = Color3.fromHex("#06B6D4"),
+		Justify = "Center",
+		Callback = function()
+			local target = (selectedConfigName ~= EMPTY_PLACEHOLDER and selectedConfigName ~= "")
+				and selectedConfigName
+				or typedConfigName
+			local ok, resultOrErr = loadConfigFromFile(target)
+			if ok then
+				WindUI:Notify({
+					Title = "Config Loaded",
+					Content = "Применён конфиг TempoConfigs/" .. resultOrErr .. ".json",
+					Icon = "lucide:refresh-cw",
+					Duration = 3,
+				})
+			else
+				WindUI:Notify({
+					Title = "Load Error",
+					Content = tostring(resultOrErr),
+					Icon = "lucide:alert-circle",
+					Duration = 4,
+				})
+			end
+		end,
+	})
+
+	secLoad:Button({
+		Title = "Refresh List",
+		Desc = "Пересканировать папку TempoConfigs",
+		Icon = "lucide:refresh-cw",
+		Justify = "Center",
+		Callback = function()
+			refreshConfigDropdown()
+			WindUI:Notify({
+				Title = "Configs Updated",
+				Content = "Список файлов TempoConfigs обновлён.",
+				Icon = "lucide:folder-sync",
+				Duration = 2,
+			})
+		end,
+	})
+
+	secLoad:Button({
+		Title = "Delete Config",
+		Desc = "Удалить выбранный файл из TempoConfigs",
+		Icon = "lucide:trash-2",
+		Justify = "Center",
+		Callback = function()
+			if type(delfile) ~= "function" then
+				WindUI:Notify({
+					Title = "Delete Unavailable",
+					Content = "Экзекутор не поддерживает delfile.",
+					Icon = "lucide:alert-circle",
+					Duration = 3,
+				})
+				return
+			end
+			local cleanName = sanitizeConfigName(selectedConfigName)
+			local path = CONFIG_FOLDER .. "/" .. cleanName .. ".json"
+			local okDel = pcall(delfile, path)
+			refreshConfigDropdown()
+			WindUI:Notify({
+				Title = okDel and "Config Deleted" or "Delete Error",
+				Content = okDel and ("Удалён файл " .. path) or ("Не удалось удалить " .. path),
+				Icon = okDel and "lucide:trash-2" or "lucide:alert-circle",
+				Duration = 3,
+			})
+		end,
+	})
+
+	local secReset = T:Section({
+		Title = "Reset Configuration",
+		Icon = "lucide:rotate-ccw",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secReset:Button({
+		Title = "Reset",
+		Desc = "Сбросить State и все визуалы к исходным значениям по умолчанию",
+		Icon = "lucide:rotate-ccw",
+		Color = Color3.fromHex("#F59E0B"),
+		Justify = "Center",
+		Callback = function()
+			resetConfigToDefaults()
+			WindUI:Notify({
+				Title = "Config Reset",
+				Content = "Все настройки State и визуалы сброшены по умолчанию.",
+				Icon = "lucide:check",
+				Duration = 3,
+			})
+		end,
+	})
+end)()
+
+-- ============================================================================
+-- ВКЛАДКА 7: SETTINGS (ОФОРМЛЕНИЕ ИНТЕРФЕЙСА И УПРАВЛЕНИЕ СКРИПТОМ)
+-- ============================================================================
+;(function()
 	local T = Tabs.Settings
 
 	local secUI = T:Section({
-		Title = "Оформление интерфейса WindUI",
+		Title = "Interface Appearance",
+		Icon = "lucide:palette",
 		Box = true,
 		BoxBorder = true,
 		Opened = true,
@@ -10905,7 +11222,6 @@ do
 			end)
 		end,
 	})
-	secUI:Space()
 
 	secUI:Toggle({
 		Flag = "UITransparent",
@@ -10917,7 +11233,6 @@ do
 			end)
 		end,
 	})
-	secUI:Space()
 
 	secUI:Slider({
 		Flag = "UIScale",
@@ -10930,7 +11245,6 @@ do
 			end)
 		end,
 	})
-	secUI:Space()
 
 	secUI:Toggle({
 		Flag = "StreamerAnonymous",
@@ -10944,7 +11258,6 @@ do
 			end)
 		end,
 	})
-	secUI:Space()
 
 	secUI:Keybind({
 		Flag = "MenuToggleKey",
@@ -10958,176 +11271,18 @@ do
 		end,
 	})
 
-	T:Space()
-
-	-- Менеджер конфигов
-	local secCfg = T:Section({
-		Title = "Сохранение и Загрузка Конфигов",
-		Box = true,
-		BoxBorder = true,
-		Opened = true,
-	})
-
-	local ConfigManager = Window.ConfigManager
-	if ConfigManager then
-		local currentConfigName = "default"
-		local allConfigs = ConfigManager:AllConfigs()
-		if #allConfigs == 0 then
-			allConfigs = { "default" }
-		end
-
-		local ConfigInput = secCfg:Input({
-			Title = "Имя конфига",
-			Value = "default",
-			Placeholder = "Введите название конфига...",
-			Callback = function(val)
-				local cleaned = tostring(val or ""):gsub("[^%w_%-]", "")
-				if cleaned ~= "" then
-					currentConfigName = cleaned
-				end
-			end,
-		})
-		secCfg:Space()
-
-		local ConfigDropdown = secCfg:Dropdown({
-			Title = "Сохранённые конфиги",
-			Values = allConfigs,
-			Value = allConfigs[1],
-			Callback = function(val)
-				if val and val ~= "" then
-					currentConfigName = val
-					pcall(function()
-						ConfigInput:Set(val)
-					end)
-				end
-			end,
-		})
-		secCfg:Space()
-
-		local autoLoadFlag = false
-		secCfg:Toggle({
-			Title = "Автозагрузка этого конфига при старте",
-			Value = false,
-			Callback = function(v)
-				autoLoadFlag = v
-			end,
-		})
-		secCfg:Space()
-
-		secCfg:Button({
-			Title = "Сохранить конфиг",
-			Icon = "lucide:save",
-			Color = Color3.fromHex("#7C3AED"),
-			Justify = "Center",
-			Callback = function()
-				local cfg = ConfigManager:Config(currentConfigName)
-				if cfg then
-					cfg:SetAutoLoad(autoLoadFlag)
-					cfg:Save()
-					local list = ConfigManager:AllConfigs()
-					if #list > 0 then
-						pcall(function()
-							ConfigDropdown:Refresh(list)
-						end)
-					end
-					WindUI:Notify({
-						Title = "Конфиг сохранён",
-						Content = "Профиль '" .. currentConfigName .. "' успешно записан.",
-						Icon = "lucide:check",
-						Duration = 3,
-					})
-				end
-			end,
-		})
-		secCfg:Space()
-
-		secCfg:Button({
-			Title = "Загрузить выбранный конфиг",
-			Icon = "lucide:download",
-			Justify = "Center",
-			Callback = function()
-				local cfg = ConfigManager:CreateConfig(currentConfigName)
-				if cfg and cfg:Load() then
-					task.delay(0.15, function()
-						for _, info in pairs(RegisteredColorpickers) do
-							if info.Element and info.Callback and info.Element.Default then
-								pcall(info.Callback, info.Element.Default, info.Element.Transparency)
-							end
-						end
-					end)
-					WindUI:Notify({
-						Title = "Конфиг загружен",
-						Content = "Применены настройки профиля '" .. currentConfigName .. "'.",
-						Icon = "lucide:refresh-cw",
-						Duration = 3,
-					})
-				else
-					WindUI:Notify({
-						Title = "Конфиг не найден",
-						Content = "Сначала сохраните профиль '" .. currentConfigName .. "'.",
-						Icon = "lucide:alert-circle",
-						Duration = 3,
-					})
-				end
-			end,
-		})
-		secCfg:Space()
-
-		secCfg:Button({
-			Title = "Удалить выбранный конфиг",
-			Icon = "lucide:trash-2",
-			Justify = "Center",
-			Callback = function()
-				ConfigManager:DeleteConfig(currentConfigName)
-				local list = ConfigManager:AllConfigs()
-				if #list == 0 then
-					list = { "default" }
-				end
-				pcall(function()
-					ConfigDropdown:Refresh(list)
-				end)
-				WindUI:Notify({
-					Title = "Конфиг удалён",
-					Content = "Профиль '" .. currentConfigName .. "' удалён.",
-					Icon = "lucide:trash-2",
-					Duration = 3,
-				})
-			end,
-		})
-	else
-		secCfg:Paragraph({
-			Title = "Файловая система недоступна",
-			Desc = "Текущая среда запуска не поддерживает writefile/readfile. Все визуалы работают в полном объёме внутри текущей сессии.",
-		})
-	end
-
-	T:Space()
 
 	local secManage = T:Section({
-		Title = "Управление скриптом",
+		Title = "Script Control",
+		Icon = "lucide:power",
 		Box = true,
 		BoxBorder = true,
 		Opened = true,
 	})
-
-	secManage:Button({
-		Title = "Сбросить абсолютно все визуалы",
-		Icon = "lucide:rotate-ccw",
-		Justify = "Center",
-		Callback = function()
-			resetAllVisuals()
-			WindUI:Notify({
-				Title = "Все визуалы сброшены",
-				Content = "Восстановлен исходный вид игры.",
-				Icon = "lucide:check",
-				Duration = 3,
-			})
-		end,
-	})
-	secManage:Space()
 
 	secManage:Button({
 		Title = "Полностью выгрузить Tempo Visuals",
+		Desc = "Отключает все соединения, очищает эффекты и закрывает интерфейс",
 		Icon = "lucide:power",
 		Color = Color3.fromHex("#EF4444"),
 		Justify = "Center",
@@ -11135,7 +11290,7 @@ do
 			fullDestroy()
 		end,
 	})
-end
+end)()
 
 pcall(function()
 	Window:SelectTab(1)
