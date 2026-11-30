@@ -2470,6 +2470,7 @@ local ActiveGrabFX = {
 	LinksFolder = nil,
 	Links = {},
 	SnapConn = nil,
+	DescConn = nil,
 	WasGrabActive = false,
 	LastSnapPos = nil,
 }
@@ -2691,6 +2692,13 @@ local function clearGrabFX(restoreBeam, suppressBurst)
 		ActiveGrabFX.SnapConn = nil
 	end
 
+	if ActiveGrabFX.DescConn then
+		pcall(function()
+			ActiveGrabFX.DescConn:Disconnect()
+		end)
+		ActiveGrabFX.DescConn = nil
+	end
+
 	if restoreBeam and ActiveGrabFX.Beam and ActiveGrabFX.Beam.Parent and ActiveGrabFX.OrigBeamProps then
 		local orig = ActiveGrabFX.OrigBeamProps
 		pcall(function()
@@ -2701,16 +2709,11 @@ local function clearGrabFX(restoreBeam, suppressBurst)
 			ActiveGrabFX.Beam.TextureSpeed = orig.TextureSpeed
 			ActiveGrabFX.Beam.TextureLength = orig.TextureLength
 			ActiveGrabFX.Beam.TextureMode = orig.TextureMode
-			ActiveGrabFX.Beam.CurveSize0 = orig.CurveSize0
-			ActiveGrabFX.Beam.CurveSize1 = orig.CurveSize1
 			ActiveGrabFX.Beam.LightEmission = orig.LightEmission
 			ActiveGrabFX.Beam.LightInfluence = orig.LightInfluence
 			ActiveGrabFX.Beam.Transparency = orig.Transparency
-			if orig.Attachment0 and orig.Attachment0.Parent then
+			if State.GrabHandView and orig.Attachment0 and orig.Attachment0.Parent then
 				ActiveGrabFX.Beam.Attachment0 = orig.Attachment0
-			end
-			if ActiveGrabFX.Beam.Attachment1 == nil and orig.Attachment1 and orig.Attachment1.Parent then
-				ActiveGrabFX.Beam.Attachment1 = orig.Attachment1
 			end
 		end)
 	end
@@ -2774,41 +2777,37 @@ local function bindGrabPartsModel(model)
 	if not model or model.Name ~= "GrabParts" then
 		return
 	end
+	if ActiveGrabFX.Model == model then
+		return
+	end
 	clearGrabFX(false, true)
+	ActiveGrabFX.Model = model
 
-	task.spawn(function()
-		local beamPart = model:WaitForChild("BeamPart", 3)
-		local grabPart = model:WaitForChild("GrabPart", 3)
+	local function bindImmediateChildren()
+		if ActiveGrabFX.Model ~= model or not model.Parent then
+			return
+		end
+
+		local beamPart = model:FindFirstChild("BeamPart")
+		local grabPart = model:FindFirstChild("GrabPart")
 		local dragPart = model:FindFirstChild("DragPart")
-		local grabBeam = nil
-		if beamPart then
-			grabBeam = beamPart:FindFirstChild("GrabBeam")
-				or beamPart:FindFirstChildWhichIsA("Beam")
-				or beamPart:WaitForChild("GrabBeam", 1)
+		local grabBeam = (beamPart and (beamPart:FindFirstChild("GrabBeam") or beamPart:FindFirstChildWhichIsA("Beam")))
+			or model:FindFirstChildWhichIsA("Beam", true)
+
+		if dragPart then
+			ActiveGrabFX.DragPart = dragPart
 		end
-		if not grabBeam then
-			for _, desc in ipairs(model:GetDescendants()) do
-				if desc:IsA("Beam") then
-					grabBeam = desc
-					break
-				end
+
+		-- Мгновенный синхронный перехват луча без задержек
+		if grabBeam and ActiveGrabFX.Beam ~= grabBeam then
+			ActiveGrabFX.Beam = grabBeam
+			ActiveGrabFX.WasGrabActive = true
+			if grabBeam.Attachment1 then
+				pcall(function()
+					ActiveGrabFX.LastSnapPos = grabBeam.Attachment1.WorldPosition
+				end)
 			end
-		end
 
-		ActiveGrabFX.Model = model
-		ActiveGrabFX.Beam = grabBeam
-		ActiveGrabFX.GrabPart = grabPart
-		ActiveGrabFX.DragPart = dragPart
-		ActiveGrabFX.WasGrabActive = (grabBeam ~= nil or grabPart ~= nil)
-		if grabBeam and grabBeam.Attachment1 then
-			pcall(function()
-				ActiveGrabFX.LastSnapPos = grabBeam.Attachment1.WorldPosition
-			end)
-		elseif grabPart then
-			ActiveGrabFX.LastSnapPos = grabPart.Position
-		end
-
-		if grabBeam then
 			pcall(function()
 				ActiveGrabFX.OrigBeamProps = {
 					Color = grabBeam.Color,
@@ -2818,16 +2817,19 @@ local function bindGrabPartsModel(model)
 					TextureSpeed = grabBeam.TextureSpeed,
 					TextureLength = grabBeam.TextureLength,
 					TextureMode = grabBeam.TextureMode,
-					CurveSize0 = grabBeam.CurveSize0,
-					CurveSize1 = grabBeam.CurveSize1,
 					LightEmission = grabBeam.LightEmission,
 					LightInfluence = grabBeam.LightInfluence,
 					Transparency = grabBeam.Transparency,
 					Attachment0 = grabBeam.Attachment0,
-					Attachment1 = grabBeam.Attachment1,
 				}
 			end)
 
+			if ActiveGrabFX.SnapConn then
+				pcall(function()
+					ActiveGrabFX.SnapConn:Disconnect()
+				end)
+				ActiveGrabFX.SnapConn = nil
+			end
 			pcall(function()
 				local sig = grabBeam:GetPropertyChangedSignal("Attachment1")
 				if sig then
@@ -2846,99 +2848,102 @@ local function bindGrabPartsModel(model)
 					end))
 				end
 			end)
-		end
 
-		if not State.GrabEnabled then
-			return
-		end
-
-		if State.GrabSyncServer then
-			pushServerLineGradient(State.GrabColor1, State.GrabColor2)
-		end
-
-		-- Звуки граба
-		if grabPart then
-			pcall(function()
-				local attachSnd = grabPart:FindFirstChild("AttachSound")
-				local beamSnd = grabPart:FindFirstChild("BeamSound")
-				local attachSnd1 = grabPart:FindFirstChild("AttachSound1")
-				local beamSnd1 = grabPart:FindFirstChild("BeamSound1")
-				if State.GrabSoundMode == "Без звука" then
-					if attachSnd and attachSnd:IsA("Sound") then attachSnd.Volume = 0 end
-					if beamSnd and beamSnd:IsA("Sound") then beamSnd.Volume = 0 end
-				elseif State.GrabSoundMode == "Старый (Old FTAP)" then
-					if attachSnd and attachSnd1 then
-						attachSnd.Name = "AttachSound2"
-						attachSnd1.Name = "AttachSound"
-					end
-					if beamSnd and beamSnd1 then
-						beamSnd.Name = "BeamSound2"
-						beamSnd1.Name = "BeamSound"
+			if State.GrabEnabled then
+				if State.GrabSyncServer then
+					pushServerLineGradient(State.GrabColor1, State.GrabColor2)
+				end
+				if State.GrabHandView then
+					local handAtt = getHandAttachment(LocalPlayer.Character)
+					if handAtt and handAtt.Parent then
+						pcall(function()
+							grabBeam.Attachment0 = handAtt
+						end)
 					end
 				end
-			end)
+			end
 		end
 
-		-- Привязка луча к руке
-		if State.GrabHandView and grabBeam then
-			local handAtt = getHandAttachment(LocalPlayer.Character)
-			if handAtt then
+		-- Мгновенная привязка GrabPart без задержек
+		if grabPart and ActiveGrabFX.GrabPart ~= grabPart then
+			ActiveGrabFX.GrabPart = grabPart
+			ActiveGrabFX.WasGrabActive = true
+			if not ActiveGrabFX.LastSnapPos then
+				ActiveGrabFX.LastSnapPos = grabPart.Position
+			end
+
+			if State.GrabEnabled then
 				pcall(function()
-					grabBeam.Attachment0 = handAtt
+					local attachSnd = grabPart:FindFirstChild("AttachSound")
+					local beamSnd = grabPart:FindFirstChild("BeamSound")
+					local attachSnd1 = grabPart:FindFirstChild("AttachSound1")
+					local beamSnd1 = grabPart:FindFirstChild("BeamSound1")
+					if State.GrabSoundMode == "Без звука" then
+						if attachSnd and attachSnd:IsA("Sound") then attachSnd.Volume = 0 end
+						if beamSnd and beamSnd:IsA("Sound") then beamSnd.Volume = 0 end
+					elseif State.GrabSoundMode == "Старый (Old FTAP)" then
+						if attachSnd and attachSnd1 then
+							attachSnd.Name = "AttachSound2"
+							attachSnd1.Name = "AttachSound"
+						end
+						if beamSnd and beamSnd1 then
+							beamSnd.Name = "BeamSound2"
+							beamSnd1.Name = "BeamSound"
+						end
+					end
 				end)
+
+				if State.GrabOrb and not ActiveGrabFX.Orb then
+					local orb = Instance.new("Part")
+					orb.Name = "_Tempo_GrabOrb"
+					orb.Shape = Enum.PartType.Ball
+					orb.Material = Enum.Material.Neon
+					orb.Size = Vector3.new(State.GrabOrbSize, State.GrabOrbSize, State.GrabOrbSize)
+					orb.Color = State.GrabColor1
+					orb.Transparency = 0.25
+					orb.Anchored = true
+					orb.CanCollide = false
+					orb.CanTouch = false
+					orb.CanQuery = false
+					orb.Massless = true
+					orb.CastShadow = false
+					orb.CFrame = grabPart.CFrame
+					orb.Parent = Workspace
+					ActiveGrabFX.Orb = trackInst(orb)
+
+					if State.GrabPointLight then
+						local pl = Instance.new("PointLight")
+						pl.Name = "_Tempo_GrabLight"
+						pl.Color = State.GrabColor1
+						pl.Brightness = 2.2
+						pl.Range = 14
+						pl.Shadows = false
+						pl.Parent = orb
+						ActiveGrabFX.Light = pl
+					end
+				end
+
+				if State.GrabSparks and not ActiveGrabFX.SparkEmitter then
+					local pe = Instance.new("ParticleEmitter")
+					pe.Name = "_Tempo_GrabSparks"
+					pe.Texture = "rbxassetid://243098098"
+					pe.Rate = 32
+					pe.Speed = NumberRange.new(3, 8)
+					pe.Lifetime = NumberRange.new(0.35, 0.75)
+					pe.SpreadAngle = Vector2.new(180, 180)
+					pe.LightEmission = 1
+					pe.Size = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.26),
+						NumberSequenceKeypoint.new(1, 0),
+					})
+					pe.Color = ColorSequence.new(State.GrabColor1, State.GrabColor2)
+					pe.Parent = grabPart
+					ActiveGrabFX.SparkEmitter = trackInst(pe)
+				end
 			end
 		end
 
-		-- Сфера и свет в точке захвата
-		if grabPart and State.GrabOrb then
-			local orb = Instance.new("Part")
-			orb.Name = "_Tempo_GrabOrb"
-			orb.Shape = Enum.PartType.Ball
-			orb.Material = Enum.Material.Neon
-			orb.Size = Vector3.new(State.GrabOrbSize, State.GrabOrbSize, State.GrabOrbSize)
-			orb.Color = State.GrabColor1
-			orb.Transparency = 0.25
-			orb.Anchored = true
-			orb.CanCollide = false
-			orb.CanTouch = false
-			orb.CanQuery = false
-			orb.Massless = true
-			orb.CastShadow = false
-			orb.CFrame = grabPart.CFrame
-			orb.Parent = Workspace
-			ActiveGrabFX.Orb = trackInst(orb)
-
-			if State.GrabPointLight then
-				local pl = Instance.new("PointLight")
-				pl.Name = "_Tempo_GrabLight"
-				pl.Color = State.GrabColor1
-				pl.Brightness = 2.2
-				pl.Range = 14
-				pl.Shadows = false
-				pl.Parent = orb
-				ActiveGrabFX.Light = pl
-			end
-		end
-
-		if grabPart and State.GrabSparks then
-			local pe = Instance.new("ParticleEmitter")
-			pe.Name = "_Tempo_GrabSparks"
-			pe.Texture = "rbxassetid://243098098"
-			pe.Rate = 32
-			pe.Speed = NumberRange.new(3, 8)
-			pe.Lifetime = NumberRange.new(0.35, 0.75)
-			pe.SpreadAngle = Vector2.new(180, 180)
-			pe.LightEmission = 1
-			pe.Size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.26),
-				NumberSequenceKeypoint.new(1, 0),
-			})
-			pe.Color = ColorSequence.new(State.GrabColor1, State.GrabColor2)
-			pe.Parent = grabPart
-			ActiveGrabFX.SparkEmitter = trackInst(pe)
-		end
-
-		if State.Grab3DEffect then
+		if State.GrabEnabled and State.Grab3DEffect and not ActiveGrabFX.LinksFolder then
 			local folder = Instance.new("Folder")
 			folder.Name = "_Tempo_GrabLinks"
 			folder.Parent = Workspace
@@ -2963,7 +2968,22 @@ local function bindGrabPartsModel(model)
 				table.insert(ActiveGrabFX.Links, link)
 			end
 		end
-	end)
+
+		if ActiveGrabFX.Beam and ActiveGrabFX.GrabPart and ActiveGrabFX.DescConn then
+			pcall(function()
+				ActiveGrabFX.DescConn:Disconnect()
+			end)
+			ActiveGrabFX.DescConn = nil
+		end
+	end
+
+	bindImmediateChildren()
+
+	if (not ActiveGrabFX.Beam or not ActiveGrabFX.GrabPart) and model.DescendantAdded then
+		ActiveGrabFX.DescConn = trackConn(model.DescendantAdded:Connect(function()
+			bindImmediateChildren()
+		end))
+	end
 end
 
 trackConn(Workspace.ChildAdded:Connect(function(child)
@@ -3020,62 +3040,40 @@ local function stepGrabVisuals(now)
 
 	local beam = ActiveGrabFX.Beam
 	if (not beam or not beam.Parent) and model and model.Parent then
-		for _, desc in ipairs(model:GetDescendants()) do
-			if desc:IsA("Beam") then
-				beam = desc
-				ActiveGrabFX.Beam = desc
-				break
-			end
-		end
+		beam = model:FindFirstChildWhichIsA("Beam", true)
+		ActiveGrabFX.Beam = beam
 	end
 	if beam and beam.Parent then
 		pcall(function()
-			local orig = ActiveGrabFX.OrigBeamProps
-			local savedAtt0 = beam.Attachment0
-			local savedAtt1 = beam.Attachment1
-
-			if State.GrabHandView then
-				local handAtt = getHandAttachment(LocalPlayer.Character)
-				if handAtt and handAtt.Parent then
-					savedAtt0 = handAtt
-				end
-			elseif orig and orig.Attachment0 and orig.Attachment0.Parent then
-				savedAtt0 = orig.Attachment0
-			end
-
 			local skinTex = GRAB_SKIN_TEXTURES[State.GrabSkin]
 			if skinTex == nil then
 				skinTex = GRAB_SKIN_TEXTURES["Default"]
 			end
 
-			beam.Enabled = true
 			beam.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, c1),
 				ColorSequenceKeypoint.new(1, c2),
 			})
 			beam.Width0 = State.GrabWidth
 			beam.Width1 = State.GrabWidth
-			beam.Texture = skinTex
-			if skinTex ~= "" then
-				beam.TextureMode = Enum.TextureMode.Wrap
-				beam.TextureLength = 2.4
+			if beam.Texture ~= skinTex then
+				beam.Texture = skinTex
+				if skinTex ~= "" then
+					beam.TextureMode = Enum.TextureMode.Wrap
+					beam.TextureLength = 2.4
+				end
 			end
 			beam.TextureSpeed = State.GrabTextureSpeed
-			beam.CurveSize0 = State.GrabCurve
-			beam.CurveSize1 = -State.GrabCurve
 			beam.LightInfluence = 0
 			beam.LightEmission = State.GrabLightEmission
 			beam.Transparency = NumberSequence.new(State.GrabTransparency)
-			beam.FaceCamera = true
 
-			-- Гарантия сохранения точек привязки при смене скина / ширины
-			if savedAtt0 and beam.Attachment0 ~= savedAtt0 then
-				beam.Attachment0 = savedAtt0
-			end
-			if savedAtt1 and beam.Attachment1 ~= savedAtt1 then
-				beam.Attachment1 = savedAtt1
-			elseif beam.Attachment1 == nil and orig and orig.Attachment1 and orig.Attachment1.Parent then
-				beam.Attachment1 = orig.Attachment1
+			-- Не трогаем CurveSize0/CurveSize1, Attachment1 и Attachment0 (кроме явного режима GrabHandView)
+			if State.GrabHandView then
+				local handAtt = getHandAttachment(LocalPlayer.Character)
+				if handAtt and handAtt.Parent and beam.Attachment0 ~= handAtt then
+					beam.Attachment0 = handAtt
+				end
 			end
 		end)
 	end
@@ -3454,6 +3452,18 @@ local ActiveGhosts = {}
 
 do
 	local function stepActiveJumpRings(dt)
+		local char = LocalPlayer.Character
+		if char then
+			local hum = char:FindFirstChild("Humanoid")
+			if hum and hum.Sit == true then
+				return
+			end
+			local hrp = char:FindFirstChild("HumanoidRootPart")
+			if hrp and (hrp.AssemblyLinearVelocity or hrp.Velocity).Magnitude > 30 then
+				return
+			end
+		end
+
 		local list = CosmeticObjects.ActiveJumpRings
 		for i = #list, 1, -1 do
 			local item = list[i]
@@ -4716,6 +4726,18 @@ end
 
 -- Основной цикл живого окружения и шлейфа призраков (RunService.Heartbeat)
 trackConn(RunService.Heartbeat:Connect(function(dt)
+	local char = LocalPlayer.Character
+	if char then
+		local hum = char:FindFirstChild("Humanoid")
+		if hum and hum.Sit == true then
+			return
+		end
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp and (hrp.AssemblyLinearVelocity or hrp.Velocity).Magnitude > 30 then
+			return
+		end
+	end
+
 	local now = tick()
 
 	-- 1) Следование LowCloudBox за камерой
@@ -5035,6 +5057,24 @@ local function stepFOVBreathing(cam, Humanoid, RootPart, currentSpeed)
 end
 
 local function updateCameraAndVisuals(dt)
+	local char = LocalPlayer.Character
+	if char then
+		local hum = char:FindFirstChild("Humanoid")
+		if hum and hum.Sit == true then
+			if SpeedLinesUI and SpeedLinesUI.ImageTransparency < 1 then
+				SpeedLinesUI.ImageTransparency = 1
+			end
+			return
+		end
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp and (hrp.AssemblyLinearVelocity or hrp.Velocity).Magnitude > 30 then
+			if SpeedLinesUI and SpeedLinesUI.ImageTransparency < 1 then
+				SpeedLinesUI.ImageTransparency = 1
+			end
+			return
+		end
+	end
+
 	local now = tick()
 	local cam = Workspace.CurrentCamera
 
@@ -10131,7 +10171,16 @@ end)()
 		Value = false,
 		Callback = function(v)
 			State.GrabHandView = v
-			stepGrabVisuals(tick())
+			if not v and ActiveGrabFX.Beam and ActiveGrabFX.Beam.Parent and ActiveGrabFX.OrigBeamProps then
+				local origAtt0 = ActiveGrabFX.OrigBeamProps.Attachment0
+				if origAtt0 and origAtt0.Parent then
+					pcall(function()
+						ActiveGrabFX.Beam.Attachment0 = origAtt0
+					end)
+				end
+			else
+				stepGrabVisuals(tick())
+			end
 		end,
 	})
 
