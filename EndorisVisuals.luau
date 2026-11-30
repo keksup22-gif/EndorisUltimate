@@ -2119,11 +2119,2714 @@ local function syncSeasonAutoWeather()
 	pushLiveUIValue("WeatherType", State.WeatherType)
 end
 
+local function applyFTAPMapTheme()
+	local mapFolder = Workspace:FindFirstChild("Map")
+	if State.MapTheme == "Оригинал (Стандарт)" or not mapFolder then
+		restorePartCache(SavedMapParts)
+		return
+	end
+
+	local themes = {
+		["Зимняя сказка (Snow)"] = {
+			GrassColor = Color3.fromRGB(242, 248, 255),
+			GrassMat = Enum.Material.Sand,
+			GroundColor = Color3.fromRGB(195, 212, 232),
+		},
+		["Сакура (Cherry Blossom)"] = {
+			GrassColor = Color3.fromRGB(255, 172, 208),
+			GrassMat = Enum.Material.SmoothPlastic,
+			GroundColor = Color3.fromRGB(238, 224, 232),
+		},
+		["Неоновый Киберпанк (Cyber Dark)"] = {
+			GrassColor = Color3.fromRGB(26, 22, 48),
+			GrassMat = Enum.Material.SmoothPlastic,
+			GroundColor = Color3.fromRGB(16, 18, 28),
+		},
+		["Золотая Осень (Autumn)"] = {
+			GrassColor = Color3.fromRGB(218, 122, 46),
+			GrassMat = Enum.Material.LeafyGrass,
+			GroundColor = Color3.fromRGB(98, 76, 58),
+		},
+		["Свой цвет карты (Custom)"] = {
+			GrassColor = State.MapGrassColor,
+			GrassMat = nil,
+			GroundColor = State.MapGroundColor,
+		},
+	}
+
+	local cfg = themes[State.MapTheme]
+	if not cfg then
+		return
+	end
+
+	for _, desc in ipairs(mapFolder:GetDescendants()) do
+		if desc:IsA("BasePart") and desc.Transparency < 0.95 then
+			local pathLower = string.lower(desc:GetFullName())
+			local isOceanOrHole = string.find(pathLower, "ocean") ~= nil or string.find(pathLower, "poison") ~= nil
+			if not isOceanOrHole then
+				if isGrassOrLeafPart(desc) then
+					backupAndSetPart(SavedMapParts, desc, cfg.GrassColor, cfg.GrassMat)
+				elseif desc.Material == Enum.Material.Concrete or desc.Material == Enum.Material.Slate or desc.Material == Enum.Material.Cobblestone or desc.Material == Enum.Material.Asphalt then
+					backupAndSetPart(SavedMapParts, desc, cfg.GroundColor, nil)
+				end
+			end
+		end
+	end
+end
+
+local function updateOceanVisuals(overrideColor)
+	local mapFolder = Workspace:FindFirstChild("Map")
+	if not State.OceanCustom or not mapFolder then
+		restorePartCache(SavedOceanParts)
+		return
+	end
+
+	local col = overrideColor or State.OceanColor
+	local mat = Enum.Material[State.OceanMaterial] or Enum.Material.Glass
+
+	pcall(function()
+		local tweened = mapFolder:FindFirstChild("AlwaysHereTweenedObjects")
+		local ocean = tweened and tweened:FindFirstChild("Ocean")
+		local targetRoot = (ocean and ocean:FindFirstChild("Object") and ocean.Object:FindFirstChild("ObjectModel")) or ocean
+		if targetRoot then
+			for _, obj in ipairs(targetRoot:GetDescendants()) do
+				if obj:IsA("BasePart") then
+					backupAndSetPart(SavedOceanParts, obj, col, mat)
+				end
+			end
+		end
+	end)
+end
+
+local function updatePoisonVisuals()
+	local mapFolder = Workspace:FindFirstChild("Map")
+	if not State.PoisonCustom or not mapFolder then
+		restorePartCache(SavedPoisonParts)
+		return
+	end
+
+	pcall(function()
+		local hole = mapFolder:FindFirstChild("Hole")
+		if hole then
+			for _, obj in ipairs(hole:GetDescendants()) do
+				if obj:IsA("BasePart") and (string.find(string.lower(obj.Name), "poison") or obj.Material == Enum.Material.Neon) then
+					backupAndSetPart(SavedPoisonParts, obj, State.PoisonColor, Enum.Material.Neon)
+				end
+			end
+		end
+		local factory = mapFolder:FindFirstChild("FactoryIsland")
+		if factory then
+			for _, obj in ipairs(factory:GetDescendants()) do
+				if obj:IsA("BasePart") and string.find(string.lower(obj.Name), "poison") then
+					backupAndSetPart(SavedPoisonParts, obj, State.PoisonColor, Enum.Material.Neon)
+				end
+			end
+		end
+	end)
+end
+
+local function updateMapNeonAccents()
+	local mapFolder = Workspace:FindFirstChild("Map")
+	if not State.MapNeonAccents or not mapFolder then
+		restorePartCache(NeonAccentParts)
+		return
+	end
+
+	for _, obj in ipairs(mapFolder:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			local n = string.lower(obj.Name)
+			if n == "border" or string.find(n, "neon") or string.find(n, "trim") or string.find(n, "lamp") or string.find(n, "light") then
+				backupAndSetPart(NeonAccentParts, obj, State.CosmeticColor1, Enum.Material.Neon)
+			end
+		end
+	end
+end
+
+-- Эффект мокрой карты после дождя / RTX-глянец (Wet / Glossy Map Reflections)
+local SavedWetParts = {}
+local function applyWetMapShader()
+	local mapFolder = Workspace:FindFirstChild("Map")
+	if not State.WetMapEnabled or not mapFolder then
+		for part, orig in pairs(SavedWetParts) do
+			if part and part.Parent then
+				pcall(function()
+					part.Reflectance = orig.Reflectance
+					part.Material = orig.Material
+				end)
+			end
+		end
+		SavedWetParts = {}
+		return
+	end
+
+	for _, desc in ipairs(mapFolder:GetDescendants()) do
+		if desc:IsA("BasePart") and desc.Transparency < 0.9 and desc.Material ~= Enum.Material.Neon then
+			if not SavedWetParts[desc] then
+				SavedWetParts[desc] = {
+					Reflectance = desc.Reflectance,
+					Material = desc.Material,
+				}
+			end
+			pcall(function()
+				if desc.Material == Enum.Material.Concrete or desc.Material == Enum.Material.Asphalt or desc.Material == Enum.Material.Slate or desc.Material == Enum.Material.Plastic then
+					desc.Material = Enum.Material.SmoothPlastic
+				end
+				desc.Reflectance = State.WetMapReflectance
+			end)
+		end
+	end
+end
+
+-- Реалистичная живая 3D-вода Океана FTAP и Хождение по воде
+-- module-level state
+local SavedOceanCollide = {}
+
+local function applyNonSwimmableWater()
+	local mapFolder = Workspace:FindFirstChild("Map")
+	local tweened = mapFolder and mapFolder:FindFirstChild("AlwaysHereTweenedObjects")
+	local ocean = tweened and tweened:FindFirstChild("Ocean")
+
+	if not State.NonSwimmableWater or not ocean then
+		for part, origCollide in pairs(SavedOceanCollide) do
+			if part and part.Parent then
+				pcall(function()
+					part.CanCollide = origCollide
+				end)
+			end
+		end
+		table.clear(SavedOceanCollide)
+		return
+	end
+
+	for _, desc in ipairs(ocean:GetDescendants()) do
+		if not desc:IsA("BasePart") or string.find(desc.Name, "^_Endoris_") then
+			continue
+		end
+		if SavedOceanCollide[desc] == nil then
+			SavedOceanCollide[desc] = desc.CanCollide
+		end
+		pcall(function()
+			desc.CanCollide = true
+		end)
+	end
+end
+
+local function syncTerrainWaterProps()
+	local tr = Workspace:FindFirstChildOfClass("Terrain")
+	if not tr then
+		return
+	end
+	if State.DynamicWaterEnabled then
+		pcall(function()
+			tr.WaterWaveSize = State.WaterWaveSize
+			tr.WaterWaveSpeed = State.WaterWaveSpeed
+			tr.WaterTransparency = State.WaterTransparency
+			tr.WaterColor = State.WaterColor
+			tr.WaterReflectance = 1
+		end)
+	else
+		pcall(function()
+			tr.WaterWaveSize = OriginalTerrainWater.WaterWaveSize
+			tr.WaterWaveSpeed = OriginalTerrainWater.WaterWaveSpeed
+			tr.WaterTransparency = OriginalTerrainWater.WaterTransparency
+			tr.WaterColor = OriginalTerrainWater.WaterColor
+			tr.WaterReflectance = OriginalTerrainWater.WaterReflectance
+		end)
+	end
+end
+
+-- module-level state
+local DynamicWaterBeams = {}
+
+local function applyDynamicTerrainWater()
+	if not State.DynamicWaterEnabled then
+		for i = 1, #DynamicWaterBeams do
+			local entry = DynamicWaterBeams[i]
+			if entry then
+				safeDestroy(entry.Beam)
+				safeDestroy(entry.Att0)
+				safeDestroy(entry.Att1)
+			end
+		end
+		table.clear(DynamicWaterBeams)
+		syncTerrainWaterProps()
+		return
+	end
+
+	local colorSeq = ColorSequence.new(State.WaterColor)
+	local baseTrans = math.clamp(State.WaterTransparency, 0, 1)
+	local midTrans = math.clamp(baseTrans - 0.15, 0, 1)
+	local transSeq = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, baseTrans),
+		NumberSequenceKeypoint.new(0.5, midTrans),
+		NumberSequenceKeypoint.new(1, baseTrans),
+	})
+	local texSpeed = math.clamp(State.WaterWaveSpeed * 0.15, 0.2, 3)
+
+	if #DynamicWaterBeams > 0 then
+		local aliveCount = 0
+		for i = 1, #DynamicWaterBeams do
+			local entry = DynamicWaterBeams[i]
+			if not entry or not entry.Beam or not entry.Beam.Parent then
+				continue
+			end
+			entry.Beam.Color = colorSeq
+			entry.Beam.Transparency = transSeq
+			entry.Beam.TextureSpeed = texSpeed
+			aliveCount += 1
+		end
+		if aliveCount > 0 then
+			syncTerrainWaterProps()
+			return
+		end
+		table.clear(DynamicWaterBeams)
+	end
+
+	local mapFolder = Workspace:FindFirstChild("Map")
+	local tweened = mapFolder and mapFolder:FindFirstChild("AlwaysHereTweenedObjects")
+	local ocean = tweened and tweened:FindFirstChild("Ocean")
+	local objFolder = ocean and ocean:FindFirstChild("Object")
+	local model = objFolder and objFolder:FindFirstChild("ObjectModel")
+	if not model then
+		syncTerrainWaterProps()
+		return
+	end
+
+	local beamCount = 0
+	for _, part in ipairs(model:GetDescendants()) do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		if beamCount >= 24 then
+			break
+		end
+
+		local halfY = part.Size.Y * 0.5
+		local halfZ = part.Size.Z * 0.5
+
+		local att0 = Instance.new("Attachment")
+		att0.Name = "_Endoris_WaterWaveAtt0"
+		att0.Position = Vector3.new(0, halfY + 0.08, -halfZ)
+		att0.Parent = part
+
+		local att1 = Instance.new("Attachment")
+		att1.Name = "_Endoris_WaterWaveAtt1"
+		att1.Position = Vector3.new(0, halfY + 0.08, halfZ)
+		att1.Parent = part
+
+		local beam = Instance.new("Beam")
+		beam.Name = "_Endoris_WaterWaveBeam"
+		beam.Attachment0 = att0
+		beam.Attachment1 = att1
+		beam.Width0 = math.clamp(part.Size.X, 2, 60)
+		beam.Width1 = math.clamp(part.Size.X, 2, 60)
+		beam.Texture = "rbxassetid://243660364"
+		beam.TextureSpeed = texSpeed
+		beam.TextureLength = 4
+		beam.LightEmission = 0.6
+		beam.FaceCamera = true
+		beam.Color = colorSeq
+		beam.Transparency = transSeq
+		beam.Parent = part
+
+		beamCount += 1
+		DynamicWaterBeams[beamCount] = {
+			Beam = trackInst(beam),
+			Att0 = trackInst(att0),
+			Att1 = trackInst(att1),
+		}
+	end
+
+	syncTerrainWaterProps()
+end
+
 -- ============================================================================
--- 7B. МОДУЛЬ PALLET CUSTOMIZER V2 (PNG / JPG / GIF ДЕКОДЕРЫ И КАСТОМИЗАЦИЯ ПАЛЛЕТ)
+-- 8. МОДУЛЬ КАСТОМИЗАЦИИ ЛУЧА ГРАБА FTAP (GRAB BEAM SUITE)
 -- ============================================================================
+local GRAB_SKIN_TEXTURES = {
+	["Default"] = "rbxassetid://103833941356941",
+	["Gamepass"] = "rbxassetid://90641888604848",
+	["Wave"] = "rbxassetid://133861607819149",
+	["Fire"] = "rbxassetid://91741727165537",
+	["Chain"] = "rbxassetid://81358145120405",
+	["Pyramid"] = "rbxassetid://135934660517255",
+	["Dots"] = "rbxassetid://9169659357",
+	["Audio Visualizer"] = "rbxassetid://81588563590679",
+	["No Texture (Чистый неон)"] = "",
+}
+
+local ActiveGrabFX = {
+	Model = nil,
+	Beam = nil,
+	OrigBeamProps = nil,
+	GrabPart = nil,
+	DragPart = nil,
+	Orb = nil,
+	Light = nil,
+	SparkEmitter = nil,
+	TargetHL = nil,
+	LinksFolder = nil,
+	Links = {},
+	SnapConn = nil,
+	WasGrabActive = false,
+	LastSnapPos = nil,
+}
+
+local function spawnGrabSnapBurst(burstPos)
+	if not State.GrabSnapBurst or not burstPos then
+		return
+	end
+
+	local burstCol = State.GrabRainbow and Color3.fromHSV((tick() * 0.25 * State.GrabRainbowSpeed) % 1, 0.88, 1) or State.GrabColor1
+
+	local sphere = Instance.new("Part")
+	sphere.Name = "_Endoris_GrabSnapSphere"
+	sphere.Shape = Enum.PartType.Ball
+	sphere.Material = Enum.Material.Neon
+	sphere.Color = burstCol
+	sphere.Anchored = true
+	sphere.CanCollide = false
+	sphere.CanTouch = false
+	sphere.CanQuery = false
+	sphere.Massless = true
+	sphere.CastShadow = false
+	sphere.Transparency = 0.05
+	sphere.Size = Vector3.new(0.5, 0.5, 0.5)
+	sphere.CFrame = CFrame.new(burstPos)
+	sphere.Parent = Workspace
+
+	TweenService:Create(sphere, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(2.5, 2.5, 2.5),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(sphere, 0.25)
+
+	local emitterHost = Instance.new("Part")
+	emitterHost.Name = "_Endoris_GrabSnapHost"
+	emitterHost.Anchored = true
+	emitterHost.CanCollide = false
+	emitterHost.CanTouch = false
+	emitterHost.CanQuery = false
+	emitterHost.Massless = true
+	emitterHost.CastShadow = false
+	emitterHost.Transparency = 1
+	emitterHost.Size = Vector3.new(0.2, 0.2, 0.2)
+	emitterHost.CFrame = CFrame.new(burstPos)
+	emitterHost.Parent = Workspace
+
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "_Endoris_GrabSnapSparks"
+	emitter.Texture = "rbxassetid://243098098"
+	emitter.Rate = 0
+	emitter.Color = ColorSequence.new(burstCol, State.GrabColor2)
+	emitter.LightEmission = 1
+	emitter.Lifetime = NumberRange.new(0.28, 0.6)
+	emitter.Speed = NumberRange.new(12, 26)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Drag = 4
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.34),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Parent = emitterHost
+
+	pcall(function()
+		emitter:Emit(20)
+	end)
+	Debris:AddItem(emitter.Parent, 1)
+end
+
+local function clearGrabFX(restoreBeam, suppressBurst)
+	if not suppressBurst and ActiveGrabFX.WasGrabActive and ActiveGrabFX.LastSnapPos then
+		local snapPos = ActiveGrabFX.LastSnapPos
+		ActiveGrabFX.WasGrabActive = false
+		ActiveGrabFX.LastSnapPos = nil
+		spawnGrabSnapBurst(snapPos)
+	else
+		ActiveGrabFX.WasGrabActive = false
+		ActiveGrabFX.LastSnapPos = nil
+	end
+
+	if ActiveGrabFX.SnapConn then
+		pcall(function()
+			ActiveGrabFX.SnapConn:Disconnect()
+		end)
+		ActiveGrabFX.SnapConn = nil
+	end
+
+	if restoreBeam and ActiveGrabFX.Beam and ActiveGrabFX.Beam.Parent and ActiveGrabFX.OrigBeamProps then
+		local orig = ActiveGrabFX.OrigBeamProps
+		pcall(function()
+			ActiveGrabFX.Beam.Color = orig.Color
+			ActiveGrabFX.Beam.Width0 = orig.Width0
+			ActiveGrabFX.Beam.Width1 = orig.Width1
+			ActiveGrabFX.Beam.Texture = orig.Texture
+			ActiveGrabFX.Beam.TextureSpeed = orig.TextureSpeed
+			ActiveGrabFX.Beam.CurveSize0 = orig.CurveSize0
+			ActiveGrabFX.Beam.CurveSize1 = orig.CurveSize1
+			ActiveGrabFX.Beam.LightEmission = orig.LightEmission
+			ActiveGrabFX.Beam.Transparency = orig.Transparency
+			if orig.Attachment0 then
+				ActiveGrabFX.Beam.Attachment0 = orig.Attachment0
+			end
+		end)
+	end
+	safeDestroy(ActiveGrabFX.Orb)
+	safeDestroy(ActiveGrabFX.Light)
+	safeDestroy(ActiveGrabFX.SparkEmitter)
+	safeDestroy(ActiveGrabFX.TargetHL)
+	safeDestroy(ActiveGrabFX.LinksFolder)
+	ActiveGrabFX.Orb = nil
+	ActiveGrabFX.Light = nil
+	ActiveGrabFX.SparkEmitter = nil
+	ActiveGrabFX.TargetHL = nil
+	ActiveGrabFX.LinksFolder = nil
+	ActiveGrabFX.Links = {}
+end
+
+local function pushServerLineGradient(c1, c2)
+	if not State.GrabSyncServer then
+		return
+	end
+	pcall(function()
+		local dataEvents = ReplicatedStorage:FindFirstChild("DataEvents")
+		local ev = dataEvents and dataEvents:FindFirstChild("UpdateLineColorsEvent")
+		if ev and ev:IsA("RemoteEvent") then
+			local kps = {}
+			for i = 0, 8 do
+				local t = i / 8
+				table.insert(kps, ColorSequenceKeypoint.new(t, c1:Lerp(c2, t)))
+			end
+			ev:FireServer(ColorSequence.new(kps))
+		end
+	end)
+end
+
+local function getHandAttachment(char)
+	if not char then
+		return nil
+	end
+	local wantLeft = (State.GrabHandSide == "Левая рука")
+	local limb = nil
+	if wantLeft then
+		limb = char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm")
+	else
+		limb = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	end
+	if not limb or not limb:IsA("BasePart") then
+		return nil
+	end
+	local att = limb:FindFirstChild("_Endoris_HandBeamAtt")
+	if not att then
+		att = Instance.new("Attachment")
+		att.Name = "_Endoris_HandBeamAtt"
+		att.Position = Vector3.new(0, -0.85, 0)
+		att.Parent = limb
+		trackInst(att)
+	end
+	return att
+end
+
+local function bindGrabPartsModel(model)
+	if not model or model.Name ~= "GrabParts" then
+		return
+	end
+	clearGrabFX(false, true)
+
+	task.spawn(function()
+		local beamPart = model:WaitForChild("BeamPart", 3)
+		local grabPart = model:WaitForChild("GrabPart", 3)
+		local dragPart = model:FindFirstChild("DragPart")
+		local grabBeam = beamPart and (beamPart:FindFirstChild("GrabBeam") or beamPart:FindFirstChildWhichIsA("Beam"))
+
+		ActiveGrabFX.Model = model
+		ActiveGrabFX.Beam = grabBeam
+		ActiveGrabFX.GrabPart = grabPart
+		ActiveGrabFX.DragPart = dragPart
+		ActiveGrabFX.WasGrabActive = (grabBeam ~= nil or grabPart ~= nil)
+		if grabBeam and grabBeam.Attachment1 then
+			pcall(function()
+				ActiveGrabFX.LastSnapPos = grabBeam.Attachment1.WorldPosition
+			end)
+		elseif grabPart then
+			ActiveGrabFX.LastSnapPos = grabPart.Position
+		end
+
+		if grabBeam then
+			pcall(function()
+				ActiveGrabFX.OrigBeamProps = {
+					Color = grabBeam.Color,
+					Width0 = grabBeam.Width0,
+					Width1 = grabBeam.Width1,
+					Texture = grabBeam.Texture,
+					TextureSpeed = grabBeam.TextureSpeed,
+					CurveSize0 = grabBeam.CurveSize0,
+					CurveSize1 = grabBeam.CurveSize1,
+					LightEmission = grabBeam.LightEmission,
+					Transparency = grabBeam.Transparency,
+					Attachment0 = grabBeam.Attachment0,
+				}
+			end)
+
+			pcall(function()
+				local sig = grabBeam:GetPropertyChangedSignal("Attachment1")
+				if sig then
+					ActiveGrabFX.SnapConn = trackConn(sig:Connect(function()
+						if grabBeam.Attachment1 ~= nil then
+							ActiveGrabFX.WasGrabActive = true
+							pcall(function()
+								ActiveGrabFX.LastSnapPos = grabBeam.Attachment1.WorldPosition
+							end)
+						elseif ActiveGrabFX.WasGrabActive and ActiveGrabFX.LastSnapPos then
+							local snapPos = ActiveGrabFX.LastSnapPos
+							ActiveGrabFX.WasGrabActive = false
+							ActiveGrabFX.LastSnapPos = nil
+							spawnGrabSnapBurst(snapPos)
+						end
+					end))
+				end
+			end)
+		end
+
+		if not State.GrabEnabled then
+			return
+		end
+
+		if State.GrabSyncServer then
+			pushServerLineGradient(State.GrabColor1, State.GrabColor2)
+		end
+
+		-- Звуки граба
+		if grabPart then
+			pcall(function()
+				local attachSnd = grabPart:FindFirstChild("AttachSound")
+				local beamSnd = grabPart:FindFirstChild("BeamSound")
+				local attachSnd1 = grabPart:FindFirstChild("AttachSound1")
+				local beamSnd1 = grabPart:FindFirstChild("BeamSound1")
+				if State.GrabSoundMode == "Без звука" then
+					if attachSnd and attachSnd:IsA("Sound") then attachSnd.Volume = 0 end
+					if beamSnd and beamSnd:IsA("Sound") then beamSnd.Volume = 0 end
+				elseif State.GrabSoundMode == "Старый (Old FTAP)" then
+					if attachSnd and attachSnd1 then
+						attachSnd.Name = "AttachSound2"
+						attachSnd1.Name = "AttachSound"
+					end
+					if beamSnd and beamSnd1 then
+						beamSnd.Name = "BeamSound2"
+						beamSnd1.Name = "BeamSound"
+					end
+				end
+			end)
+		end
+
+		-- Привязка луча к руке
+		if State.GrabHandView and grabBeam then
+			local handAtt = getHandAttachment(LocalPlayer.Character)
+			if handAtt then
+				pcall(function()
+					grabBeam.Attachment0 = handAtt
+				end)
+			end
+		end
+
+		-- Сфера и свет в точке захвата
+		if grabPart and State.GrabOrb then
+			local orb = Instance.new("Part")
+			orb.Name = "_Endoris_GrabOrb"
+			orb.Shape = Enum.PartType.Ball
+			orb.Material = Enum.Material.Neon
+			orb.Size = Vector3.new(State.GrabOrbSize, State.GrabOrbSize, State.GrabOrbSize)
+			orb.Color = State.GrabColor1
+			orb.Transparency = 0.25
+			orb.Anchored = true
+			orb.CanCollide = false
+			orb.CanTouch = false
+			orb.CanQuery = false
+			orb.Massless = true
+			orb.CastShadow = false
+			orb.CFrame = grabPart.CFrame
+			orb.Parent = Workspace
+			ActiveGrabFX.Orb = trackInst(orb)
+
+			if State.GrabPointLight then
+				local pl = Instance.new("PointLight")
+				pl.Name = "_Endoris_GrabLight"
+				pl.Color = State.GrabColor1
+				pl.Brightness = 2.2
+				pl.Range = 14
+				pl.Shadows = false
+				pl.Parent = orb
+				ActiveGrabFX.Light = pl
+			end
+		end
+
+		if grabPart and State.GrabSparks then
+			local pe = Instance.new("ParticleEmitter")
+			pe.Name = "_Endoris_GrabSparks"
+			pe.Texture = "rbxassetid://243098098"
+			pe.Rate = 32
+			pe.Speed = NumberRange.new(3, 8)
+			pe.Lifetime = NumberRange.new(0.35, 0.75)
+			pe.SpreadAngle = Vector2.new(180, 180)
+			pe.LightEmission = 1
+			pe.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.26),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			pe.Color = ColorSequence.new(State.GrabColor1, State.GrabColor2)
+			pe.Parent = grabPart
+			ActiveGrabFX.SparkEmitter = trackInst(pe)
+		end
+
+		if State.Grab3DEffect then
+			local folder = Instance.new("Folder")
+			folder.Name = "_Endoris_GrabLinks"
+			folder.Parent = Workspace
+			ActiveGrabFX.LinksFolder = trackInst(folder)
+			for i = 1, 10 do
+				local link = Instance.new("Part")
+				link.Name = "_Endoris_Link" .. i
+				link.Anchored = true
+				link.CanCollide = false
+				link.CanTouch = false
+				link.CanQuery = false
+				link.Massless = true
+				link.CastShadow = false
+				link.Material = Enum.Material.Neon
+				link.Transparency = 0.2
+				link.Size = Vector3.new(0.18, 0.85, 0.85)
+				local mesh = Instance.new("SpecialMesh")
+				mesh.MeshType = Enum.MeshType.Sphere
+				mesh.Scale = Vector3.new(0.28, 1, 1)
+				mesh.Parent = link
+				link.Parent = folder
+				table.insert(ActiveGrabFX.Links, link)
+			end
+		end
+	end)
+end
+
+trackConn(Workspace.ChildAdded:Connect(function(child)
+	if child.Name == "GrabParts" then
+		bindGrabPartsModel(child)
+	end
+end))
+
+trackConn(Workspace.ChildRemoved:Connect(function(child)
+	if child == ActiveGrabFX.Model or child.Name == "GrabParts" then
+		clearGrabFX()
+		ActiveGrabFX.Model = nil
+		ActiveGrabFX.Beam = nil
+		ActiveGrabFX.GrabPart = nil
+		ActiveGrabFX.DragPart = nil
+	end
+end))
+
+if Workspace:FindFirstChild("GrabParts") then
+	bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
+end
+
+local function stepGrabVisuals(now)
+	if ActiveGrabFX.Beam and ActiveGrabFX.Beam.Parent and ActiveGrabFX.Beam.Attachment1 then
+		pcall(function()
+			ActiveGrabFX.LastSnapPos = ActiveGrabFX.Beam.Attachment1.WorldPosition
+			ActiveGrabFX.WasGrabActive = true
+		end)
+	elseif ActiveGrabFX.GrabPart and ActiveGrabFX.GrabPart.Parent then
+		ActiveGrabFX.LastSnapPos = ActiveGrabFX.GrabPart.Position
+		ActiveGrabFX.WasGrabActive = true
+	end
+
+	if not State.GrabEnabled then
+		return
+	end
+	local model = ActiveGrabFX.Model
+	if not model or not model.Parent then
+		local existing = Workspace:FindFirstChild("GrabParts")
+		if existing then
+			bindGrabPartsModel(existing)
+		end
+		return
+	end
+
+	local c1 = State.GrabColor1
+	local c2 = State.GrabColor2
+	if State.GrabRainbow then
+		local h1 = (now * 0.25 * State.GrabRainbowSpeed) % 1
+		local h2 = (h1 + 0.18) % 1
+		c1 = Color3.fromHSV(h1, 0.88, 1)
+		c2 = Color3.fromHSV(h2, 0.88, 1)
+	end
+
+	local beam = ActiveGrabFX.Beam
+	if beam and beam.Parent then
+		pcall(function()
+			beam.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, c1),
+				ColorSequenceKeypoint.new(1, c2),
+			})
+			beam.Width0 = State.GrabWidth
+			beam.Width1 = State.GrabWidth * 0.85
+			beam.Texture = GRAB_SKIN_TEXTURES[State.GrabSkin] or GRAB_SKIN_TEXTURES["Default"]
+			beam.TextureSpeed = State.GrabTextureSpeed
+			beam.CurveSize0 = State.GrabCurve
+			beam.CurveSize1 = -State.GrabCurve
+			beam.LightEmission = State.GrabLightEmission
+			beam.Transparency = NumberSequence.new(State.GrabTransparency)
+			beam.FaceCamera = true
+		end)
+	end
+
+	local gp = ActiveGrabFX.GrabPart
+	if gp and gp.Parent then
+		if ActiveGrabFX.Orb and ActiveGrabFX.Orb.Parent then
+			local pulse = 1 + math.sin(now * 5) * 0.12
+			local sz = State.GrabOrbSize * pulse
+			ActiveGrabFX.Orb.Size = Vector3.new(sz, sz, sz)
+			ActiveGrabFX.Orb.CFrame = gp.CFrame
+			ActiveGrabFX.Orb.Color = c1
+			if ActiveGrabFX.Light then
+				ActiveGrabFX.Light.Color = c1
+			end
+		end
+		if ActiveGrabFX.SparkEmitter then
+			ActiveGrabFX.SparkEmitter.Color = ColorSequence.new(c1, c2)
+		end
+
+		if State.GrabTargetHighlight then
+			local targetAdornee = nil
+			pcall(function()
+				local weld = gp:FindFirstChildWhichIsA("WeldConstraint") or gp:FindFirstChildWhichIsA("JointInstance")
+				local hitPart = weld and ((weld.Part0 == gp and weld.Part1) or weld.Part0) or nil
+				if hitPart and hitPart.Parent and hitPart.Parent ~= Workspace and hitPart.Parent.Name ~= "Map" then
+					targetAdornee = hitPart.Parent:IsA("Model") and hitPart.Parent or hitPart
+				elseif hitPart then
+					targetAdornee = hitPart
+				end
+			end)
+			if targetAdornee then
+				if not ActiveGrabFX.TargetHL or not ActiveGrabFX.TargetHL.Parent then
+					local hl = Instance.new("Highlight")
+					hl.Name = "_Endoris_GrabTargetHL"
+					hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+					hl.Parent = AdornFolder
+					ActiveGrabFX.TargetHL = trackInst(hl)
+				end
+				ActiveGrabFX.TargetHL.Adornee = targetAdornee
+				ActiveGrabFX.TargetHL.FillColor = c1
+				ActiveGrabFX.TargetHL.OutlineColor = c2
+				ActiveGrabFX.TargetHL.FillTransparency = 0.62
+				ActiveGrabFX.TargetHL.OutlineTransparency = 0.05
+			end
+		elseif ActiveGrabFX.TargetHL then
+			safeDestroy(ActiveGrabFX.TargetHL)
+			ActiveGrabFX.TargetHL = nil
+		end
+	end
+
+	if State.Grab3DEffect and #ActiveGrabFX.Links > 0 and beam and beam.Attachment0 and beam.Attachment1 then
+		local p0 = beam.Attachment0.WorldPosition
+		local p1 = beam.Attachment1.WorldPosition
+		local delta = p1 - p0
+		local dist = delta.Magnitude
+		if dist > 0.2 then
+			local dir = delta.Unit
+			local baseCF = CFrame.lookAt(p0, p1)
+			local count = #ActiveGrabFX.Links
+			for i, link in ipairs(ActiveGrabFX.Links) do
+				local t = (i - 0.5) / count
+				local pos = p0:Lerp(p1, t)
+				local col = c1:Lerp(c2, t)
+				link.Color = col
+
+				if State.Grab3DStyle == "Цепь (3D Chain)" then
+					local r = math.clamp(State.GrabWidth * 1.4, 0.3, 1.4)
+					link.Size = Vector3.new(r * 0.35, r * 2, r * 2)
+					local look = CFrame.lookAt(pos, pos + dir)
+					if i % 2 == 0 then
+						link.CFrame = look * CFrame.Angles(0, 0, math.rad(90))
+					else
+						link.CFrame = look * CFrame.Angles(math.rad(90), 0, 0)
+					end
+				elseif State.Grab3DStyle == "Двойная спираль (DNA Helix)" then
+					local angle = now * 5 + t * math.pi * 4
+					local side = (i % 2 == 0) and 1 or -1
+					local radius = math.clamp(State.GrabWidth * 1.6, 0.35, 1.5)
+					local offset = (baseCF.RightVector * math.cos(angle) + baseCF.UpVector * math.sin(angle)) * (radius * side)
+					link.Size = Vector3.new(0.26, 0.26, 0.26)
+					link.CFrame = CFrame.new(pos + offset)
+				else
+					-- Энергетические кольца
+					local wave = 0.75 + 0.35 * math.sin(now * 6 - i * 0.7)
+					local r = math.clamp(State.GrabWidth * 2.1, 0.45, 2.0) * wave
+					link.Size = Vector3.new(0.12, r, r)
+					link.CFrame = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, math.rad(90), 0)
+				end
+			end
+		end
+	end
+end
+
+-- ============================================================================
+-- 9. МОДУЛЬ КОСМЕТИКИ ПЕРСОНАЖА (WINGS, HALO, HAT, ORBS, AURA, TRAILS, CHAMS)
+-- ============================================================================
+local CosmeticObjects = {
+	Folder = nil,
+	WingsLeft = {},
+	WingsRight = {},
+	HaloParts = {},
+	ChinaHat = nil,
+	Orbs = {},
+	AuraEmitter = nil,
+	Trails = {},
+	SavedSelfParts = {},
+	JumpConn = nil,
+}
+
+local function makeCosmeticPart(name, parent)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.Massless = true
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+local function restoreSelfChams()
+	for part, orig in pairs(CosmeticObjects.SavedSelfParts) do
+		if part and part.Parent then
+			pcall(function()
+				part.Material = orig.Material
+				part.Color = orig.Color
+				part.Transparency = orig.Transparency
+			end)
+		end
+	end
+	CosmeticObjects.SavedSelfParts = {}
+end
+
+local function applySelfChams()
+	local char = LocalPlayer.Character
+	if not State.SelfChamsEnabled or not char then
+		restoreSelfChams()
+		return
+	end
+
+	local mat = Enum.Material[State.SelfChamsMaterial] or Enum.Material.ForceField
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and not string.find(d.Name, "^_Endoris_") then
+			if not CosmeticObjects.SavedSelfParts[d] then
+				CosmeticObjects.SavedSelfParts[d] = {
+					Material = d.Material,
+					Color = d.Color,
+					Transparency = d.Transparency,
+				}
+			end
+			if d.Transparency < 0.98 then
+				d.Material = mat
+				d.Color = State.CosmeticColor1
+				d.Transparency = State.SelfChamsTransparency
+			end
+		end
+	end
+end
+
+local function rebuildCosmetics()
+	safeDestroy(CosmeticObjects.Folder)
+	safeDestroy(CosmeticObjects.AuraEmitter)
+	for _, t in ipairs(CosmeticObjects.Trails) do
+		safeDestroy(t)
+	end
+	CosmeticObjects.Folder = nil
+	CosmeticObjects.WingsLeft = {}
+	CosmeticObjects.WingsRight = {}
+	CosmeticObjects.HaloParts = {}
+	CosmeticObjects.ChinaHat = nil
+	CosmeticObjects.Orbs = {}
+	CosmeticObjects.AuraEmitter = nil
+	CosmeticObjects.Trails = {}
+
+	local char = LocalPlayer.Character
+	if not char then
+		return
+	end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	local head = char:FindFirstChild("Head")
+	if not hrp then
+		return
+	end
+
+	local needFolder = State.WingsEnabled or State.HaloEnabled or State.ChinaHatEnabled or State.OrbsEnabled
+	if needFolder then
+		local folder = Instance.new("Folder")
+		folder.Name = "_Endoris_Cosmetics"
+		folder.Parent = Workspace
+		CosmeticObjects.Folder = trackInst(folder)
+
+		-- Крылья
+		if State.WingsEnabled then
+			local feathers = 6
+			for side = -1, 1, 2 do
+				local list = (side == -1) and CosmeticObjects.WingsLeft or CosmeticObjects.WingsRight
+				for i = 1, feathers do
+					local f = makeCosmeticPart("_Endoris_WingFeather", folder)
+					f.Transparency = 0.12 + i * 0.04
+					local mesh = Instance.new("SpecialMesh")
+					if State.WingsStyle == "Бабочка (Butterfly)" then
+						mesh.MeshType = Enum.MeshType.Sphere
+					else
+						mesh.MeshType = Enum.MeshType.Brick
+					end
+					mesh.Parent = f
+					table.insert(list, f)
+				end
+			end
+		end
+
+		-- Нимб
+		if State.HaloEnabled then
+			local segments = 16
+			for i = 1, segments do
+				local seg = makeCosmeticPart("_Endoris_HaloSeg", folder)
+				seg.Size = Vector3.new(0.12, 0.12, 0.34)
+				seg.Transparency = 0.1
+				table.insert(CosmeticObjects.HaloParts, seg)
+			end
+			if State.HaloStyle == "Двойной нимб" or State.HaloStyle == "Звёздная корона" then
+				for i = 1, 8 do
+					local gem = makeCosmeticPart("_Endoris_HaloGem", folder)
+					gem.Size = Vector3.new(0.18, 0.32, 0.18)
+					gem.Transparency = 0.05
+					table.insert(CosmeticObjects.HaloParts, gem)
+				end
+			end
+		end
+
+		-- China Hat
+		if State.ChinaHatEnabled and head then
+			local hat = makeCosmeticPart("_Endoris_ChinaHat", folder)
+			hat.Size = Vector3.new(1, 1, 1)
+			hat.Transparency = State.ChinaHatTransparency
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshId = "rbxassetid://1033714"
+			mesh.Scale = Vector3.new(2.4, 1.55, 2.4) * State.ChinaHatSize
+			mesh.Parent = hat
+			CosmeticObjects.ChinaHat = hat
+		end
+
+		-- Орбитальные сферы
+		if State.OrbsEnabled then
+			for i = 1, State.OrbsCount do
+				local orb = makeCosmeticPart("_Endoris_Orb", folder)
+				orb.Shape = Enum.PartType.Ball
+				orb.Size = Vector3.new(0.42, 0.42, 0.42)
+				orb.Transparency = 0.1
+
+				local a0 = Instance.new("Attachment")
+				a0.Position = Vector3.new(0, 0.18, 0)
+				a0.Parent = orb
+				local a1 = Instance.new("Attachment")
+				a1.Position = Vector3.new(0, -0.18, 0)
+				a1.Parent = orb
+				local tr = Instance.new("Trail")
+				tr.Attachment0 = a0
+				tr.Attachment1 = a1
+				tr.Lifetime = 0.45
+				tr.LightEmission = 1
+				tr.FaceCamera = true
+				tr.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.15),
+					NumberSequenceKeypoint.new(1, 1),
+				})
+				tr.Parent = orb
+				table.insert(CosmeticObjects.Orbs, { Part = orb, Trail = tr })
+			end
+		end
+	end
+
+	-- Аура частиц на персонаже
+	if State.AuraEnabled then
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "_Endoris_CharAura"
+		local auraTextures = {
+			["Космические искры"] = "rbxassetid://243098098",
+			["Лепестки сакуры"] = "rbxassetid://6060542021",
+			["Теневое пламя"] = "rbxassetid://241876428",
+			["Электричество"] = "rbxassetid://243098098",
+			["Сердечки"] = "rbxassetid://6060542021",
+		}
+		pe.Texture = auraTextures[State.AuraStyle] or "rbxassetid://243098098"
+		pe.Rate = 28
+		pe.Lifetime = NumberRange.new(1.1, 2.0)
+		pe.Speed = NumberRange.new(2, 5)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.LightEmission = (State.AuraStyle == "Теневое пламя") and 0.15 or 1
+		pe.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(0.4, 0.45),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		pe.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.2),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		pe.Acceleration = Vector3.new(0, 3.5, 0)
+		pe.Color = ColorSequence.new(State.CosmeticColor1, State.CosmeticColor2)
+		pe.Parent = hrp
+		CosmeticObjects.AuraEmitter = trackInst(pe)
+	end
+
+	-- Неоновые шлейфы (Trails)
+	if State.TrailsEnabled then
+		local limbs = {
+			char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm"),
+			char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm"),
+			hrp,
+		}
+		for _, limb in ipairs(limbs) do
+			if limb and limb:IsA("BasePart") then
+				local a0 = Instance.new("Attachment")
+				a0.Name = "_Endoris_TrailA0"
+				a0.Position = Vector3.new(0, 0.45, 0)
+				a0.Parent = limb
+				local a1 = Instance.new("Attachment")
+				a1.Name = "_Endoris_TrailA1"
+				a1.Position = Vector3.new(0, -0.45, 0)
+				a1.Parent = limb
+				local tr = Instance.new("Trail")
+				tr.Name = "_Endoris_BodyTrail"
+				tr.Attachment0 = a0
+				tr.Attachment1 = a1
+				tr.Lifetime = State.TrailLifetime
+				tr.LightEmission = 1
+				tr.FaceCamera = true
+				tr.Color = ColorSequence.new(State.CosmeticColor1, State.CosmeticColor2)
+				tr.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.15),
+					NumberSequenceKeypoint.new(1, 1),
+				})
+				tr.Parent = limb
+				table.insert(CosmeticObjects.Trails, a0)
+				table.insert(CosmeticObjects.Trails, a1)
+				table.insert(CosmeticObjects.Trails, tr)
+			end
+		end
+	end
+
+	applySelfChams()
+end
+
+local function spawnJumpShockwave(position, color)
+	if not State.JumpWaveEnabled then
+		return
+	end
+	local ring = makeCosmeticPart("_Endoris_JumpWave", Workspace)
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Color = color
+	ring.Size = Vector3.new(0.12, 1.2, 1.2)
+	ring.Transparency = 0.15
+	ring.CFrame = CFrame.new(position - Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, 0, math.rad(90))
+
+	local tw = TweenService:Create(ring, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.05, 12, 12),
+		Transparency = 1,
+	})
+	tw:Play()
+	Debris:AddItem(ring, 0.7)
+end
+
+-- module-level state (VisualEffects: Jump Rings & Ghost Trail)
+local LastJumpRingAt = 0
+local GhostSpawnAccum = 0
+local ActiveGhosts = {}
+
+local function spawnJumpRing(position)
+	if not State.JumpRingsEnabled then
+		return
+	end
+	local now = tick()
+	if now - LastJumpRingAt < 0.08 then
+		return
+	end
+	LastJumpRingAt = now
+
+	local col = State.CosmeticRainbow and Color3.fromHSV((now * 0.25) % 1, 0.85, 1) or State.RingColor
+	local thick = math.clamp(State.RingThickness, 0.02, 0.6)
+	local radius = math.clamp(State.RingRadius, 1.0, 20.0)
+
+	local ring = Instance.new("Part")
+	ring.Name = "_Endoris_JumpRing"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanTouch = false
+	ring.CanQuery = false
+	ring.Massless = true
+	ring.CastShadow = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = col
+	ring.Transparency = 0.08
+	ring.Size = Vector3.new(thick, 0.5, 0.5)
+	ring.CFrame = CFrame.new(position - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Parent = Workspace
+
+	TweenService:Create(ring, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(thick, radius, radius),
+		Transparency = 1,
+	}):Play()
+
+	Debris:AddItem(ring, 0.35)
+end
+
+local function stepGhostTrail(dt, now)
+	for i = #ActiveGhosts, 1, -1 do
+		local g = ActiveGhosts[i]
+		if not g or not g.Parent then
+			table.remove(ActiveGhosts, i)
+		end
+	end
+
+	if not State.GhostTrailEnabled then
+		GhostSpawnAccum = 0
+		return
+	end
+
+	GhostSpawnAccum += dt
+	if GhostSpawnAccum < 0.08 then
+		return
+	end
+
+	if #ActiveGhosts >= 5 then
+		return
+	end
+
+	local char = LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		return
+	end
+
+	local vel = Vector3.zero
+	pcall(function()
+		vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
+	end)
+	if vel.Magnitude <= 20 then
+		return
+	end
+	GhostSpawnAccum = 0
+
+	local ghost = Instance.new("Part")
+	ghost.Name = "_Endoris_GhostTrail"
+	ghost.Anchored = true
+	ghost.CanCollide = false
+	ghost.CanTouch = false
+	ghost.CanQuery = false
+	ghost.Massless = true
+	ghost.CastShadow = false
+	ghost.Material = Enum.Material.ForceField
+	ghost.Color = State.CosmeticRainbow and Color3.fromHSV(((now or tick()) * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
+	ghost.Transparency = 0.7
+	ghost.Size = hrp.Size
+	ghost.CFrame = hrp.CFrame
+	ghost.Parent = Workspace
+
+	table.insert(ActiveGhosts, ghost)
+
+	TweenService:Create(ghost, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Transparency = 1,
+	}):Play()
+
+	Debris:AddItem(ghost, 0.35)
+end
+
+local function bindCharacterEvents(char)
+	if not char then
+		return
+	end
+	if CosmeticObjects.JumpConn then
+		pcall(function()
+			CosmeticObjects.JumpConn:Disconnect()
+		end)
+		CosmeticObjects.JumpConn = nil
+	end
+	if CosmeticObjects.JumpingSignalConn then
+		pcall(function()
+			CosmeticObjects.JumpingSignalConn:Disconnect()
+		end)
+		CosmeticObjects.JumpingSignalConn = nil
+	end
+	if CosmeticObjects.LandedSignalConn then
+		pcall(function()
+			CosmeticObjects.LandedSignalConn:Disconnect()
+		end)
+		CosmeticObjects.LandedSignalConn = nil
+	end
+	task.spawn(function()
+		local hum = char:WaitForChild("Humanoid", 6)
+		local hrp = char:WaitForChild("HumanoidRootPart", 6)
+		if hum and hrp then
+			CosmeticObjects.JumpConn = trackConn(hum.StateChanged:Connect(function(_, newState)
+				if newState == Enum.HumanoidStateType.Jumping or newState == Enum.HumanoidStateType.Landed then
+					local col = State.CosmeticRainbow and Color3.fromHSV((tick() * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
+					spawnJumpShockwave(hrp.Position, col)
+					spawnJumpRing(hrp.Position)
+				end
+			end))
+			pcall(function()
+				if hum.Jumping then
+					CosmeticObjects.JumpingSignalConn = trackConn(hum.Jumping:Connect(function(isActive)
+						if isActive and hrp.Parent then
+							spawnJumpRing(hrp.Position)
+						end
+					end))
+				end
+			end)
+			pcall(function()
+				if hum.Landed then
+					CosmeticObjects.LandedSignalConn = trackConn(hum.Landed:Connect(function()
+						if hrp.Parent then
+							spawnJumpRing(hrp.Position)
+						end
+					end))
+				end
+			end)
+		end
+		task.wait(0.25)
+		rebuildCosmetics()
+	end)
+end
+
+trackConn(LocalPlayer.CharacterAdded:Connect(bindCharacterEvents))
+if LocalPlayer.Character then
+	bindCharacterEvents(LocalPlayer.Character)
+end
+
+local function stepCosmetics(now)
+	local char = LocalPlayer.Character
+	if not char then
+		return
+	end
+	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") or char:FindFirstChild("HumanoidRootPart")
+	local head = char:FindFirstChild("Head") or torso
+	if not torso then
+		return
+	end
+
+	local c1 = State.CosmeticColor1
+	local c2 = State.CosmeticColor2
+	if State.CosmeticRainbow then
+		local h = (now * 0.22) % 1
+		c1 = Color3.fromHSV(h, 0.85, 1)
+		c2 = Color3.fromHSV((h + 0.22) % 1, 0.85, 1)
+	end
+
+	-- Крылья
+	if State.WingsEnabled and #CosmeticObjects.WingsLeft > 0 then
+		local flap = math.sin(now * State.WingsSpeed * 2.2) * 24
+		local sc = State.WingsScale
+		for sideIdx = 1, 2 do
+			local s = (sideIdx == 1) and -1 or 1
+			local list = (sideIdx == 1) and CosmeticObjects.WingsLeft or CosmeticObjects.WingsRight
+			local count = #list
+			for i, feather in ipairs(list) do
+				if feather and feather.Parent then
+					local t = (i - 1) / math.max(1, count - 1)
+					local len = (2.2 - t * 0.85) * sc
+					local wid = ((State.WingsStyle == "Кибер-неон (Cyber)") and 0.14 or 0.28) * sc
+					feather.Size = Vector3.new(wid, len, 0.08 * sc)
+					if State.WingsStyle == "Демонические (Demon)" then
+						feather.Color = Color3.fromRGB(220, 35, 65):Lerp(Color3.fromRGB(45, 10, 25), t)
+					else
+						feather.Color = c1:Lerp(c2, t)
+					end
+					local spreadDeg = 18 + t * 52
+					local rootCF = torso.CFrame
+						* CFrame.new(s * 0.45 * sc, 0.55 - t * 0.35, 0.55)
+						* CFrame.Angles(0, math.rad(-s * (25 + flap)), math.rad(-s * spreadDeg))
+						* CFrame.new(s * (len * 0.45), 0, 0)
+					feather.CFrame = rootCF
+				end
+			end
+		end
+	end
+
+	-- Нимб
+	if State.HaloEnabled and head and #CosmeticObjects.HaloParts > 0 then
+		local hoverY = 1.65 + math.sin(now * 2.5) * 0.14
+		local centerCF = CFrame.new(head.Position + Vector3.new(0, hoverY, 0))
+			* CFrame.Angles(math.rad(8), now * 1.4, math.rad(6))
+		local radius = 1.05
+		for i = 1, math.min(16, #CosmeticObjects.HaloParts) do
+			local seg = CosmeticObjects.HaloParts[i]
+			if seg and seg.Parent then
+				local ang = ((i - 1) / 16) * math.pi * 2
+				local pos = centerCF * CFrame.new(math.cos(ang) * radius, 0, math.sin(ang) * radius)
+				seg.CFrame = CFrame.lookAt(pos.Position, (centerCF * CFrame.new(math.cos(ang + 0.2) * radius, 0, math.sin(ang + 0.2) * radius)).Position)
+				seg.Color = c1:Lerp(c2, (i - 1) / 16)
+			end
+		end
+		if #CosmeticObjects.HaloParts > 16 then
+			for idx = 17, #CosmeticObjects.HaloParts do
+				local gem = CosmeticObjects.HaloParts[idx]
+				if gem and gem.Parent then
+					local j = idx - 16
+					local ang = ((j - 1) / 8) * math.pi * 2 - now * 1.8
+					local r2 = (State.HaloStyle == "Двойной нимб") and 0.68 or 1.15
+					local yOff = (State.HaloStyle == "Звёздная корона") and 0.24 or 0
+					gem.CFrame = CFrame.new(head.Position + Vector3.new(math.cos(ang) * r2, hoverY + yOff, math.sin(ang) * r2))
+						* CFrame.Angles(0, -ang, math.rad(45))
+					gem.Color = c2
+				end
+			end
+		end
+	end
+
+	-- China Hat
+	if State.ChinaHatEnabled and head and CosmeticObjects.ChinaHat and CosmeticObjects.ChinaHat.Parent then
+		local hat = CosmeticObjects.ChinaHat
+		hat.CFrame = head.CFrame * CFrame.new(0, 1.08 * State.ChinaHatSize, 0)
+		hat.Color = c1
+		hat.Transparency = State.ChinaHatTransparency
+		local m = hat:FindFirstChildOfClass("SpecialMesh")
+		if m then
+			m.Scale = Vector3.new(2.4, 1.55, 2.4) * State.ChinaHatSize
+		end
+	end
+
+	-- Орбиты
+	if State.OrbsEnabled and #CosmeticObjects.Orbs > 0 then
+		local total = #CosmeticObjects.Orbs
+		for i, entry in ipairs(CosmeticObjects.Orbs) do
+			local orb = entry.Part
+			if orb and orb.Parent then
+				local ang = now * State.OrbsSpeed * 2.0 + ((i - 1) / total) * math.pi * 2
+				local r = 3.2
+				local yWave = math.sin(now * 2.8 + i * 1.3) * 1.4
+				orb.CFrame = CFrame.new(torso.Position + Vector3.new(math.cos(ang) * r, yWave, math.sin(ang) * r))
+				local col = c1:Lerp(c2, (i - 1) / math.max(1, total - 1))
+				orb.Color = col
+				if entry.Trail then
+					entry.Trail.Color = ColorSequence.new(col, c2)
+				end
+			end
+		end
+	end
+
+	-- Радужный цвет на ауре/трейлах/SelfChams
+	if State.CosmeticRainbow then
+		if CosmeticObjects.AuraEmitter then
+			CosmeticObjects.AuraEmitter.Color = ColorSequence.new(c1, c2)
+		end
+		for _, obj in ipairs(CosmeticObjects.Trails) do
+			if obj:IsA("Trail") then
+				obj.Color = ColorSequence.new(c1, c2)
+			end
+		end
+		if State.SelfChamsEnabled then
+			for part in pairs(CosmeticObjects.SavedSelfParts) do
+				if part and part.Parent and part.Transparency < 0.98 then
+					part.Color = c1
+				end
+			end
+		end
+	end
+end
+
+-- ============================================================================
+-- 10. МОДУЛЬ ПОДСВЕТКИ ИГРОКОВ И PCLD (CHAMS, NAMETAGS, PCLD SMOOTH)
+-- ============================================================================
+local PlayerVisuals = {}
+local FriendCache = {}
+local PCLDCache = {}
+local AdornFolder = Instance.new("Folder")
+AdornFolder.Name = "_Endoris_Adornments"
+AdornFolder.Parent = SafeGuiParent
+trackInst(AdornFolder)
+
+local function isPlayerFriend(plr)
+	if FriendCache[plr.UserId] ~= nil then
+		return FriendCache[plr.UserId]
+	end
+	FriendCache[plr.UserId] = false
+	task.spawn(function()
+		local ok, res = pcall(function()
+			if plr.IsFriendsWith then
+				return plr:IsFriendsWith(LocalPlayer.UserId)
+			end
+			return LocalPlayer:IsFriendsWith(plr.UserId)
+		end)
+		if ok then
+			FriendCache[plr.UserId] = (res == true)
+		end
+	end)
+	return FriendCache[plr.UserId]
+end
+
+local function clearPlayerVisual(plr)
+	local data = PlayerVisuals[plr]
+	if data then
+		safeDestroy(data.Highlight)
+		safeDestroy(data.Billboard)
+		PlayerVisuals[plr] = nil
+	end
+end
+
+local function clearAllPCLD()
+	for part, d in pairs(PCLDCache) do
+		safeDestroy(d.SmoothPart)
+		safeDestroy(d.Box)
+		safeDestroy(d.Highlight)
+		if part and part.Parent then
+			pcall(function()
+				part.Transparency = 1
+			end)
+		end
+	end
+	PCLDCache = {}
+end
+
+local function stepPlayerAndPCLDVisuals(now)
+	local rainbowCol = Color3.fromHSV((now * 0.2) % 1, 0.85, 1)
+	local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+
+	if not State.ChamsEnabled and not State.NametagsEnabled then
+		for plr in pairs(PlayerVisuals) do
+			clearPlayerVisual(plr)
+		end
+	else
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer then
+				local char = plr.Character
+				local hrp = char and char:FindFirstChild("HumanoidRootPart")
+				local head = char and char:FindFirstChild("Head")
+				if char and hrp then
+					local entry = PlayerVisuals[plr]
+					if not entry then
+						entry = {}
+						PlayerVisuals[plr] = entry
+					end
+
+					local isFriend = State.ChamsHighlightFriends and isPlayerFriend(plr)
+					local fillCol = isFriend and State.ChamsFriendColor or (State.ChamsRainbow and rainbowCol or State.ChamsFillColor)
+					local outCol = isFriend and State.ChamsFriendColor or State.ChamsOutlineColor
+
+					if State.ChamsEnabled then
+						if not entry.Highlight or not entry.Highlight.Parent then
+							local hl = Instance.new("Highlight")
+							hl.Name = "_Endoris_PlayerHL"
+							hl.Parent = AdornFolder
+							entry.Highlight = trackInst(hl)
+						end
+						entry.Highlight.Adornee = char
+						entry.Highlight.FillColor = fillCol
+						entry.Highlight.OutlineColor = outCol
+						entry.Highlight.FillTransparency = State.ChamsFillTrans
+						entry.Highlight.OutlineTransparency = State.ChamsOutlineTrans
+						entry.Highlight.DepthMode = State.ChamsAlwaysOnTop and Enum.HighlightDepthMode.AlwaysOnTop or Enum.HighlightDepthMode.Occluded
+					elseif entry.Highlight then
+						safeDestroy(entry.Highlight)
+						entry.Highlight = nil
+					end
+
+					if State.NametagsEnabled and head then
+						if not entry.Billboard or not entry.Billboard.Parent then
+							local bb = Instance.new("BillboardGui")
+							bb.Name = "_Endoris_Nametag"
+							bb.Size = UDim2.new(0, 170, 0, 34)
+							bb.StudsOffset = Vector3.new(0, 2.8, 0)
+							bb.AlwaysOnTop = true
+							bb.MaxDistance = 800
+							bb.Parent = AdornFolder
+
+							local lbl = Instance.new("TextLabel")
+							lbl.Name = "Title"
+							lbl.Size = UDim2.new(1, 0, 1, 0)
+							lbl.BackgroundTransparency = 1
+							lbl.Font = Enum.Font.GothamBold
+							lbl.TextSize = 13
+							lbl.TextStrokeTransparency = 0.35
+							lbl.TextColor3 = Color3.fromRGB(245, 246, 255)
+							lbl.Parent = bb
+
+							entry.Billboard = trackInst(bb)
+							entry.Label = lbl
+						end
+						entry.Billboard.Adornee = head
+						local dist = myRoot and math.floor((hrp.Position - myRoot.Position).Magnitude) or 0
+						local friendTag = isPlayerFriend(plr)
+						local nameStr = plr.Name .. " | " .. tostring(dist) .. "m"
+						if friendTag then
+							nameStr = nameStr .. " ★"
+						end
+						entry.Label.Text = nameStr
+						entry.Label.TextColor3 = friendTag and State.ChamsFriendColor or Color3.fromRGB(245, 246, 255)
+					elseif entry.Billboard then
+						safeDestroy(entry.Billboard)
+						entry.Billboard = nil
+						entry.Label = nil
+					end
+				else
+					clearPlayerVisual(plr)
+				end
+			end
+		end
+	end
+
+	-- PCLD (PlayerCharacterLocationDetector в FTAP)
+	if not State.PCLDEnabled then
+		if next(PCLDCache) ~= nil then
+			clearAllPCLD()
+		end
+	else
+		for _, obj in ipairs(Workspace:GetChildren()) do
+			if obj:IsA("BasePart") and obj.Name == "PlayerCharacterLocationDetector" and not PCLDCache[obj] then
+				local sp = makeCosmeticPart("_Endoris_PCLDSmooth", Workspace)
+				sp.Transparency = 1
+				sp.Size = obj.Size
+				sp.CFrame = obj.CFrame
+
+				local box = Instance.new("BoxHandleAdornment")
+				box.Name = "_Endoris_PCLDBox"
+				box.Adornee = sp
+				box.AlwaysOnTop = true
+				box.ZIndex = 6
+				box.Transparency = 0.45
+				box.Color3 = State.PCLDColor
+				box.Size = obj.Size + Vector3.new(0.12, 0.12, 0.12)
+				box.Parent = AdornFolder
+
+				local hl = nil
+				if State.PCLDGlow then
+					hl = Instance.new("Highlight")
+					hl.Adornee = sp
+					hl.FillColor = State.PCLDColor
+					hl.OutlineColor = Color3.new(1, 1, 1)
+					hl.FillTransparency = 0.6
+					hl.OutlineTransparency = 0.15
+					hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+					hl.Parent = AdornFolder
+				end
+
+				PCLDCache[obj] = { SmoothPart = trackInst(sp), Box = trackInst(box), Highlight = trackInst(hl) }
+			end
+		end
+
+		for part, d in pairs(PCLDCache) do
+			if not part or not part.Parent then
+				safeDestroy(d.SmoothPart)
+				safeDestroy(d.Box)
+				safeDestroy(d.Highlight)
+				PCLDCache[part] = nil
+			else
+				d.SmoothPart.Size = part.Size
+				d.SmoothPart.CFrame = d.SmoothPart.CFrame:Lerp(part.CFrame, 0.22)
+				d.Box.Color3 = State.PCLDColor
+				d.Box.Size = part.Size + Vector3.new(0.12, 0.12, 0.12)
+				if d.Highlight then
+					d.Highlight.FillColor = State.PCLDColor
+					d.Highlight.Enabled = State.PCLDGlow
+				end
+			end
+		end
+	end
+end
+
+trackConn(Players.PlayerRemoving:Connect(clearPlayerVisual))
+
 local SetPalletImage, SetPalletText, SetPalletColor, TogglePalletEnabled, PalletCustomizerAPI
+
+-- Подсветка и шлейф паллетов в FTAP (Pallet Glow & Trail)
+local clearAllPallets, stepPalletGlowVisuals
 do
+	local PalletCache = {}
+	local PalletScanAccum = 0
+
+	local function clearPalletEntry(target)
+		local d = PalletCache[target]
+		if d then
+			safeDestroy(d.Highlight)
+			safeDestroy(d.Trail)
+			safeDestroy(d.Att0)
+			safeDestroy(d.Att1)
+			PalletCache[target] = nil
+		end
+	end
+
+	clearAllPallets = function()
+		for target in pairs(PalletCache) do
+			clearPalletEntry(target)
+		end
+		table.clear(PalletCache)
+	end
+
+	local function resolvePalletRoot(inst)
+		if not inst or not inst.Parent then
+			return nil
+		end
+		if string.find(inst.Name, "^_Endoris_") then
+			return nil
+		end
+		local lower = string.lower(inst.Name)
+		if not string.find(lower, "pallet", 1, true) then
+			return nil
+		end
+		if inst:IsA("Model") then
+			return inst
+		end
+		if inst:IsA("BasePart") then
+			local p = inst.Parent
+			if p and p:IsA("Model") and string.find(string.lower(p.Name), "pallet", 1, true) then
+				return p
+			end
+			return inst
+		end
+		return nil
+	end
+
+	local function attachPalletVisual(target)
+		if not target or PalletCache[target] then
+			return
+		end
+		local basePart = target:IsA("BasePart") and target or target:FindFirstChildWhichIsA("BasePart")
+		if not basePart then
+			return
+		end
+
+		local hl = Instance.new("Highlight")
+		hl.Name = "_Endoris_PalletHL"
+		hl.Adornee = target
+		hl.FillColor = State.CosmeticColor1
+		hl.FillTransparency = 0.9
+		hl.OutlineColor = State.CosmeticColor1
+		hl.OutlineTransparency = 0
+		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		hl.Parent = AdornFolder
+
+		local a0 = Instance.new("Attachment")
+		a0.Name = "_Endoris_PalletAtt0"
+		a0.Position = Vector3.new(0, 0, -math.max(0.8, basePart.Size.Z * 0.4))
+		a0.Parent = basePart
+
+		local a1 = Instance.new("Attachment")
+		a1.Name = "_Endoris_PalletAtt1"
+		a1.Position = Vector3.new(0, 0, math.max(0.8, basePart.Size.Z * 0.4))
+		a1.Parent = basePart
+
+		local tr = Instance.new("Trail")
+		tr.Name = "_Endoris_PalletTrail"
+		tr.Attachment0 = a0
+		tr.Attachment1 = a1
+		tr.Lifetime = 0.35
+		tr.LightEmission = 1
+		tr.FaceCamera = true
+		tr.Color = ColorSequence.new(State.CosmeticColor1, State.CosmeticColor2)
+		tr.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		tr.Parent = basePart
+
+		PalletCache[target] = {
+			Highlight = trackInst(hl),
+			Trail = trackInst(tr),
+			Att0 = trackInst(a0),
+			Att1 = trackInst(a1),
+		}
+	end
+
+	if Workspace.DescendantAdded then
+		trackConn(Workspace.DescendantAdded:Connect(function(desc)
+			if not State.PalletGlowEnabled then
+				return
+			end
+			local root = resolvePalletRoot(desc)
+			if root then
+				task.defer(function()
+					if State.PalletGlowEnabled and root.Parent then
+						attachPalletVisual(root)
+					end
+				end)
+			end
+		end))
+	end
+
+	stepPalletGlowVisuals = function(dt, now)
+		if not State.PalletGlowEnabled then
+			if next(PalletCache) ~= nil then
+				clearAllPallets()
+			end
+			return
+		end
+
+		PalletScanAccum += dt
+		if PalletScanAccum >= 1.0 then
+			PalletScanAccum = 0
+			for _, desc in ipairs(Workspace:GetDescendants()) do
+				local root = resolvePalletRoot(desc)
+				if root and not PalletCache[root] then
+					attachPalletVisual(root)
+				end
+			end
+		end
+
+		local c1 = State.CosmeticRainbow and Color3.fromHSV((now * 0.22) % 1, 0.85, 1) or State.CosmeticColor1
+		local c2 = State.CosmeticRainbow and Color3.fromHSV(((now * 0.22) + 0.22) % 1, 0.85, 1) or State.CosmeticColor2
+
+		for target, d in pairs(PalletCache) do
+			if not target or not target.Parent then
+				clearPalletEntry(target)
+			else
+			if d.Highlight and d.Highlight.Parent then
+				local customActive = State.PalletCustomEnabled and PalletCustomizerAPI and PalletCustomizerAPI.IsModelCustomized(target)
+				d.Highlight.Enabled = not customActive
+				d.Highlight.OutlineColor = c1
+				d.Highlight.FillColor = c1
+			end
+				if d.Trail and d.Trail.Parent then
+					d.Trail.Color = ColorSequence.new(c1, c2)
+				end
+			end
+		end
+	end
+end
+
+-- ============================================================================
+-- 11. МОДУЛЬ КАМЕРЫ, ПРИЦЕЛА И ENDORIS GLASS HUD (OVERLAY)
+-- ============================================================================
+local OverlayGui = Instance.new("ScreenGui")
+OverlayGui.Name = "_Endoris_OverlayGui"
+OverlayGui.IgnoreGuiInset = true
+OverlayGui.ResetOnSpawn = false
+OverlayGui.DisplayOrder = 99990
+OverlayGui.Parent = SafeGuiParent
+trackInst(OverlayGui)
+
+-- Кинематографичные полосы (Cinema Letterbox Bars)
+local TopCinemaBar = Instance.new("Frame")
+TopCinemaBar.Name = "TopCinemaBar"
+TopCinemaBar.AnchorPoint = Vector2.new(0, 0)
+TopCinemaBar.Position = UDim2.new(0, 0, 0, 0)
+TopCinemaBar.Size = UDim2.new(1, 0, 0, 0)
+TopCinemaBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+TopCinemaBar.BorderSizePixel = 0
+TopCinemaBar.ZIndex = 2
+TopCinemaBar.Parent = OverlayGui
+
+local BottomCinemaBar = Instance.new("Frame")
+BottomCinemaBar.Name = "BottomCinemaBar"
+BottomCinemaBar.AnchorPoint = Vector2.new(0, 1)
+BottomCinemaBar.Position = UDim2.new(0, 0, 1, 0)
+BottomCinemaBar.Size = UDim2.new(1, 0, 0, 0)
+BottomCinemaBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+BottomCinemaBar.BorderSizePixel = 0
+BottomCinemaBar.ZIndex = 2
+BottomCinemaBar.Parent = OverlayGui
+
+local function updateCinemaBars()
+	local targetH = State.CinemaBars and UDim2.new(1, 0, 0.11, 0) or UDim2.new(1, 0, 0, 0)
+	TweenService:Create(TopCinemaBar, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = targetH }):Play()
+	TweenService:Create(BottomCinemaBar, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = targetH }):Play()
+end
+
+-- Экранная Кино-Виньетка и Художественный Фильтр (Screen-Space Shaders)
+local ScreenFilterFrame = Instance.new("Frame")
+ScreenFilterFrame.Name = "ScreenColorFilter"
+ScreenFilterFrame.Size = UDim2.new(1, 0, 1, 0)
+ScreenFilterFrame.BackgroundColor3 = Color3.fromRGB(255, 195, 145)
+ScreenFilterFrame.BackgroundTransparency = 1
+ScreenFilterFrame.BorderSizePixel = 0
+ScreenFilterFrame.Active = false
+ScreenFilterFrame.ZIndex = 1
+ScreenFilterFrame.Parent = OverlayGui
+
+local ScreenFilterGrad = Instance.new("UIGradient")
+ScreenFilterGrad.Rotation = 35
+ScreenFilterGrad.Parent = ScreenFilterFrame
+
+local VignetteEdges = {}
+do
+	local edgeDefs = {
+		{ Pos = UDim2.new(0, 0, 0, 0), Anchor = Vector2.new(0, 0), Size = UDim2.new(1, 0, 0.24, 0), Rot = 90 },
+		{ Pos = UDim2.new(0, 0, 1, 0), Anchor = Vector2.new(0, 1), Size = UDim2.new(1, 0, 0.24, 0), Rot = 270 },
+		{ Pos = UDim2.new(0, 0, 0, 0), Anchor = Vector2.new(0, 0), Size = UDim2.new(0.18, 0, 1, 0), Rot = 0 },
+		{ Pos = UDim2.new(1, 0, 0, 0), Anchor = Vector2.new(1, 0), Size = UDim2.new(0.18, 0, 1, 0), Rot = 180 },
+	}
+	for _, d in ipairs(edgeDefs) do
+		local f = Instance.new("Frame")
+		f.Position = d.Pos
+		f.AnchorPoint = d.Anchor
+		f.Size = d.Size
+		f.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		f.BackgroundTransparency = 0.45
+		f.BorderSizePixel = 0
+		f.Active = false
+		f.Visible = false
+		f.ZIndex = 1
+		local ug = Instance.new("UIGradient")
+		ug.Rotation = d.Rot
+		ug.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		ug.Parent = f
+		f.Parent = OverlayGui
+		table.insert(VignetteEdges, f)
+	end
+end
+
+local SCREEN_FILTER_STYLES = {
+	["Warm Vintage"] = { C1 = Color3.fromRGB(255, 185, 120), C2 = Color3.fromRGB(215, 110, 145) },
+	["Cold Nord"] = { C1 = Color3.fromRGB(110, 195, 255), C2 = Color3.fromRGB(70, 95, 210) },
+	["VHS Cyber"] = { C1 = Color3.fromRGB(255, 45, 165), C2 = Color3.fromRGB(0, 235, 255) },
+	["Sakura Glow"] = { C1 = Color3.fromRGB(255, 155, 205), C2 = Color3.fromRGB(255, 220, 235) },
+	["Emerald Matrix"] = { C1 = Color3.fromRGB(40, 245, 155), C2 = Color3.fromRGB(10, 95, 75) },
+}
+
+local function updateScreenSpaceShaders()
+	local vigTrans = math.clamp(1 - State.VignetteIntensity, 0.05, 0.98)
+	for _, edge in ipairs(VignetteEdges) do
+		edge.Visible = State.VignetteEnabled
+		edge.BackgroundTransparency = vigTrans
+	end
+
+	if State.ScreenFilterEnabled then
+		local st = SCREEN_FILTER_STYLES[State.ScreenFilterStyle] or SCREEN_FILTER_STYLES["Warm Vintage"]
+		ScreenFilterFrame.Visible = true
+		ScreenFilterFrame.BackgroundColor3 = Color3.new(1, 1, 1)
+		ScreenFilterFrame.BackgroundTransparency = math.clamp(1 - State.ScreenFilterAlpha, 0.55, 0.99)
+		ScreenFilterGrad.Color = ColorSequence.new(st.C1, st.C2)
+	else
+		ScreenFilterFrame.Visible = false
+		ScreenFilterFrame.BackgroundTransparency = 1
+	end
+end
+
+-- Стеклянная Ватермарка (Endoris Glass HUD)
+local HUDFrame = Instance.new("Frame")
+HUDFrame.Name = "EndorisHUD"
+HUDFrame.AnchorPoint = Vector2.new(1, 0)
+HUDFrame.Position = UDim2.new(1, -18, 0, 16)
+HUDFrame.Size = UDim2.new(0, 420, 0, 34)
+HUDFrame.AutomaticSize = Enum.AutomaticSize.X
+HUDFrame.BackgroundColor3 = Color3.fromRGB(13, 16, 28)
+HUDFrame.BackgroundTransparency = 0.16
+HUDFrame.BorderSizePixel = 0
+HUDFrame.ZIndex = 10
+HUDFrame.Parent = OverlayGui
+
+local HUDCorner = Instance.new("UICorner")
+HUDCorner.CornerRadius = UDim.new(0, 10)
+HUDCorner.Parent = HUDFrame
+
+local HUDStroke = Instance.new("UIStroke")
+HUDStroke.Thickness = 1.4
+HUDStroke.Color = State.HUDColor
+HUDStroke.Transparency = 0.2
+HUDStroke.Parent = HUDFrame
+
+local HUDPadding = Instance.new("UIPadding")
+HUDPadding.PaddingLeft = UDim.new(0, 14)
+HUDPadding.PaddingRight = UDim.new(0, 14)
+HUDPadding.Parent = HUDFrame
+
+local HUDAccentDot = Instance.new("Frame")
+HUDAccentDot.Size = UDim2.new(0, 8, 0, 8)
+HUDAccentDot.AnchorPoint = Vector2.new(0, 0.5)
+HUDAccentDot.Position = UDim2.new(0, 0, 0.5, 0)
+HUDAccentDot.BackgroundColor3 = State.HUDColor
+HUDAccentDot.BorderSizePixel = 0
+HUDAccentDot.Parent = HUDFrame
+local DotCorner = Instance.new("UICorner")
+DotCorner.CornerRadius = UDim.new(1, 0)
+DotCorner.Parent = HUDAccentDot
+
+local HUDLabel = Instance.new("TextLabel")
+HUDLabel.Name = "InfoText"
+HUDLabel.BackgroundTransparency = 1
+HUDLabel.Position = UDim2.new(0, 16, 0, 0)
+HUDLabel.Size = UDim2.new(0, 0, 1, 0)
+HUDLabel.AutomaticSize = Enum.AutomaticSize.X
+HUDLabel.Font = Enum.Font.GothamSemibold
+HUDLabel.TextSize = 13
+HUDLabel.TextColor3 = Color3.fromRGB(240, 243, 255)
+HUDLabel.TextXAlignment = Enum.TextXAlignment.Left
+HUDLabel.Text = "Endoris Visuals  •  FTAP"
+HUDLabel.Parent = HUDFrame
+
+local function updateHUDPosition()
+	HUDFrame.Visible = State.HUDEnabled
+	if State.HUDPosition == "Сверху слева" then
+		HUDFrame.AnchorPoint = Vector2.new(0, 0)
+		HUDFrame.Position = UDim2.new(0, 18, 0, 16)
+	elseif State.HUDPosition == "Сверху по центру" then
+		HUDFrame.AnchorPoint = Vector2.new(0.5, 0)
+		HUDFrame.Position = UDim2.new(0.5, 0, 0, 14)
+	elseif State.HUDPosition == "Снизу слева" then
+		HUDFrame.AnchorPoint = Vector2.new(0, 1)
+		HUDFrame.Position = UDim2.new(0, 18, 1, -16)
+	else
+		HUDFrame.AnchorPoint = Vector2.new(1, 0)
+		HUDFrame.Position = UDim2.new(1, -18, 0, 16)
+	end
+end
+updateHUDPosition()
+
+-- Кастомный прицел (Crosshair)
+local CrosshairRoot = Instance.new("Frame")
+CrosshairRoot.Name = "CrosshairRoot"
+CrosshairRoot.AnchorPoint = Vector2.new(0.5, 0.5)
+CrosshairRoot.Position = UDim2.new(0.5, 0, 0.5, 0)
+CrosshairRoot.Size = UDim2.new(0, 80, 0, 80)
+CrosshairRoot.BackgroundTransparency = 1
+CrosshairRoot.Visible = false
+CrosshairRoot.ZIndex = 15
+CrosshairRoot.Parent = OverlayGui
+
+local CrossBars = {}
+for i = 1, 4 do
+	local bar = Instance.new("Frame")
+	bar.AnchorPoint = Vector2.new(0.5, 0.5)
+	bar.BackgroundColor3 = State.CrosshairColor
+	bar.BorderSizePixel = 0
+	local st = Instance.new("UIStroke")
+	st.Thickness = 1
+	st.Color = Color3.fromRGB(0, 0, 0)
+	st.Transparency = 0.35
+	st.Parent = bar
+	bar.Parent = CrosshairRoot
+	CrossBars[i] = bar
+end
+
+local CrossCenterDot = Instance.new("Frame")
+CrossCenterDot.AnchorPoint = Vector2.new(0.5, 0.5)
+CrossCenterDot.Position = UDim2.new(0.5, 0, 0.5, 0)
+CrossCenterDot.Size = UDim2.new(0, 4, 0, 4)
+CrossCenterDot.BackgroundColor3 = State.CrosshairColor
+CrossCenterDot.BorderSizePixel = 0
+CrossCenterDot.Parent = CrosshairRoot
+local cDotCorner = Instance.new("UICorner")
+cDotCorner.CornerRadius = UDim.new(1, 0)
+cDotCorner.Parent = CrossCenterDot
+
+local CrossCircle = Instance.new("Frame")
+CrossCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+CrossCircle.Position = UDim2.new(0.5, 0, 0.5, 0)
+CrossCircle.BackgroundTransparency = 1
+CrossCircle.Visible = false
+CrossCircle.Parent = CrosshairRoot
+local cRingCorner = Instance.new("UICorner")
+cRingCorner.CornerRadius = UDim.new(1, 0)
+cRingCorner.Parent = CrossCircle
+local CrossCircleStroke = Instance.new("UIStroke")
+CrossCircleStroke.Thickness = 2
+CrossCircleStroke.Color = State.CrosshairColor
+CrossCircleStroke.Parent = CrossCircle
+
+local function stepCrosshair(now, dt)
+	CrosshairRoot.Visible = State.CrosshairEnabled
+	if not State.CrosshairEnabled then
+		return
+	end
+
+	local mousePos = UserInputService:GetMouseLocation()
+	CrosshairRoot.Position = UDim2.fromOffset(mousePos.X, mousePos.Y)
+
+	local col = State.CrosshairRainbow and Color3.fromHSV((now * 0.3) % 1, 0.85, 1) or State.CrosshairColor
+	local sz = State.CrosshairSize
+	local th = State.CrosshairThickness
+	local gap = State.CrosshairGap
+	local style = State.CrosshairStyle
+
+	local showBars = (style == "Классический крест (Cross)" or style == "Крест с точкой (Plus + Dot)" or style == "Вращающийся сюрикен (Spin)")
+	local showDot = (style == "Точка (Dot)" or style == "Крест с точкой (Plus + Dot)")
+	local showCircle = (style == "Кольцо (Circle)")
+
+	if style == "Вращающийся сюрикен (Spin)" then
+		CrosshairRoot.Rotation = (CrosshairRoot.Rotation + dt * State.CrosshairSpinSpeed) % 360
+	else
+		CrosshairRoot.Rotation = 0
+	end
+
+	CrossCenterDot.Visible = showDot
+	CrossCenterDot.Size = UDim2.fromOffset(th + 2, th + 2)
+	CrossCenterDot.BackgroundColor3 = col
+
+	CrossCircle.Visible = showCircle
+	CrossCircle.Size = UDim2.fromOffset(sz * 2.2, sz * 2.2)
+	CrossCircleStroke.Thickness = th
+	CrossCircleStroke.Color = col
+
+	local offsets = {
+		{ 0, -(gap + sz * 0.5), th, sz },
+		{ 0, (gap + sz * 0.5), th, sz },
+		{ -(gap + sz * 0.5), 0, sz, th },
+		{ (gap + sz * 0.5), 0, sz, th },
+	}
+	for i = 1, 4 do
+		local bar = CrossBars[i]
+		bar.Visible = showBars
+		if showBars then
+			local o = offsets[i]
+			bar.Position = UDim2.new(0.5, o[1], 0.5, o[2])
+			bar.Size = UDim2.fromOffset(o[3], o[4])
+			bar.BackgroundColor3 = col
+		end
+	end
+end
+
+-- FPS Boost
+local SavedFPSParts = {}
+local function applyFPSBoost(enabled)
+	if enabled then
+		Lighting.GlobalShadows = false
+		for _, d in ipairs(Workspace:GetDescendants()) do
+			if d:IsA("BasePart") and not string.find(d.Name, "^_Endoris_") then
+				if d.Material ~= Enum.Material.SmoothPlastic and d.Material ~= Enum.Material.Neon and d.Material ~= Enum.Material.ForceField then
+					SavedFPSParts[d] = d.Material
+					d.Material = Enum.Material.SmoothPlastic
+				end
+				d.CastShadow = false
+			end
+		end
+	else
+		for part, mat in pairs(SavedFPSParts) do
+			if part and part.Parent then
+				pcall(function()
+					part.Material = mat
+					part.CastShadow = true
+				end)
+			end
+		end
+		SavedFPSParts = {}
+		Lighting.GlobalShadows = State.GlobalShadows
+	end
+end
+
+-- ============================================================================
+-- 12. МОДУЛЬ CAMERA QOL, HEARTBEAT (ENVIRONMENT) И RENDERSTEPPED
+-- ============================================================================
+-- module-level state (CameraQoL)
+local SavedRagdollBlurs = {}
+local IsOptifineZooming = false
+local CurrentSmoothFOV = OriginalCamera.FieldOfView
+
+local function restoreRagdollBlurs()
+	for blurInst, orig in pairs(SavedRagdollBlurs) do
+		if blurInst and blurInst.Parent then
+			pcall(function()
+				blurInst.Size = orig.Size
+				blurInst.Enabled = orig.Enabled
+			end)
+		end
+	end
+	table.clear(SavedRagdollBlurs)
+end
+
+local function stepRagdollBlurQoL()
+	if not State.DisableRagdollBlur then
+		if next(SavedRagdollBlurs) ~= nil then
+			restoreRagdollBlurs()
+		end
+		return
+	end
+
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local isRagdolled = false
+	if hum and hum.GetState then
+		local ok, st = pcall(function()
+			return hum:GetState()
+		end)
+		if ok and (st == Enum.HumanoidStateType.Physics or st == Enum.HumanoidStateType.Ragdoll or st == Enum.HumanoidStateType.FallingDown) then
+			isRagdolled = true
+		end
+	end
+	if not isRagdolled and char then
+		local ragFlag = char:FindFirstChild("Ragdolled")
+		if ragFlag and ragFlag:IsA("BoolValue") and ragFlag.Value == true then
+			isRagdolled = true
+		end
+	end
+
+	if isRagdolled then
+		local containers = { Lighting, Workspace.CurrentCamera }
+		for _, container in ipairs(containers) do
+			if not container then
+				continue
+			end
+			for _, child in ipairs(container:GetChildren()) do
+				if child:IsA("BlurEffect") and not string.find(child.Name, "^_Endoris_") then
+					if not SavedRagdollBlurs[child] then
+						SavedRagdollBlurs[child] = {
+							Size = child.Size,
+							Enabled = child.Enabled,
+						}
+					end
+					pcall(function()
+						child.Size = 0
+						child.Enabled = false
+					end)
+				end
+			end
+		end
+	elseif next(SavedRagdollBlurs) ~= nil then
+		restoreRagdollBlurs()
+	end
+end
+
+-- module-level state (Speed Lines & Velocity FOV)
+local SpeedLinesGui = nil
+local SpeedLinesUI = nil
+
+local function createSpeedLinesUI()
+	if SpeedLinesUI and SpeedLinesUI.Parent then
+		return SpeedLinesUI
+	end
+
+	local existingGui = SafeGuiParent and SafeGuiParent:FindFirstChild("_Endoris_SpeedLinesGui")
+	if existingGui then
+		local existingImg = existingGui:FindFirstChild("SpeedLinesImage")
+		if existingImg and existingImg:IsA("ImageLabel") then
+			SpeedLinesGui = existingGui
+			SpeedLinesUI = existingImg
+			return SpeedLinesUI
+		end
+	end
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "_Endoris_SpeedLinesGui"
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 99985
+	gui.Parent = SafeGuiParent
+	SpeedLinesGui = trackInst(gui)
+
+	local img = Instance.new("ImageLabel")
+	img.Name = "SpeedLinesImage"
+	img.Size = UDim2.fromScale(1, 1)
+	img.Position = UDim2.fromScale(0, 0)
+	img.BackgroundTransparency = 1
+	img.Image = "rbxassetid://1316045217"
+	img.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	img.ImageTransparency = 1
+	img.ScaleType = Enum.ScaleType.Stretch
+	img.Active = false
+	img.Parent = gui
+
+	SpeedLinesUI = img
+	return SpeedLinesUI
+end
+
+createSpeedLinesUI()
+
+local function handleCameraAndSpeedInputBegan(input, gameProcessedEvent)
+	if gameProcessedEvent then
+		return
+	end
+	if State.OptifineZoomEnabled and input.KeyCode == State.ZoomKey then
+		IsOptifineZooming = true
+	end
+	if input.KeyCode == State.SpeedLinesKey then
+		State.SpeedLinesActive = not State.SpeedLinesActive
+		createSpeedLinesUI()
+		pushLiveUIValue("SpeedLinesActive", State.SpeedLinesActive)
+		print("[Endoris] Speed Lines: " .. tostring(State.SpeedLinesActive))
+		pcall(function()
+			if WindUI and WindUI.Notify then
+				WindUI:Notify({
+					Title = "Speed Lines",
+					Content = State.SpeedLinesActive and "Линии скорости и Velocity FOV: ВКЛ" or "Линии скорости и Velocity FOV: ВЫКЛ",
+					Icon = "lucide:wind",
+					Duration = 2,
+				})
+			end
+		end)
+	end
+end
+
+if UserInputService.InputBegan then
+	trackConn(UserInputService.InputBegan:Connect(handleCameraAndSpeedInputBegan))
+end
+
+if UserInputService.InputEnded then
+	trackConn(UserInputService.InputEnded:Connect(function(input)
+		if input.KeyCode == State.ZoomKey then
+			IsOptifineZooming = false
+		end
+	end))
+end
+
+-- Основной цикл живого окружения и шлейфа призраков (RunService.Heartbeat)
+trackConn(RunService.Heartbeat:Connect(function(dt)
+	local now = tick()
+
+	-- 1) Следование LowCloudBox за камерой
+	if LowCloudBox and LowCloudBox.Parent and Workspace.CurrentCamera then
+		local camPos = Workspace.CurrentCamera.CFrame.Position
+		LowCloudBox.CFrame = CFrame.new(camPos.X, State.LowCloudsHeight, camPos.Z)
+		LowCloudRateSyncAccum += dt
+		if LowCloudRateSyncAccum >= 0.5 then
+			LowCloudRateSyncAccum = 0
+			syncLowCloudsLayer()
+		end
+	end
+
+	-- 2) Авто-смена сезонов (AutoSeasonCycle)
+	if State.AutoSeasonCycle then
+		SeasonTimerAccum += dt
+		if SeasonTimerAccum >= 75 then
+			SeasonTimerAccum = 0
+			local nextIdx = 1
+			for i, name in ipairs(SEASON_ORDER) do
+				if name == State.CurrentSeason then
+					nextIdx = (i % #SEASON_ORDER) + 1
+					break
+				end
+			end
+			State.CurrentSeason = SEASON_ORDER[nextIdx]
+			applySeasonMapPaint(State.CurrentSeason)
+			syncSeasonAutoWeather()
+			pushLiveUIValue("CurrentSeason", State.CurrentSeason)
+		end
+	end
+
+	-- 3) 24h Real-Time Cycle + RainDarkness интерполяция
+	local activeProf = State.WeatherEnabled and WEATHER_PROFILES[State.WeatherType] or nil
+	local targetRainDim = (activeProf and activeProf.IsRain) and math.clamp(State.RainDarkness, 0, 0.75) or 0
+	CurrentRainDim = lerpNum(CurrentRainDim, targetRainDim, math.clamp(dt * 2.5, 0, 1))
+
+	if State.TimeCycleEnabled and not State.Fullbright then
+		if State.ActivePreset ~= "Стандарт (Сброс)" and State.ActivePreset ~= "24h Live Cycle" then
+			State.ActivePreset = "24h Live Cycle"
+		end
+		local cycleSeconds = math.max(0.5, State.TimeCycleLength) * 60
+		State.ClockTime = (State.ClockTime + dt * (24 / cycleSeconds)) % 24
+		Lighting.ClockTime = State.ClockTime
+
+		local sampled = sampleTimeCycleLighting(State.ClockTime)
+		local finalBrightness = math.max(0.25, sampled.Brightness * (1 - CurrentRainDim * 0.55))
+		local finalExposure = -CurrentRainDim * 0.45
+
+		State.Brightness = finalBrightness
+		State.Exposure = finalExposure
+		State.Ambient = sampled.Ambient
+		State.OutdoorAmbient = sampled.OutdoorAmbient
+		State.ColorShiftTop = sampled.ColorShift_Top
+
+		Lighting.Brightness = finalBrightness
+		Lighting.ExposureCompensation = finalExposure
+		Lighting.Ambient = sampled.Ambient
+		Lighting.OutdoorAmbient = sampled.OutdoorAmbient
+		Lighting.ColorShift_Top = sampled.ColorShift_Top
+		Lighting.ColorShift_Bottom = sampled.ColorShift_Bottom
+
+		if State.AutoWeather and State.CurrentSeason == "Summer" then
+			local shouldFireflies = (State.ClockTime >= 20 or State.ClockTime <= 4.8)
+			if shouldFireflies ~= State.WeatherEnabled then
+				syncSeasonAutoWeather()
+			end
+		end
+	elseif CurrentRainDim > 0.004 and not State.Fullbright then
+		local baseBright = (State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)") and State.Brightness or OriginalLighting.Brightness
+		local baseExp = (State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)") and State.Exposure or OriginalLighting.ExposureCompensation
+		Lighting.Brightness = math.max(0.2, baseBright * (1 - CurrentRainDim * 0.5))
+		Lighting.ExposureCompensation = baseExp - CurrentRainDim * 0.4
+	end
+
+	-- 4) Live UI Sync для WindUI (4 раза в секунду)
+	if (State.TimeCycleEnabled or State.TimeCycle or CurrentRainDim > 0.01) and (now - LastLiveUISyncAt >= 0.25) then
+		LastLiveUISyncAt = now
+		pushLiveUIValue("ClockTime", math.floor(Lighting.ClockTime * 10 + 0.5) / 10)
+		pushLiveUIValue("Brightness", math.floor(Lighting.Brightness * 10 + 0.5) / 10)
+		pushLiveUIValue("Exposure", math.floor(Lighting.ExposureCompensation * 20 + 0.5) / 20)
+	end
+
+	-- 5) Шлейф призраков (Ghost Trail), Теги игроков (Nametags) и Подсветка Паллетов
+	stepGhostTrail(dt, now)
+	stepPlayerAndPCLDVisuals(now)
+	stepPalletGlowVisuals(dt, now)
+end))
+
+-- Эффект приближения к яме / бездне (Void Proximity Effect) и цикл RenderStepped
+local clearVoidProximityEffect
+do
+	local CachedHolePos = nil
+	local LastHoleResolveAt = 0
+	local VoidColorCorrection = nil
+	local VoidBlurEffect = nil
+
+	clearVoidProximityEffect = function()
+		if VoidColorCorrection then
+			safeDestroy(VoidColorCorrection)
+			VoidColorCorrection = nil
+		end
+		if VoidBlurEffect then
+			safeDestroy(VoidBlurEffect)
+			VoidBlurEffect = nil
+		end
+	end
+
+	local function getHolePosition()
+		local now = tick()
+		if CachedHolePos and (now - LastHoleResolveAt < 2.0) then
+			return CachedHolePos
+		end
+		LastHoleResolveAt = now
+
+		local mapFolder = Workspace:FindFirstChild("Map")
+		local hole = mapFolder and mapFolder:FindFirstChild("Hole")
+		if hole then
+			if hole:IsA("BasePart") then
+				CachedHolePos = hole.Position
+				return CachedHolePos
+			end
+			local part = hole:FindFirstChildWhichIsA("BasePart")
+			if not part then
+				for _, desc in ipairs(hole:GetDescendants()) do
+					if desc:IsA("BasePart") then
+						part = desc
+						break
+					end
+				end
+			end
+			if part then
+				CachedHolePos = part.Position
+				return CachedHolePos
+			end
+		end
+
+		CachedHolePos = Vector3.new(0, -100, 0)
+		return CachedHolePos
+	end
+
+	local function stepVoidProximityEffect(dt, cam)
+		if not State.VoidEffectEnabled or not cam then
+			if VoidColorCorrection then
+				VoidColorCorrection.Enabled = false
+				VoidColorCorrection.Saturation = 0
+				VoidColorCorrection.TintColor = Color3.new(1, 1, 1)
+			end
+			if VoidBlurEffect then
+				VoidBlurEffect.Enabled = false
+				VoidBlurEffect.Size = 0
+			end
+			return
+		end
+
+		local holePos = getHolePosition()
+		local dist = (cam.CFrame.Position - holePos).Magnitude
+		local rate = math.clamp(dt * 6, 0, 1)
+
+		if dist < 150 then
+			if not VoidColorCorrection or not VoidColorCorrection.Parent then
+				local cc = Instance.new("ColorCorrectionEffect")
+				cc.Name = "_Endoris_VoidCC"
+				cc.Saturation = 0
+				cc.TintColor = Color3.new(1, 1, 1)
+				cc.Parent = Lighting
+				VoidColorCorrection = trackInst(cc)
+			end
+			VoidColorCorrection.Enabled = true
+
+			local alpha = math.clamp(1 - (dist / 150), 0, 1)
+			local targetSat = 0.55 * alpha
+			local targetTint = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(185, 105, 255), alpha)
+			VoidColorCorrection.Saturation = math.lerp(VoidColorCorrection.Saturation, targetSat, rate)
+			VoidColorCorrection.TintColor = VoidColorCorrection.TintColor:Lerp(targetTint, rate)
+
+			if dist < 50 then
+				if not VoidBlurEffect or not VoidBlurEffect.Parent then
+					local bl = Instance.new("BlurEffect")
+					bl.Name = "_Endoris_VoidBlur"
+					bl.Size = 0
+					bl.Parent = Lighting
+					VoidBlurEffect = trackInst(bl)
+				end
+				VoidBlurEffect.Enabled = true
+				VoidBlurEffect.Size = math.lerp(VoidBlurEffect.Size, 5, rate)
+			elseif VoidBlurEffect and VoidBlurEffect.Enabled then
+				VoidBlurEffect.Size = math.lerp(VoidBlurEffect.Size, 0, rate)
+				if VoidBlurEffect.Size < 0.08 then
+					VoidBlurEffect.Size = 0
+					VoidBlurEffect.Enabled = false
+				end
+			end
+		else
+			if VoidColorCorrection and VoidColorCorrection.Enabled then
+				VoidColorCorrection.Saturation = math.lerp(VoidColorCorrection.Saturation, 0, rate)
+				VoidColorCorrection.TintColor = VoidColorCorrection.TintColor:Lerp(Color3.new(1, 1, 1), rate)
+				if VoidColorCorrection.Saturation < 0.01 then
+					VoidColorCorrection.Saturation = 0
+					VoidColorCorrection.TintColor = Color3.new(1, 1, 1)
+					VoidColorCorrection.Enabled = false
+				end
+			end
+			if VoidBlurEffect and VoidBlurEffect.Enabled then
+				VoidBlurEffect.Size = math.lerp(VoidBlurEffect.Size, 0, rate)
+				if VoidBlurEffect.Size < 0.08 then
+					VoidBlurEffect.Size = 0
+					VoidBlurEffect.Enabled = false
+				end
+			end
+		end
+	end
+
+	local LastCameraLook = nil
+	local FPSCounter = 60
+	local FPSAccum = 0
+	local FPSFrames = 0
+	local LastHUDUpdate = 0
+	local NextLightningAt = 0
+	local LastFootstepAt = 0
+
+local function isZoomKeyHeld()
+	if not State.OptifineZoomEnabled then
+		return false
+	end
+	if UserInputService.GetFocusedTextBox then
+		local okTxt, focused = pcall(function()
+			return UserInputService:GetFocusedTextBox()
+		end)
+		if okTxt and focused ~= nil then
+			return false
+		end
+	end
+	if UserInputService.IsKeyDown then
+		local okKey, down = pcall(function()
+			return UserInputService:IsKeyDown(State.ZoomKey)
+		end)
+		if okKey then
+			return down == true
+		end
+	end
+	return IsOptifineZooming
+end
+
+local function updateCameraAndVisuals(dt)
+	local now = tick()
+	local cam = Workspace.CurrentCamera
+
+	-- 1) Следование LowCloudBox за камерой (резервный плавный апдейт на каждый кадр)
+	if LowCloudBox and LowCloudBox.Parent and Workspace.CurrentCamera then
+		local camPos = Workspace.CurrentCamera.CFrame.Position
+		LowCloudBox.CFrame = CFrame.new(camPos.X, State.LowCloudsHeight, camPos.Z)
+	end
+
+	-- 2) Disable Ragdoll Blur и Void Proximity Effect
+	stepRagdollBlurQoL()
+	stepVoidProximityEffect(dt, cam)
+
+	-- Счётчик FPS и обновление текста HUD (4 раза в секунду без нагрузки)
+	FPSFrames += 1
+	FPSAccum += dt
+	if FPSAccum >= 0.35 then
+		FPSCounter = math.clamp(math.floor(FPSFrames / FPSAccum + 0.5), 1, 999)
+		FPSFrames = 0
+		FPSAccum = 0
+	end
+
+	if State.HUDEnabled then
+		local hudCol = State.HUDRainbow and Color3.fromHSV((now * 0.22) % 1, 0.85, 1) or State.HUDColor
+		HUDStroke.Color = hudCol
+		HUDAccentDot.BackgroundColor3 = hudCol
+
+		if now - LastHUDUpdate >= 0.35 then
+			LastHUDUpdate = now
+			local pingMs = 0
+			pcall(function()
+				pingMs = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue())
+			end)
+			local clockStr = os.date("%H:%M")
+			local gameTag = IsFTAP and "FTAP" or "Roblox"
+			HUDLabel.Text = string.format(
+				"Endoris Visuals  │  %s  │  %d FPS  │  %d ms  │  %s  │  %s",
+				gameTag,
+				FPSCounter,
+				pingMs,
+				clockStr,
+				State.ActivePreset
+			)
+		end
+	end
+
+	-- Живой цикл времени суток (классический быстрый режим, если не включён 24h Real-Time)
+	if State.TimeCycle and not State.TimeCycleEnabled and not State.Fullbright then
+		State.ClockTime = (State.ClockTime + dt * State.TimeCycleSpeed) % 24
+		Lighting.ClockTime = State.ClockTime
+	end
+
+	-- Позиционирование 3D-погоды над камерой
+	if State.WeatherEnabled and WeatherBox and WeatherBox.Parent and cam then
+		local prof = WEATHER_PROFILES[State.WeatherType] or WEATHER_PROFILES["Снегопад (Snow)"]
+		WeatherBox.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, prof.Height, 0))
+	end
+
+	-- Живые 3D-Тучи: радуга, авто-цвет по времени суток и грозовые молнии
+	if State.CloudsEnabled and not State.CloudsHideAll then
+		local tr = Workspace:FindFirstChildOfClass("Terrain")
+		local cl = tr and tr:FindFirstChildOfClass("Clouds")
+		if cl then
+			if State.CloudsRainbow then
+				cl.Color = Color3.fromHSV((now * 0.16 * State.CloudsRainbowSpeed) % 1, 0.78, 1)
+			elseif State.CloudsDynamicTint then
+				local ct = Lighting.ClockTime
+				local dynCol = Color3.fromRGB(250, 252, 255)
+				if ct >= 5.2 and ct < 7.8 then
+					dynCol = Color3.fromRGB(255, 165, 130)
+				elseif ct >= 17.0 and ct < 19.6 then
+					dynCol = Color3.fromRGB(255, 128, 108)
+				elseif ct >= 19.6 or ct < 5.2 then
+					dynCol = Color3.fromRGB(72, 88, 136)
+				end
+				cl.Color = cl.Color:Lerp(dynCol, 0.08)
+			end
+		end
+	end
+
+	if State.StormLightningEnabled and cam and now >= NextLightningAt then
+		local interval = math.max(1.2, 14 - State.StormLightningRate * 1.15) + math.random() * 2.5
+		NextLightningAt = now + interval
+		spawnSkyLightningBolt(cam.CFrame.Position)
+	end
+
+	-- Неоновые круги при ходьбе (Footstep Ripples)
+	if State.FootstepRipples and now - LastFootstepAt >= 0.28 and LocalPlayer.Character then
+		local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if hum and hrp and hum.MoveDirection and hum.MoveDirection.Magnitude > 0.1 and hum.FloorMaterial ~= Enum.Material.Air then
+			LastFootstepAt = now
+			local stepCol = State.CosmeticRainbow and Color3.fromHSV((now * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
+			local rip = makeCosmeticPart("_Endoris_FootstepRipple", Workspace)
+			rip.Shape = Enum.PartType.Cylinder
+			rip.Color = stepCol
+			rip.Size = Vector3.new(0.06, 0.65, 0.65)
+			rip.Transparency = 0.2
+			rip.CFrame = CFrame.new(hrp.Position - Vector3.new(0, 2.85, 0)) * CFrame.Angles(0, 0, math.rad(90))
+			TweenService:Create(rip, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = Vector3.new(0.03, 4.4, 4.4),
+				Transparency = 1,
+			}):Play()
+			Debris:AddItem(rip, 0.6)
+		end
+	end
+
+	-- Радужный океан
+	if State.OceanCustom and State.OceanRainbow then
+		updateOceanVisuals(Color3.fromHSV((now * 0.14) % 1, 0.78, 1))
+	end
+
+	-- 3) Камера: Speed Lines & Velocity FOV + Optifine Zoom + FOV Smoothness, MaxZoom, Aspect Ratio, Motion Blur
+	if cam then
+		local currentSpeed = 0
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			pcall(function()
+				local vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
+				currentSpeed = vel.Magnitude
+			end)
+		end
+
+		local speedLinesTriggered = State.SpeedLinesActive and (currentSpeed > State.SpeedThreshold)
+		local slImage = SpeedLinesUI or createSpeedLinesUI()
+		local lerpAlpha5 = math.clamp(dt * 5, 0, 1)
+
+		if slImage then
+			local targetTrans = speedLinesTriggered and 0.2 or 1
+			slImage.ImageTransparency = math.lerp(slImage.ImageTransparency, targetTrans, lerpAlpha5)
+			if not speedLinesTriggered and slImage.ImageTransparency > 0.995 then
+				slImage.ImageTransparency = 1
+			end
+		end
+
+		local zoomingNow = isZoomKeyHeld()
+		local baseFOV = State.CustomFOV and State.FOVValue or OriginalCamera.FieldOfView
+
+		if zoomingNow then
+			local targetFOV = 30
+			if State.FOVSmoothness then
+				cam.FieldOfView = math.lerp(cam.FieldOfView, targetFOV, math.clamp(dt * 10, 0, 1))
+			else
+				cam.FieldOfView = targetFOV
+			end
+			CurrentSmoothFOV = cam.FieldOfView
+		elseif speedLinesTriggered and State.SpeedFOVEnabled then
+			local velocityFOV = OriginalCamera.FieldOfView + 12
+			cam.FieldOfView = math.lerp(cam.FieldOfView, velocityFOV, lerpAlpha5)
+			CurrentSmoothFOV = cam.FieldOfView
+		elseif State.CustomFOV or math.abs(cam.FieldOfView - baseFOV) > 0.05 then
+			cam.FieldOfView = math.lerp(cam.FieldOfView, baseFOV, lerpAlpha5)
+			if math.abs(cam.FieldOfView - baseFOV) <= 0.05 then
+				cam.FieldOfView = baseFOV
+			end
+			CurrentSmoothFOV = cam.FieldOfView
+		end
+
+		if State.UnlockZoom then
+			LocalPlayer.CameraMaxZoomDistance = State.MaxZoom
+		end
+
+		if State.StretchEnabled and State.StretchRatio ~= 1 then
+			local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cam.CFrame:GetComponents()
+			cam.CFrame = CFrame.new(
+				x, y, z,
+				r00, r01 * State.StretchRatio, r02,
+				r10, r11 * State.StretchRatio, r12,
+				r20, r21 * State.StretchRatio, r22
+			)
+		end
+
+		if State.MotionBlurEnabled then
+			local mb = ensureEffect("MotionBlur", "BlurEffect")
+			mb.Enabled = true
+			local look = cam.CFrame.LookVector
+			if LastCameraLook then
+				local deltaAngle = (look - LastCameraLook).Magnitude / math.max(dt, 0.004)
+				local targetBlur = math.clamp(deltaAngle * State.MotionBlurStrength * 0.45, 0, 24)
+				mb.Size = mb.Size + (targetBlur - mb.Size) * 0.28
+			end
+			LastCameraLook = look
+		elseif EndorisEffects.MotionBlur then
+			EndorisEffects.MotionBlur.Enabled = false
+			LastCameraLook = nil
+		end
+
+		-- Real First Person (отображение рук от 1-го лица)
+		if State.RealFirstPerson and LocalPlayer.Character then
+			local head = LocalPlayer.Character:FindFirstChild("Head")
+			if head and (cam.CFrame.Position - head.Position).Magnitude < 1.8 then
+				for _, part in ipairs(LocalPlayer.Character:GetChildren()) do
+					if part:IsA("BasePart") and part.Name ~= "Head" and part.Name ~= "HumanoidRootPart" then
+						part.LocalTransparencyModifier = State.RFPArmTrans
+					end
+				end
+			end
+		end
+	end
+
+	stepGrabVisuals(now)
+	stepCosmetics(now)
+	stepCrosshair(now, dt)
+end
+
+	trackConn(RunService.RenderStepped:Connect(updateCameraAndVisuals))
+end
+
+-- ============================================================================
+-- 12B. МОДУЛЬ PALLET CUSTOMIZER GIF SUPPORT V2 (ВСТРОЕН ПЕРЕД ИНИЦИАЛИЗАЦИЕЙ WINDUI)
+-- ============================================================================
+;(function()
 	local ContentProvider = cloneref(game:GetService("ContentProvider"))
 
 	local DEFAULT_PALLET_COLOR = Color3.fromRGB(234, 215, 198)
@@ -4663,2709 +7366,7 @@ do
 			return lastStatusText
 		end,
 	}
-end
-
-local function applyFTAPMapTheme()
-	local mapFolder = Workspace:FindFirstChild("Map")
-	if State.MapTheme == "Оригинал (Стандарт)" or not mapFolder then
-		restorePartCache(SavedMapParts)
-		return
-	end
-
-	local themes = {
-		["Зимняя сказка (Snow)"] = {
-			GrassColor = Color3.fromRGB(242, 248, 255),
-			GrassMat = Enum.Material.Sand,
-			GroundColor = Color3.fromRGB(195, 212, 232),
-		},
-		["Сакура (Cherry Blossom)"] = {
-			GrassColor = Color3.fromRGB(255, 172, 208),
-			GrassMat = Enum.Material.SmoothPlastic,
-			GroundColor = Color3.fromRGB(238, 224, 232),
-		},
-		["Неоновый Киберпанк (Cyber Dark)"] = {
-			GrassColor = Color3.fromRGB(26, 22, 48),
-			GrassMat = Enum.Material.SmoothPlastic,
-			GroundColor = Color3.fromRGB(16, 18, 28),
-		},
-		["Золотая Осень (Autumn)"] = {
-			GrassColor = Color3.fromRGB(218, 122, 46),
-			GrassMat = Enum.Material.LeafyGrass,
-			GroundColor = Color3.fromRGB(98, 76, 58),
-		},
-		["Свой цвет карты (Custom)"] = {
-			GrassColor = State.MapGrassColor,
-			GrassMat = nil,
-			GroundColor = State.MapGroundColor,
-		},
-	}
-
-	local cfg = themes[State.MapTheme]
-	if not cfg then
-		return
-	end
-
-	for _, desc in ipairs(mapFolder:GetDescendants()) do
-		if desc:IsA("BasePart") and desc.Transparency < 0.95 then
-			local pathLower = string.lower(desc:GetFullName())
-			local isOceanOrHole = string.find(pathLower, "ocean") ~= nil or string.find(pathLower, "poison") ~= nil
-			if not isOceanOrHole then
-				if isGrassOrLeafPart(desc) then
-					backupAndSetPart(SavedMapParts, desc, cfg.GrassColor, cfg.GrassMat)
-				elseif desc.Material == Enum.Material.Concrete or desc.Material == Enum.Material.Slate or desc.Material == Enum.Material.Cobblestone or desc.Material == Enum.Material.Asphalt then
-					backupAndSetPart(SavedMapParts, desc, cfg.GroundColor, nil)
-				end
-			end
-		end
-	end
-end
-
-local function updateOceanVisuals(overrideColor)
-	local mapFolder = Workspace:FindFirstChild("Map")
-	if not State.OceanCustom or not mapFolder then
-		restorePartCache(SavedOceanParts)
-		return
-	end
-
-	local col = overrideColor or State.OceanColor
-	local mat = Enum.Material[State.OceanMaterial] or Enum.Material.Glass
-
-	pcall(function()
-		local tweened = mapFolder:FindFirstChild("AlwaysHereTweenedObjects")
-		local ocean = tweened and tweened:FindFirstChild("Ocean")
-		local targetRoot = (ocean and ocean:FindFirstChild("Object") and ocean.Object:FindFirstChild("ObjectModel")) or ocean
-		if targetRoot then
-			for _, obj in ipairs(targetRoot:GetDescendants()) do
-				if obj:IsA("BasePart") then
-					backupAndSetPart(SavedOceanParts, obj, col, mat)
-				end
-			end
-		end
-	end)
-end
-
-local function updatePoisonVisuals()
-	local mapFolder = Workspace:FindFirstChild("Map")
-	if not State.PoisonCustom or not mapFolder then
-		restorePartCache(SavedPoisonParts)
-		return
-	end
-
-	pcall(function()
-		local hole = mapFolder:FindFirstChild("Hole")
-		if hole then
-			for _, obj in ipairs(hole:GetDescendants()) do
-				if obj:IsA("BasePart") and (string.find(string.lower(obj.Name), "poison") or obj.Material == Enum.Material.Neon) then
-					backupAndSetPart(SavedPoisonParts, obj, State.PoisonColor, Enum.Material.Neon)
-				end
-			end
-		end
-		local factory = mapFolder:FindFirstChild("FactoryIsland")
-		if factory then
-			for _, obj in ipairs(factory:GetDescendants()) do
-				if obj:IsA("BasePart") and string.find(string.lower(obj.Name), "poison") then
-					backupAndSetPart(SavedPoisonParts, obj, State.PoisonColor, Enum.Material.Neon)
-				end
-			end
-		end
-	end)
-end
-
-local function updateMapNeonAccents()
-	local mapFolder = Workspace:FindFirstChild("Map")
-	if not State.MapNeonAccents or not mapFolder then
-		restorePartCache(NeonAccentParts)
-		return
-	end
-
-	for _, obj in ipairs(mapFolder:GetDescendants()) do
-		if obj:IsA("BasePart") then
-			local n = string.lower(obj.Name)
-			if n == "border" or string.find(n, "neon") or string.find(n, "trim") or string.find(n, "lamp") or string.find(n, "light") then
-				backupAndSetPart(NeonAccentParts, obj, State.CosmeticColor1, Enum.Material.Neon)
-			end
-		end
-	end
-end
-
--- Эффект мокрой карты после дождя / RTX-глянец (Wet / Glossy Map Reflections)
-local SavedWetParts = {}
-local function applyWetMapShader()
-	local mapFolder = Workspace:FindFirstChild("Map")
-	if not State.WetMapEnabled or not mapFolder then
-		for part, orig in pairs(SavedWetParts) do
-			if part and part.Parent then
-				pcall(function()
-					part.Reflectance = orig.Reflectance
-					part.Material = orig.Material
-				end)
-			end
-		end
-		SavedWetParts = {}
-		return
-	end
-
-	for _, desc in ipairs(mapFolder:GetDescendants()) do
-		if desc:IsA("BasePart") and desc.Transparency < 0.9 and desc.Material ~= Enum.Material.Neon then
-			if not SavedWetParts[desc] then
-				SavedWetParts[desc] = {
-					Reflectance = desc.Reflectance,
-					Material = desc.Material,
-				}
-			end
-			pcall(function()
-				if desc.Material == Enum.Material.Concrete or desc.Material == Enum.Material.Asphalt or desc.Material == Enum.Material.Slate or desc.Material == Enum.Material.Plastic then
-					desc.Material = Enum.Material.SmoothPlastic
-				end
-				desc.Reflectance = State.WetMapReflectance
-			end)
-		end
-	end
-end
-
--- Реалистичная живая 3D-вода Океана FTAP и Хождение по воде
--- module-level state
-local SavedOceanCollide = {}
-
-local function applyNonSwimmableWater()
-	local mapFolder = Workspace:FindFirstChild("Map")
-	local tweened = mapFolder and mapFolder:FindFirstChild("AlwaysHereTweenedObjects")
-	local ocean = tweened and tweened:FindFirstChild("Ocean")
-
-	if not State.NonSwimmableWater or not ocean then
-		for part, origCollide in pairs(SavedOceanCollide) do
-			if part and part.Parent then
-				pcall(function()
-					part.CanCollide = origCollide
-				end)
-			end
-		end
-		table.clear(SavedOceanCollide)
-		return
-	end
-
-	for _, desc in ipairs(ocean:GetDescendants()) do
-		if not desc:IsA("BasePart") or string.find(desc.Name, "^_Endoris_") then
-			continue
-		end
-		if SavedOceanCollide[desc] == nil then
-			SavedOceanCollide[desc] = desc.CanCollide
-		end
-		pcall(function()
-			desc.CanCollide = true
-		end)
-	end
-end
-
-local function syncTerrainWaterProps()
-	local tr = Workspace:FindFirstChildOfClass("Terrain")
-	if not tr then
-		return
-	end
-	if State.DynamicWaterEnabled then
-		pcall(function()
-			tr.WaterWaveSize = State.WaterWaveSize
-			tr.WaterWaveSpeed = State.WaterWaveSpeed
-			tr.WaterTransparency = State.WaterTransparency
-			tr.WaterColor = State.WaterColor
-			tr.WaterReflectance = 1
-		end)
-	else
-		pcall(function()
-			tr.WaterWaveSize = OriginalTerrainWater.WaterWaveSize
-			tr.WaterWaveSpeed = OriginalTerrainWater.WaterWaveSpeed
-			tr.WaterTransparency = OriginalTerrainWater.WaterTransparency
-			tr.WaterColor = OriginalTerrainWater.WaterColor
-			tr.WaterReflectance = OriginalTerrainWater.WaterReflectance
-		end)
-	end
-end
-
--- module-level state
-local DynamicWaterBeams = {}
-
-local function applyDynamicTerrainWater()
-	if not State.DynamicWaterEnabled then
-		for i = 1, #DynamicWaterBeams do
-			local entry = DynamicWaterBeams[i]
-			if entry then
-				safeDestroy(entry.Beam)
-				safeDestroy(entry.Att0)
-				safeDestroy(entry.Att1)
-			end
-		end
-		table.clear(DynamicWaterBeams)
-		syncTerrainWaterProps()
-		return
-	end
-
-	local colorSeq = ColorSequence.new(State.WaterColor)
-	local baseTrans = math.clamp(State.WaterTransparency, 0, 1)
-	local midTrans = math.clamp(baseTrans - 0.15, 0, 1)
-	local transSeq = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, baseTrans),
-		NumberSequenceKeypoint.new(0.5, midTrans),
-		NumberSequenceKeypoint.new(1, baseTrans),
-	})
-	local texSpeed = math.clamp(State.WaterWaveSpeed * 0.15, 0.2, 3)
-
-	if #DynamicWaterBeams > 0 then
-		local aliveCount = 0
-		for i = 1, #DynamicWaterBeams do
-			local entry = DynamicWaterBeams[i]
-			if not entry or not entry.Beam or not entry.Beam.Parent then
-				continue
-			end
-			entry.Beam.Color = colorSeq
-			entry.Beam.Transparency = transSeq
-			entry.Beam.TextureSpeed = texSpeed
-			aliveCount += 1
-		end
-		if aliveCount > 0 then
-			syncTerrainWaterProps()
-			return
-		end
-		table.clear(DynamicWaterBeams)
-	end
-
-	local mapFolder = Workspace:FindFirstChild("Map")
-	local tweened = mapFolder and mapFolder:FindFirstChild("AlwaysHereTweenedObjects")
-	local ocean = tweened and tweened:FindFirstChild("Ocean")
-	local objFolder = ocean and ocean:FindFirstChild("Object")
-	local model = objFolder and objFolder:FindFirstChild("ObjectModel")
-	if not model then
-		syncTerrainWaterProps()
-		return
-	end
-
-	local beamCount = 0
-	for _, part in ipairs(model:GetDescendants()) do
-		if not part:IsA("BasePart") then
-			continue
-		end
-		if beamCount >= 24 then
-			break
-		end
-
-		local halfY = part.Size.Y * 0.5
-		local halfZ = part.Size.Z * 0.5
-
-		local att0 = Instance.new("Attachment")
-		att0.Name = "_Endoris_WaterWaveAtt0"
-		att0.Position = Vector3.new(0, halfY + 0.08, -halfZ)
-		att0.Parent = part
-
-		local att1 = Instance.new("Attachment")
-		att1.Name = "_Endoris_WaterWaveAtt1"
-		att1.Position = Vector3.new(0, halfY + 0.08, halfZ)
-		att1.Parent = part
-
-		local beam = Instance.new("Beam")
-		beam.Name = "_Endoris_WaterWaveBeam"
-		beam.Attachment0 = att0
-		beam.Attachment1 = att1
-		beam.Width0 = math.clamp(part.Size.X, 2, 60)
-		beam.Width1 = math.clamp(part.Size.X, 2, 60)
-		beam.Texture = "rbxassetid://243660364"
-		beam.TextureSpeed = texSpeed
-		beam.TextureLength = 4
-		beam.LightEmission = 0.6
-		beam.FaceCamera = true
-		beam.Color = colorSeq
-		beam.Transparency = transSeq
-		beam.Parent = part
-
-		beamCount += 1
-		DynamicWaterBeams[beamCount] = {
-			Beam = trackInst(beam),
-			Att0 = trackInst(att0),
-			Att1 = trackInst(att1),
-		}
-	end
-
-	syncTerrainWaterProps()
-end
-
--- ============================================================================
--- 8. МОДУЛЬ КАСТОМИЗАЦИИ ЛУЧА ГРАБА FTAP (GRAB BEAM SUITE)
--- ============================================================================
-local GRAB_SKIN_TEXTURES = {
-	["Default"] = "rbxassetid://103833941356941",
-	["Gamepass"] = "rbxassetid://90641888604848",
-	["Wave"] = "rbxassetid://133861607819149",
-	["Fire"] = "rbxassetid://91741727165537",
-	["Chain"] = "rbxassetid://81358145120405",
-	["Pyramid"] = "rbxassetid://135934660517255",
-	["Dots"] = "rbxassetid://9169659357",
-	["Audio Visualizer"] = "rbxassetid://81588563590679",
-	["No Texture (Чистый неон)"] = "",
-}
-
-local ActiveGrabFX = {
-	Model = nil,
-	Beam = nil,
-	OrigBeamProps = nil,
-	GrabPart = nil,
-	DragPart = nil,
-	Orb = nil,
-	Light = nil,
-	SparkEmitter = nil,
-	TargetHL = nil,
-	LinksFolder = nil,
-	Links = {},
-	SnapConn = nil,
-	WasGrabActive = false,
-	LastSnapPos = nil,
-}
-
-local function spawnGrabSnapBurst(burstPos)
-	if not State.GrabSnapBurst or not burstPos then
-		return
-	end
-
-	local burstCol = State.GrabRainbow and Color3.fromHSV((tick() * 0.25 * State.GrabRainbowSpeed) % 1, 0.88, 1) or State.GrabColor1
-
-	local sphere = Instance.new("Part")
-	sphere.Name = "_Endoris_GrabSnapSphere"
-	sphere.Shape = Enum.PartType.Ball
-	sphere.Material = Enum.Material.Neon
-	sphere.Color = burstCol
-	sphere.Anchored = true
-	sphere.CanCollide = false
-	sphere.CanTouch = false
-	sphere.CanQuery = false
-	sphere.Massless = true
-	sphere.CastShadow = false
-	sphere.Transparency = 0.05
-	sphere.Size = Vector3.new(0.5, 0.5, 0.5)
-	sphere.CFrame = CFrame.new(burstPos)
-	sphere.Parent = Workspace
-
-	TweenService:Create(sphere, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(2.5, 2.5, 2.5),
-		Transparency = 1,
-	}):Play()
-	Debris:AddItem(sphere, 0.25)
-
-	local emitterHost = Instance.new("Part")
-	emitterHost.Name = "_Endoris_GrabSnapHost"
-	emitterHost.Anchored = true
-	emitterHost.CanCollide = false
-	emitterHost.CanTouch = false
-	emitterHost.CanQuery = false
-	emitterHost.Massless = true
-	emitterHost.CastShadow = false
-	emitterHost.Transparency = 1
-	emitterHost.Size = Vector3.new(0.2, 0.2, 0.2)
-	emitterHost.CFrame = CFrame.new(burstPos)
-	emitterHost.Parent = Workspace
-
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Name = "_Endoris_GrabSnapSparks"
-	emitter.Texture = "rbxassetid://243098098"
-	emitter.Rate = 0
-	emitter.Color = ColorSequence.new(burstCol, State.GrabColor2)
-	emitter.LightEmission = 1
-	emitter.Lifetime = NumberRange.new(0.28, 0.6)
-	emitter.Speed = NumberRange.new(12, 26)
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	emitter.Drag = 4
-	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.34),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	emitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	emitter.Parent = emitterHost
-
-	pcall(function()
-		emitter:Emit(20)
-	end)
-	Debris:AddItem(emitter.Parent, 1)
-end
-
-local function clearGrabFX(restoreBeam, suppressBurst)
-	if not suppressBurst and ActiveGrabFX.WasGrabActive and ActiveGrabFX.LastSnapPos then
-		local snapPos = ActiveGrabFX.LastSnapPos
-		ActiveGrabFX.WasGrabActive = false
-		ActiveGrabFX.LastSnapPos = nil
-		spawnGrabSnapBurst(snapPos)
-	else
-		ActiveGrabFX.WasGrabActive = false
-		ActiveGrabFX.LastSnapPos = nil
-	end
-
-	if ActiveGrabFX.SnapConn then
-		pcall(function()
-			ActiveGrabFX.SnapConn:Disconnect()
-		end)
-		ActiveGrabFX.SnapConn = nil
-	end
-
-	if restoreBeam and ActiveGrabFX.Beam and ActiveGrabFX.Beam.Parent and ActiveGrabFX.OrigBeamProps then
-		local orig = ActiveGrabFX.OrigBeamProps
-		pcall(function()
-			ActiveGrabFX.Beam.Color = orig.Color
-			ActiveGrabFX.Beam.Width0 = orig.Width0
-			ActiveGrabFX.Beam.Width1 = orig.Width1
-			ActiveGrabFX.Beam.Texture = orig.Texture
-			ActiveGrabFX.Beam.TextureSpeed = orig.TextureSpeed
-			ActiveGrabFX.Beam.CurveSize0 = orig.CurveSize0
-			ActiveGrabFX.Beam.CurveSize1 = orig.CurveSize1
-			ActiveGrabFX.Beam.LightEmission = orig.LightEmission
-			ActiveGrabFX.Beam.Transparency = orig.Transparency
-			if orig.Attachment0 then
-				ActiveGrabFX.Beam.Attachment0 = orig.Attachment0
-			end
-		end)
-	end
-	safeDestroy(ActiveGrabFX.Orb)
-	safeDestroy(ActiveGrabFX.Light)
-	safeDestroy(ActiveGrabFX.SparkEmitter)
-	safeDestroy(ActiveGrabFX.TargetHL)
-	safeDestroy(ActiveGrabFX.LinksFolder)
-	ActiveGrabFX.Orb = nil
-	ActiveGrabFX.Light = nil
-	ActiveGrabFX.SparkEmitter = nil
-	ActiveGrabFX.TargetHL = nil
-	ActiveGrabFX.LinksFolder = nil
-	ActiveGrabFX.Links = {}
-end
-
-local function pushServerLineGradient(c1, c2)
-	if not State.GrabSyncServer then
-		return
-	end
-	pcall(function()
-		local dataEvents = ReplicatedStorage:FindFirstChild("DataEvents")
-		local ev = dataEvents and dataEvents:FindFirstChild("UpdateLineColorsEvent")
-		if ev and ev:IsA("RemoteEvent") then
-			local kps = {}
-			for i = 0, 8 do
-				local t = i / 8
-				table.insert(kps, ColorSequenceKeypoint.new(t, c1:Lerp(c2, t)))
-			end
-			ev:FireServer(ColorSequence.new(kps))
-		end
-	end)
-end
-
-local function getHandAttachment(char)
-	if not char then
-		return nil
-	end
-	local wantLeft = (State.GrabHandSide == "Левая рука")
-	local limb = nil
-	if wantLeft then
-		limb = char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm")
-	else
-		limb = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
-	end
-	if not limb or not limb:IsA("BasePart") then
-		return nil
-	end
-	local att = limb:FindFirstChild("_Endoris_HandBeamAtt")
-	if not att then
-		att = Instance.new("Attachment")
-		att.Name = "_Endoris_HandBeamAtt"
-		att.Position = Vector3.new(0, -0.85, 0)
-		att.Parent = limb
-		trackInst(att)
-	end
-	return att
-end
-
-local function bindGrabPartsModel(model)
-	if not model or model.Name ~= "GrabParts" then
-		return
-	end
-	clearGrabFX(false, true)
-
-	task.spawn(function()
-		local beamPart = model:WaitForChild("BeamPart", 3)
-		local grabPart = model:WaitForChild("GrabPart", 3)
-		local dragPart = model:FindFirstChild("DragPart")
-		local grabBeam = beamPart and (beamPart:FindFirstChild("GrabBeam") or beamPart:FindFirstChildWhichIsA("Beam"))
-
-		ActiveGrabFX.Model = model
-		ActiveGrabFX.Beam = grabBeam
-		ActiveGrabFX.GrabPart = grabPart
-		ActiveGrabFX.DragPart = dragPart
-		ActiveGrabFX.WasGrabActive = (grabBeam ~= nil or grabPart ~= nil)
-		if grabBeam and grabBeam.Attachment1 then
-			pcall(function()
-				ActiveGrabFX.LastSnapPos = grabBeam.Attachment1.WorldPosition
-			end)
-		elseif grabPart then
-			ActiveGrabFX.LastSnapPos = grabPart.Position
-		end
-
-		if grabBeam then
-			pcall(function()
-				ActiveGrabFX.OrigBeamProps = {
-					Color = grabBeam.Color,
-					Width0 = grabBeam.Width0,
-					Width1 = grabBeam.Width1,
-					Texture = grabBeam.Texture,
-					TextureSpeed = grabBeam.TextureSpeed,
-					CurveSize0 = grabBeam.CurveSize0,
-					CurveSize1 = grabBeam.CurveSize1,
-					LightEmission = grabBeam.LightEmission,
-					Transparency = grabBeam.Transparency,
-					Attachment0 = grabBeam.Attachment0,
-				}
-			end)
-
-			pcall(function()
-				local sig = grabBeam:GetPropertyChangedSignal("Attachment1")
-				if sig then
-					ActiveGrabFX.SnapConn = trackConn(sig:Connect(function()
-						if grabBeam.Attachment1 ~= nil then
-							ActiveGrabFX.WasGrabActive = true
-							pcall(function()
-								ActiveGrabFX.LastSnapPos = grabBeam.Attachment1.WorldPosition
-							end)
-						elseif ActiveGrabFX.WasGrabActive and ActiveGrabFX.LastSnapPos then
-							local snapPos = ActiveGrabFX.LastSnapPos
-							ActiveGrabFX.WasGrabActive = false
-							ActiveGrabFX.LastSnapPos = nil
-							spawnGrabSnapBurst(snapPos)
-						end
-					end))
-				end
-			end)
-		end
-
-		if not State.GrabEnabled then
-			return
-		end
-
-		if State.GrabSyncServer then
-			pushServerLineGradient(State.GrabColor1, State.GrabColor2)
-		end
-
-		-- Звуки граба
-		if grabPart then
-			pcall(function()
-				local attachSnd = grabPart:FindFirstChild("AttachSound")
-				local beamSnd = grabPart:FindFirstChild("BeamSound")
-				local attachSnd1 = grabPart:FindFirstChild("AttachSound1")
-				local beamSnd1 = grabPart:FindFirstChild("BeamSound1")
-				if State.GrabSoundMode == "Без звука" then
-					if attachSnd and attachSnd:IsA("Sound") then attachSnd.Volume = 0 end
-					if beamSnd and beamSnd:IsA("Sound") then beamSnd.Volume = 0 end
-				elseif State.GrabSoundMode == "Старый (Old FTAP)" then
-					if attachSnd and attachSnd1 then
-						attachSnd.Name = "AttachSound2"
-						attachSnd1.Name = "AttachSound"
-					end
-					if beamSnd and beamSnd1 then
-						beamSnd.Name = "BeamSound2"
-						beamSnd1.Name = "BeamSound"
-					end
-				end
-			end)
-		end
-
-		-- Привязка луча к руке
-		if State.GrabHandView and grabBeam then
-			local handAtt = getHandAttachment(LocalPlayer.Character)
-			if handAtt then
-				pcall(function()
-					grabBeam.Attachment0 = handAtt
-				end)
-			end
-		end
-
-		-- Сфера и свет в точке захвата
-		if grabPart and State.GrabOrb then
-			local orb = Instance.new("Part")
-			orb.Name = "_Endoris_GrabOrb"
-			orb.Shape = Enum.PartType.Ball
-			orb.Material = Enum.Material.Neon
-			orb.Size = Vector3.new(State.GrabOrbSize, State.GrabOrbSize, State.GrabOrbSize)
-			orb.Color = State.GrabColor1
-			orb.Transparency = 0.25
-			orb.Anchored = true
-			orb.CanCollide = false
-			orb.CanTouch = false
-			orb.CanQuery = false
-			orb.Massless = true
-			orb.CastShadow = false
-			orb.CFrame = grabPart.CFrame
-			orb.Parent = Workspace
-			ActiveGrabFX.Orb = trackInst(orb)
-
-			if State.GrabPointLight then
-				local pl = Instance.new("PointLight")
-				pl.Name = "_Endoris_GrabLight"
-				pl.Color = State.GrabColor1
-				pl.Brightness = 2.2
-				pl.Range = 14
-				pl.Shadows = false
-				pl.Parent = orb
-				ActiveGrabFX.Light = pl
-			end
-		end
-
-		if grabPart and State.GrabSparks then
-			local pe = Instance.new("ParticleEmitter")
-			pe.Name = "_Endoris_GrabSparks"
-			pe.Texture = "rbxassetid://243098098"
-			pe.Rate = 32
-			pe.Speed = NumberRange.new(3, 8)
-			pe.Lifetime = NumberRange.new(0.35, 0.75)
-			pe.SpreadAngle = Vector2.new(180, 180)
-			pe.LightEmission = 1
-			pe.Size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.26),
-				NumberSequenceKeypoint.new(1, 0),
-			})
-			pe.Color = ColorSequence.new(State.GrabColor1, State.GrabColor2)
-			pe.Parent = grabPart
-			ActiveGrabFX.SparkEmitter = trackInst(pe)
-		end
-
-		if State.Grab3DEffect then
-			local folder = Instance.new("Folder")
-			folder.Name = "_Endoris_GrabLinks"
-			folder.Parent = Workspace
-			ActiveGrabFX.LinksFolder = trackInst(folder)
-			for i = 1, 10 do
-				local link = Instance.new("Part")
-				link.Name = "_Endoris_Link" .. i
-				link.Anchored = true
-				link.CanCollide = false
-				link.CanTouch = false
-				link.CanQuery = false
-				link.Massless = true
-				link.CastShadow = false
-				link.Material = Enum.Material.Neon
-				link.Transparency = 0.2
-				link.Size = Vector3.new(0.18, 0.85, 0.85)
-				local mesh = Instance.new("SpecialMesh")
-				mesh.MeshType = Enum.MeshType.Sphere
-				mesh.Scale = Vector3.new(0.28, 1, 1)
-				mesh.Parent = link
-				link.Parent = folder
-				table.insert(ActiveGrabFX.Links, link)
-			end
-		end
-	end)
-end
-
-trackConn(Workspace.ChildAdded:Connect(function(child)
-	if child.Name == "GrabParts" then
-		bindGrabPartsModel(child)
-	end
-end))
-
-trackConn(Workspace.ChildRemoved:Connect(function(child)
-	if child == ActiveGrabFX.Model or child.Name == "GrabParts" then
-		clearGrabFX()
-		ActiveGrabFX.Model = nil
-		ActiveGrabFX.Beam = nil
-		ActiveGrabFX.GrabPart = nil
-		ActiveGrabFX.DragPart = nil
-	end
-end))
-
-if Workspace:FindFirstChild("GrabParts") then
-	bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
-end
-
-local function stepGrabVisuals(now)
-	if ActiveGrabFX.Beam and ActiveGrabFX.Beam.Parent and ActiveGrabFX.Beam.Attachment1 then
-		pcall(function()
-			ActiveGrabFX.LastSnapPos = ActiveGrabFX.Beam.Attachment1.WorldPosition
-			ActiveGrabFX.WasGrabActive = true
-		end)
-	elseif ActiveGrabFX.GrabPart and ActiveGrabFX.GrabPart.Parent then
-		ActiveGrabFX.LastSnapPos = ActiveGrabFX.GrabPart.Position
-		ActiveGrabFX.WasGrabActive = true
-	end
-
-	if not State.GrabEnabled then
-		return
-	end
-	local model = ActiveGrabFX.Model
-	if not model or not model.Parent then
-		local existing = Workspace:FindFirstChild("GrabParts")
-		if existing then
-			bindGrabPartsModel(existing)
-		end
-		return
-	end
-
-	local c1 = State.GrabColor1
-	local c2 = State.GrabColor2
-	if State.GrabRainbow then
-		local h1 = (now * 0.25 * State.GrabRainbowSpeed) % 1
-		local h2 = (h1 + 0.18) % 1
-		c1 = Color3.fromHSV(h1, 0.88, 1)
-		c2 = Color3.fromHSV(h2, 0.88, 1)
-	end
-
-	local beam = ActiveGrabFX.Beam
-	if beam and beam.Parent then
-		pcall(function()
-			beam.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, c1),
-				ColorSequenceKeypoint.new(1, c2),
-			})
-			beam.Width0 = State.GrabWidth
-			beam.Width1 = State.GrabWidth * 0.85
-			beam.Texture = GRAB_SKIN_TEXTURES[State.GrabSkin] or GRAB_SKIN_TEXTURES["Default"]
-			beam.TextureSpeed = State.GrabTextureSpeed
-			beam.CurveSize0 = State.GrabCurve
-			beam.CurveSize1 = -State.GrabCurve
-			beam.LightEmission = State.GrabLightEmission
-			beam.Transparency = NumberSequence.new(State.GrabTransparency)
-			beam.FaceCamera = true
-		end)
-	end
-
-	local gp = ActiveGrabFX.GrabPart
-	if gp and gp.Parent then
-		if ActiveGrabFX.Orb and ActiveGrabFX.Orb.Parent then
-			local pulse = 1 + math.sin(now * 5) * 0.12
-			local sz = State.GrabOrbSize * pulse
-			ActiveGrabFX.Orb.Size = Vector3.new(sz, sz, sz)
-			ActiveGrabFX.Orb.CFrame = gp.CFrame
-			ActiveGrabFX.Orb.Color = c1
-			if ActiveGrabFX.Light then
-				ActiveGrabFX.Light.Color = c1
-			end
-		end
-		if ActiveGrabFX.SparkEmitter then
-			ActiveGrabFX.SparkEmitter.Color = ColorSequence.new(c1, c2)
-		end
-
-		if State.GrabTargetHighlight then
-			local targetAdornee = nil
-			pcall(function()
-				local weld = gp:FindFirstChildWhichIsA("WeldConstraint") or gp:FindFirstChildWhichIsA("JointInstance")
-				local hitPart = weld and ((weld.Part0 == gp and weld.Part1) or weld.Part0) or nil
-				if hitPart and hitPart.Parent and hitPart.Parent ~= Workspace and hitPart.Parent.Name ~= "Map" then
-					targetAdornee = hitPart.Parent:IsA("Model") and hitPart.Parent or hitPart
-				elseif hitPart then
-					targetAdornee = hitPart
-				end
-			end)
-			if targetAdornee then
-				if not ActiveGrabFX.TargetHL or not ActiveGrabFX.TargetHL.Parent then
-					local hl = Instance.new("Highlight")
-					hl.Name = "_Endoris_GrabTargetHL"
-					hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-					hl.Parent = AdornFolder
-					ActiveGrabFX.TargetHL = trackInst(hl)
-				end
-				ActiveGrabFX.TargetHL.Adornee = targetAdornee
-				ActiveGrabFX.TargetHL.FillColor = c1
-				ActiveGrabFX.TargetHL.OutlineColor = c2
-				ActiveGrabFX.TargetHL.FillTransparency = 0.62
-				ActiveGrabFX.TargetHL.OutlineTransparency = 0.05
-			end
-		elseif ActiveGrabFX.TargetHL then
-			safeDestroy(ActiveGrabFX.TargetHL)
-			ActiveGrabFX.TargetHL = nil
-		end
-	end
-
-	if State.Grab3DEffect and #ActiveGrabFX.Links > 0 and beam and beam.Attachment0 and beam.Attachment1 then
-		local p0 = beam.Attachment0.WorldPosition
-		local p1 = beam.Attachment1.WorldPosition
-		local delta = p1 - p0
-		local dist = delta.Magnitude
-		if dist > 0.2 then
-			local dir = delta.Unit
-			local baseCF = CFrame.lookAt(p0, p1)
-			local count = #ActiveGrabFX.Links
-			for i, link in ipairs(ActiveGrabFX.Links) do
-				local t = (i - 0.5) / count
-				local pos = p0:Lerp(p1, t)
-				local col = c1:Lerp(c2, t)
-				link.Color = col
-
-				if State.Grab3DStyle == "Цепь (3D Chain)" then
-					local r = math.clamp(State.GrabWidth * 1.4, 0.3, 1.4)
-					link.Size = Vector3.new(r * 0.35, r * 2, r * 2)
-					local look = CFrame.lookAt(pos, pos + dir)
-					if i % 2 == 0 then
-						link.CFrame = look * CFrame.Angles(0, 0, math.rad(90))
-					else
-						link.CFrame = look * CFrame.Angles(math.rad(90), 0, 0)
-					end
-				elseif State.Grab3DStyle == "Двойная спираль (DNA Helix)" then
-					local angle = now * 5 + t * math.pi * 4
-					local side = (i % 2 == 0) and 1 or -1
-					local radius = math.clamp(State.GrabWidth * 1.6, 0.35, 1.5)
-					local offset = (baseCF.RightVector * math.cos(angle) + baseCF.UpVector * math.sin(angle)) * (radius * side)
-					link.Size = Vector3.new(0.26, 0.26, 0.26)
-					link.CFrame = CFrame.new(pos + offset)
-				else
-					-- Энергетические кольца
-					local wave = 0.75 + 0.35 * math.sin(now * 6 - i * 0.7)
-					local r = math.clamp(State.GrabWidth * 2.1, 0.45, 2.0) * wave
-					link.Size = Vector3.new(0.12, r, r)
-					link.CFrame = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, math.rad(90), 0)
-				end
-			end
-		end
-	end
-end
-
--- ============================================================================
--- 9. МОДУЛЬ КОСМЕТИКИ ПЕРСОНАЖА (WINGS, HALO, HAT, ORBS, AURA, TRAILS, CHAMS)
--- ============================================================================
-local CosmeticObjects = {
-	Folder = nil,
-	WingsLeft = {},
-	WingsRight = {},
-	HaloParts = {},
-	ChinaHat = nil,
-	Orbs = {},
-	AuraEmitter = nil,
-	Trails = {},
-	SavedSelfParts = {},
-	JumpConn = nil,
-}
-
-local function makeCosmeticPart(name, parent)
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanTouch = false
-	p.CanQuery = false
-	p.Massless = true
-	p.CastShadow = false
-	p.Material = Enum.Material.Neon
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = parent
-	return p
-end
-
-local function restoreSelfChams()
-	for part, orig in pairs(CosmeticObjects.SavedSelfParts) do
-		if part and part.Parent then
-			pcall(function()
-				part.Material = orig.Material
-				part.Color = orig.Color
-				part.Transparency = orig.Transparency
-			end)
-		end
-	end
-	CosmeticObjects.SavedSelfParts = {}
-end
-
-local function applySelfChams()
-	local char = LocalPlayer.Character
-	if not State.SelfChamsEnabled or not char then
-		restoreSelfChams()
-		return
-	end
-
-	local mat = Enum.Material[State.SelfChamsMaterial] or Enum.Material.ForceField
-	for _, d in ipairs(char:GetDescendants()) do
-		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and not string.find(d.Name, "^_Endoris_") then
-			if not CosmeticObjects.SavedSelfParts[d] then
-				CosmeticObjects.SavedSelfParts[d] = {
-					Material = d.Material,
-					Color = d.Color,
-					Transparency = d.Transparency,
-				}
-			end
-			if d.Transparency < 0.98 then
-				d.Material = mat
-				d.Color = State.CosmeticColor1
-				d.Transparency = State.SelfChamsTransparency
-			end
-		end
-	end
-end
-
-local function rebuildCosmetics()
-	safeDestroy(CosmeticObjects.Folder)
-	safeDestroy(CosmeticObjects.AuraEmitter)
-	for _, t in ipairs(CosmeticObjects.Trails) do
-		safeDestroy(t)
-	end
-	CosmeticObjects.Folder = nil
-	CosmeticObjects.WingsLeft = {}
-	CosmeticObjects.WingsRight = {}
-	CosmeticObjects.HaloParts = {}
-	CosmeticObjects.ChinaHat = nil
-	CosmeticObjects.Orbs = {}
-	CosmeticObjects.AuraEmitter = nil
-	CosmeticObjects.Trails = {}
-
-	local char = LocalPlayer.Character
-	if not char then
-		return
-	end
-	local hrp = char:FindFirstChild("HumanoidRootPart")
-	local head = char:FindFirstChild("Head")
-	if not hrp then
-		return
-	end
-
-	local needFolder = State.WingsEnabled or State.HaloEnabled or State.ChinaHatEnabled or State.OrbsEnabled
-	if needFolder then
-		local folder = Instance.new("Folder")
-		folder.Name = "_Endoris_Cosmetics"
-		folder.Parent = Workspace
-		CosmeticObjects.Folder = trackInst(folder)
-
-		-- Крылья
-		if State.WingsEnabled then
-			local feathers = 6
-			for side = -1, 1, 2 do
-				local list = (side == -1) and CosmeticObjects.WingsLeft or CosmeticObjects.WingsRight
-				for i = 1, feathers do
-					local f = makeCosmeticPart("_Endoris_WingFeather", folder)
-					f.Transparency = 0.12 + i * 0.04
-					local mesh = Instance.new("SpecialMesh")
-					if State.WingsStyle == "Бабочка (Butterfly)" then
-						mesh.MeshType = Enum.MeshType.Sphere
-					else
-						mesh.MeshType = Enum.MeshType.Brick
-					end
-					mesh.Parent = f
-					table.insert(list, f)
-				end
-			end
-		end
-
-		-- Нимб
-		if State.HaloEnabled then
-			local segments = 16
-			for i = 1, segments do
-				local seg = makeCosmeticPart("_Endoris_HaloSeg", folder)
-				seg.Size = Vector3.new(0.12, 0.12, 0.34)
-				seg.Transparency = 0.1
-				table.insert(CosmeticObjects.HaloParts, seg)
-			end
-			if State.HaloStyle == "Двойной нимб" or State.HaloStyle == "Звёздная корона" then
-				for i = 1, 8 do
-					local gem = makeCosmeticPart("_Endoris_HaloGem", folder)
-					gem.Size = Vector3.new(0.18, 0.32, 0.18)
-					gem.Transparency = 0.05
-					table.insert(CosmeticObjects.HaloParts, gem)
-				end
-			end
-		end
-
-		-- China Hat
-		if State.ChinaHatEnabled and head then
-			local hat = makeCosmeticPart("_Endoris_ChinaHat", folder)
-			hat.Size = Vector3.new(1, 1, 1)
-			hat.Transparency = State.ChinaHatTransparency
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshId = "rbxassetid://1033714"
-			mesh.Scale = Vector3.new(2.4, 1.55, 2.4) * State.ChinaHatSize
-			mesh.Parent = hat
-			CosmeticObjects.ChinaHat = hat
-		end
-
-		-- Орбитальные сферы
-		if State.OrbsEnabled then
-			for i = 1, State.OrbsCount do
-				local orb = makeCosmeticPart("_Endoris_Orb", folder)
-				orb.Shape = Enum.PartType.Ball
-				orb.Size = Vector3.new(0.42, 0.42, 0.42)
-				orb.Transparency = 0.1
-
-				local a0 = Instance.new("Attachment")
-				a0.Position = Vector3.new(0, 0.18, 0)
-				a0.Parent = orb
-				local a1 = Instance.new("Attachment")
-				a1.Position = Vector3.new(0, -0.18, 0)
-				a1.Parent = orb
-				local tr = Instance.new("Trail")
-				tr.Attachment0 = a0
-				tr.Attachment1 = a1
-				tr.Lifetime = 0.45
-				tr.LightEmission = 1
-				tr.FaceCamera = true
-				tr.Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 0.15),
-					NumberSequenceKeypoint.new(1, 1),
-				})
-				tr.Parent = orb
-				table.insert(CosmeticObjects.Orbs, { Part = orb, Trail = tr })
-			end
-		end
-	end
-
-	-- Аура частиц на персонаже
-	if State.AuraEnabled then
-		local pe = Instance.new("ParticleEmitter")
-		pe.Name = "_Endoris_CharAura"
-		local auraTextures = {
-			["Космические искры"] = "rbxassetid://243098098",
-			["Лепестки сакуры"] = "rbxassetid://6060542021",
-			["Теневое пламя"] = "rbxassetid://241876428",
-			["Электричество"] = "rbxassetid://243098098",
-			["Сердечки"] = "rbxassetid://6060542021",
-		}
-		pe.Texture = auraTextures[State.AuraStyle] or "rbxassetid://243098098"
-		pe.Rate = 28
-		pe.Lifetime = NumberRange.new(1.1, 2.0)
-		pe.Speed = NumberRange.new(2, 5)
-		pe.SpreadAngle = Vector2.new(180, 180)
-		pe.LightEmission = (State.AuraStyle == "Теневое пламя") and 0.15 or 1
-		pe.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.1),
-			NumberSequenceKeypoint.new(0.4, 0.45),
-			NumberSequenceKeypoint.new(1, 0),
-		})
-		pe.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.2),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		pe.Acceleration = Vector3.new(0, 3.5, 0)
-		pe.Color = ColorSequence.new(State.CosmeticColor1, State.CosmeticColor2)
-		pe.Parent = hrp
-		CosmeticObjects.AuraEmitter = trackInst(pe)
-	end
-
-	-- Неоновые шлейфы (Trails)
-	if State.TrailsEnabled then
-		local limbs = {
-			char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm"),
-			char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm"),
-			hrp,
-		}
-		for _, limb in ipairs(limbs) do
-			if limb and limb:IsA("BasePart") then
-				local a0 = Instance.new("Attachment")
-				a0.Name = "_Endoris_TrailA0"
-				a0.Position = Vector3.new(0, 0.45, 0)
-				a0.Parent = limb
-				local a1 = Instance.new("Attachment")
-				a1.Name = "_Endoris_TrailA1"
-				a1.Position = Vector3.new(0, -0.45, 0)
-				a1.Parent = limb
-				local tr = Instance.new("Trail")
-				tr.Name = "_Endoris_BodyTrail"
-				tr.Attachment0 = a0
-				tr.Attachment1 = a1
-				tr.Lifetime = State.TrailLifetime
-				tr.LightEmission = 1
-				tr.FaceCamera = true
-				tr.Color = ColorSequence.new(State.CosmeticColor1, State.CosmeticColor2)
-				tr.Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 0.15),
-					NumberSequenceKeypoint.new(1, 1),
-				})
-				tr.Parent = limb
-				table.insert(CosmeticObjects.Trails, a0)
-				table.insert(CosmeticObjects.Trails, a1)
-				table.insert(CosmeticObjects.Trails, tr)
-			end
-		end
-	end
-
-	applySelfChams()
-end
-
-local function spawnJumpShockwave(position, color)
-	if not State.JumpWaveEnabled then
-		return
-	end
-	local ring = makeCosmeticPart("_Endoris_JumpWave", Workspace)
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Color = color
-	ring.Size = Vector3.new(0.12, 1.2, 1.2)
-	ring.Transparency = 0.15
-	ring.CFrame = CFrame.new(position - Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, 0, math.rad(90))
-
-	local tw = TweenService:Create(ring, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(0.05, 12, 12),
-		Transparency = 1,
-	})
-	tw:Play()
-	Debris:AddItem(ring, 0.7)
-end
-
--- module-level state (VisualEffects: Jump Rings & Ghost Trail)
-local LastJumpRingAt = 0
-local GhostSpawnAccum = 0
-local ActiveGhosts = {}
-
-local function spawnJumpRing(position)
-	if not State.JumpRingsEnabled then
-		return
-	end
-	local now = tick()
-	if now - LastJumpRingAt < 0.08 then
-		return
-	end
-	LastJumpRingAt = now
-
-	local col = State.CosmeticRainbow and Color3.fromHSV((now * 0.25) % 1, 0.85, 1) or State.RingColor
-	local thick = math.clamp(State.RingThickness, 0.02, 0.6)
-	local radius = math.clamp(State.RingRadius, 1.0, 20.0)
-
-	local ring = Instance.new("Part")
-	ring.Name = "_Endoris_JumpRing"
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.CanTouch = false
-	ring.CanQuery = false
-	ring.Massless = true
-	ring.CastShadow = false
-	ring.Material = Enum.Material.Neon
-	ring.Color = col
-	ring.Transparency = 0.08
-	ring.Size = Vector3.new(thick, 0.5, 0.5)
-	ring.CFrame = CFrame.new(position - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	ring.Parent = Workspace
-
-	TweenService:Create(ring, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(thick, radius, radius),
-		Transparency = 1,
-	}):Play()
-
-	Debris:AddItem(ring, 0.35)
-end
-
-local function stepGhostTrail(dt, now)
-	for i = #ActiveGhosts, 1, -1 do
-		local g = ActiveGhosts[i]
-		if not g or not g.Parent then
-			table.remove(ActiveGhosts, i)
-		end
-	end
-
-	if not State.GhostTrailEnabled then
-		GhostSpawnAccum = 0
-		return
-	end
-
-	GhostSpawnAccum += dt
-	if GhostSpawnAccum < 0.08 then
-		return
-	end
-
-	if #ActiveGhosts >= 5 then
-		return
-	end
-
-	local char = LocalPlayer.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	if not hrp then
-		return
-	end
-
-	local vel = Vector3.zero
-	pcall(function()
-		vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
-	end)
-	if vel.Magnitude <= 20 then
-		return
-	end
-	GhostSpawnAccum = 0
-
-	local ghost = Instance.new("Part")
-	ghost.Name = "_Endoris_GhostTrail"
-	ghost.Anchored = true
-	ghost.CanCollide = false
-	ghost.CanTouch = false
-	ghost.CanQuery = false
-	ghost.Massless = true
-	ghost.CastShadow = false
-	ghost.Material = Enum.Material.ForceField
-	ghost.Color = State.CosmeticRainbow and Color3.fromHSV(((now or tick()) * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
-	ghost.Transparency = 0.7
-	ghost.Size = hrp.Size
-	ghost.CFrame = hrp.CFrame
-	ghost.Parent = Workspace
-
-	table.insert(ActiveGhosts, ghost)
-
-	TweenService:Create(ghost, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Transparency = 1,
-	}):Play()
-
-	Debris:AddItem(ghost, 0.35)
-end
-
-local function bindCharacterEvents(char)
-	if not char then
-		return
-	end
-	if CosmeticObjects.JumpConn then
-		pcall(function()
-			CosmeticObjects.JumpConn:Disconnect()
-		end)
-		CosmeticObjects.JumpConn = nil
-	end
-	if CosmeticObjects.JumpingSignalConn then
-		pcall(function()
-			CosmeticObjects.JumpingSignalConn:Disconnect()
-		end)
-		CosmeticObjects.JumpingSignalConn = nil
-	end
-	if CosmeticObjects.LandedSignalConn then
-		pcall(function()
-			CosmeticObjects.LandedSignalConn:Disconnect()
-		end)
-		CosmeticObjects.LandedSignalConn = nil
-	end
-	task.spawn(function()
-		local hum = char:WaitForChild("Humanoid", 6)
-		local hrp = char:WaitForChild("HumanoidRootPart", 6)
-		if hum and hrp then
-			CosmeticObjects.JumpConn = trackConn(hum.StateChanged:Connect(function(_, newState)
-				if newState == Enum.HumanoidStateType.Jumping or newState == Enum.HumanoidStateType.Landed then
-					local col = State.CosmeticRainbow and Color3.fromHSV((tick() * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
-					spawnJumpShockwave(hrp.Position, col)
-					spawnJumpRing(hrp.Position)
-				end
-			end))
-			pcall(function()
-				if hum.Jumping then
-					CosmeticObjects.JumpingSignalConn = trackConn(hum.Jumping:Connect(function(isActive)
-						if isActive and hrp.Parent then
-							spawnJumpRing(hrp.Position)
-						end
-					end))
-				end
-			end)
-			pcall(function()
-				if hum.Landed then
-					CosmeticObjects.LandedSignalConn = trackConn(hum.Landed:Connect(function()
-						if hrp.Parent then
-							spawnJumpRing(hrp.Position)
-						end
-					end))
-				end
-			end)
-		end
-		task.wait(0.25)
-		rebuildCosmetics()
-	end)
-end
-
-trackConn(LocalPlayer.CharacterAdded:Connect(bindCharacterEvents))
-if LocalPlayer.Character then
-	bindCharacterEvents(LocalPlayer.Character)
-end
-
-local function stepCosmetics(now)
-	local char = LocalPlayer.Character
-	if not char then
-		return
-	end
-	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") or char:FindFirstChild("HumanoidRootPart")
-	local head = char:FindFirstChild("Head") or torso
-	if not torso then
-		return
-	end
-
-	local c1 = State.CosmeticColor1
-	local c2 = State.CosmeticColor2
-	if State.CosmeticRainbow then
-		local h = (now * 0.22) % 1
-		c1 = Color3.fromHSV(h, 0.85, 1)
-		c2 = Color3.fromHSV((h + 0.22) % 1, 0.85, 1)
-	end
-
-	-- Крылья
-	if State.WingsEnabled and #CosmeticObjects.WingsLeft > 0 then
-		local flap = math.sin(now * State.WingsSpeed * 2.2) * 24
-		local sc = State.WingsScale
-		for sideIdx = 1, 2 do
-			local s = (sideIdx == 1) and -1 or 1
-			local list = (sideIdx == 1) and CosmeticObjects.WingsLeft or CosmeticObjects.WingsRight
-			local count = #list
-			for i, feather in ipairs(list) do
-				if feather and feather.Parent then
-					local t = (i - 1) / math.max(1, count - 1)
-					local len = (2.2 - t * 0.85) * sc
-					local wid = ((State.WingsStyle == "Кибер-неон (Cyber)") and 0.14 or 0.28) * sc
-					feather.Size = Vector3.new(wid, len, 0.08 * sc)
-					if State.WingsStyle == "Демонические (Demon)" then
-						feather.Color = Color3.fromRGB(220, 35, 65):Lerp(Color3.fromRGB(45, 10, 25), t)
-					else
-						feather.Color = c1:Lerp(c2, t)
-					end
-					local spreadDeg = 18 + t * 52
-					local rootCF = torso.CFrame
-						* CFrame.new(s * 0.45 * sc, 0.55 - t * 0.35, 0.55)
-						* CFrame.Angles(0, math.rad(-s * (25 + flap)), math.rad(-s * spreadDeg))
-						* CFrame.new(s * (len * 0.45), 0, 0)
-					feather.CFrame = rootCF
-				end
-			end
-		end
-	end
-
-	-- Нимб
-	if State.HaloEnabled and head and #CosmeticObjects.HaloParts > 0 then
-		local hoverY = 1.65 + math.sin(now * 2.5) * 0.14
-		local centerCF = CFrame.new(head.Position + Vector3.new(0, hoverY, 0))
-			* CFrame.Angles(math.rad(8), now * 1.4, math.rad(6))
-		local radius = 1.05
-		for i = 1, math.min(16, #CosmeticObjects.HaloParts) do
-			local seg = CosmeticObjects.HaloParts[i]
-			if seg and seg.Parent then
-				local ang = ((i - 1) / 16) * math.pi * 2
-				local pos = centerCF * CFrame.new(math.cos(ang) * radius, 0, math.sin(ang) * radius)
-				seg.CFrame = CFrame.lookAt(pos.Position, (centerCF * CFrame.new(math.cos(ang + 0.2) * radius, 0, math.sin(ang + 0.2) * radius)).Position)
-				seg.Color = c1:Lerp(c2, (i - 1) / 16)
-			end
-		end
-		if #CosmeticObjects.HaloParts > 16 then
-			for idx = 17, #CosmeticObjects.HaloParts do
-				local gem = CosmeticObjects.HaloParts[idx]
-				if gem and gem.Parent then
-					local j = idx - 16
-					local ang = ((j - 1) / 8) * math.pi * 2 - now * 1.8
-					local r2 = (State.HaloStyle == "Двойной нимб") and 0.68 or 1.15
-					local yOff = (State.HaloStyle == "Звёздная корона") and 0.24 or 0
-					gem.CFrame = CFrame.new(head.Position + Vector3.new(math.cos(ang) * r2, hoverY + yOff, math.sin(ang) * r2))
-						* CFrame.Angles(0, -ang, math.rad(45))
-					gem.Color = c2
-				end
-			end
-		end
-	end
-
-	-- China Hat
-	if State.ChinaHatEnabled and head and CosmeticObjects.ChinaHat and CosmeticObjects.ChinaHat.Parent then
-		local hat = CosmeticObjects.ChinaHat
-		hat.CFrame = head.CFrame * CFrame.new(0, 1.08 * State.ChinaHatSize, 0)
-		hat.Color = c1
-		hat.Transparency = State.ChinaHatTransparency
-		local m = hat:FindFirstChildOfClass("SpecialMesh")
-		if m then
-			m.Scale = Vector3.new(2.4, 1.55, 2.4) * State.ChinaHatSize
-		end
-	end
-
-	-- Орбиты
-	if State.OrbsEnabled and #CosmeticObjects.Orbs > 0 then
-		local total = #CosmeticObjects.Orbs
-		for i, entry in ipairs(CosmeticObjects.Orbs) do
-			local orb = entry.Part
-			if orb and orb.Parent then
-				local ang = now * State.OrbsSpeed * 2.0 + ((i - 1) / total) * math.pi * 2
-				local r = 3.2
-				local yWave = math.sin(now * 2.8 + i * 1.3) * 1.4
-				orb.CFrame = CFrame.new(torso.Position + Vector3.new(math.cos(ang) * r, yWave, math.sin(ang) * r))
-				local col = c1:Lerp(c2, (i - 1) / math.max(1, total - 1))
-				orb.Color = col
-				if entry.Trail then
-					entry.Trail.Color = ColorSequence.new(col, c2)
-				end
-			end
-		end
-	end
-
-	-- Радужный цвет на ауре/трейлах/SelfChams
-	if State.CosmeticRainbow then
-		if CosmeticObjects.AuraEmitter then
-			CosmeticObjects.AuraEmitter.Color = ColorSequence.new(c1, c2)
-		end
-		for _, obj in ipairs(CosmeticObjects.Trails) do
-			if obj:IsA("Trail") then
-				obj.Color = ColorSequence.new(c1, c2)
-			end
-		end
-		if State.SelfChamsEnabled then
-			for part in pairs(CosmeticObjects.SavedSelfParts) do
-				if part and part.Parent and part.Transparency < 0.98 then
-					part.Color = c1
-				end
-			end
-		end
-	end
-end
-
--- ============================================================================
--- 10. МОДУЛЬ ПОДСВЕТКИ ИГРОКОВ И PCLD (CHAMS, NAMETAGS, PCLD SMOOTH)
--- ============================================================================
-local PlayerVisuals = {}
-local FriendCache = {}
-local PCLDCache = {}
-local AdornFolder = Instance.new("Folder")
-AdornFolder.Name = "_Endoris_Adornments"
-AdornFolder.Parent = SafeGuiParent
-trackInst(AdornFolder)
-
-local function isPlayerFriend(plr)
-	if FriendCache[plr.UserId] ~= nil then
-		return FriendCache[plr.UserId]
-	end
-	FriendCache[plr.UserId] = false
-	task.spawn(function()
-		local ok, res = pcall(function()
-			if plr.IsFriendsWith then
-				return plr:IsFriendsWith(LocalPlayer.UserId)
-			end
-			return LocalPlayer:IsFriendsWith(plr.UserId)
-		end)
-		if ok then
-			FriendCache[plr.UserId] = (res == true)
-		end
-	end)
-	return FriendCache[plr.UserId]
-end
-
-local function clearPlayerVisual(plr)
-	local data = PlayerVisuals[plr]
-	if data then
-		safeDestroy(data.Highlight)
-		safeDestroy(data.Billboard)
-		PlayerVisuals[plr] = nil
-	end
-end
-
-local function clearAllPCLD()
-	for part, d in pairs(PCLDCache) do
-		safeDestroy(d.SmoothPart)
-		safeDestroy(d.Box)
-		safeDestroy(d.Highlight)
-		if part and part.Parent then
-			pcall(function()
-				part.Transparency = 1
-			end)
-		end
-	end
-	PCLDCache = {}
-end
-
-local function stepPlayerAndPCLDVisuals(now)
-	local rainbowCol = Color3.fromHSV((now * 0.2) % 1, 0.85, 1)
-	local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-
-	if not State.ChamsEnabled and not State.NametagsEnabled then
-		for plr in pairs(PlayerVisuals) do
-			clearPlayerVisual(plr)
-		end
-	else
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LocalPlayer then
-				local char = plr.Character
-				local hrp = char and char:FindFirstChild("HumanoidRootPart")
-				local head = char and char:FindFirstChild("Head")
-				if char and hrp then
-					local entry = PlayerVisuals[plr]
-					if not entry then
-						entry = {}
-						PlayerVisuals[plr] = entry
-					end
-
-					local isFriend = State.ChamsHighlightFriends and isPlayerFriend(plr)
-					local fillCol = isFriend and State.ChamsFriendColor or (State.ChamsRainbow and rainbowCol or State.ChamsFillColor)
-					local outCol = isFriend and State.ChamsFriendColor or State.ChamsOutlineColor
-
-					if State.ChamsEnabled then
-						if not entry.Highlight or not entry.Highlight.Parent then
-							local hl = Instance.new("Highlight")
-							hl.Name = "_Endoris_PlayerHL"
-							hl.Parent = AdornFolder
-							entry.Highlight = trackInst(hl)
-						end
-						entry.Highlight.Adornee = char
-						entry.Highlight.FillColor = fillCol
-						entry.Highlight.OutlineColor = outCol
-						entry.Highlight.FillTransparency = State.ChamsFillTrans
-						entry.Highlight.OutlineTransparency = State.ChamsOutlineTrans
-						entry.Highlight.DepthMode = State.ChamsAlwaysOnTop and Enum.HighlightDepthMode.AlwaysOnTop or Enum.HighlightDepthMode.Occluded
-					elseif entry.Highlight then
-						safeDestroy(entry.Highlight)
-						entry.Highlight = nil
-					end
-
-					if State.NametagsEnabled and head then
-						if not entry.Billboard or not entry.Billboard.Parent then
-							local bb = Instance.new("BillboardGui")
-							bb.Name = "_Endoris_Nametag"
-							bb.Size = UDim2.new(0, 170, 0, 34)
-							bb.StudsOffset = Vector3.new(0, 2.8, 0)
-							bb.AlwaysOnTop = true
-							bb.MaxDistance = 800
-							bb.Parent = AdornFolder
-
-							local lbl = Instance.new("TextLabel")
-							lbl.Name = "Title"
-							lbl.Size = UDim2.new(1, 0, 1, 0)
-							lbl.BackgroundTransparency = 1
-							lbl.Font = Enum.Font.GothamBold
-							lbl.TextSize = 13
-							lbl.TextStrokeTransparency = 0.35
-							lbl.TextColor3 = Color3.fromRGB(245, 246, 255)
-							lbl.Parent = bb
-
-							entry.Billboard = trackInst(bb)
-							entry.Label = lbl
-						end
-						entry.Billboard.Adornee = head
-						local dist = myRoot and math.floor((hrp.Position - myRoot.Position).Magnitude) or 0
-						local friendTag = isPlayerFriend(plr)
-						local nameStr = plr.Name .. " | " .. tostring(dist) .. "m"
-						if friendTag then
-							nameStr = nameStr .. " ★"
-						end
-						entry.Label.Text = nameStr
-						entry.Label.TextColor3 = friendTag and State.ChamsFriendColor or Color3.fromRGB(245, 246, 255)
-					elseif entry.Billboard then
-						safeDestroy(entry.Billboard)
-						entry.Billboard = nil
-						entry.Label = nil
-					end
-				else
-					clearPlayerVisual(plr)
-				end
-			end
-		end
-	end
-
-	-- PCLD (PlayerCharacterLocationDetector в FTAP)
-	if not State.PCLDEnabled then
-		if next(PCLDCache) ~= nil then
-			clearAllPCLD()
-		end
-	else
-		for _, obj in ipairs(Workspace:GetChildren()) do
-			if obj:IsA("BasePart") and obj.Name == "PlayerCharacterLocationDetector" and not PCLDCache[obj] then
-				local sp = makeCosmeticPart("_Endoris_PCLDSmooth", Workspace)
-				sp.Transparency = 1
-				sp.Size = obj.Size
-				sp.CFrame = obj.CFrame
-
-				local box = Instance.new("BoxHandleAdornment")
-				box.Name = "_Endoris_PCLDBox"
-				box.Adornee = sp
-				box.AlwaysOnTop = true
-				box.ZIndex = 6
-				box.Transparency = 0.45
-				box.Color3 = State.PCLDColor
-				box.Size = obj.Size + Vector3.new(0.12, 0.12, 0.12)
-				box.Parent = AdornFolder
-
-				local hl = nil
-				if State.PCLDGlow then
-					hl = Instance.new("Highlight")
-					hl.Adornee = sp
-					hl.FillColor = State.PCLDColor
-					hl.OutlineColor = Color3.new(1, 1, 1)
-					hl.FillTransparency = 0.6
-					hl.OutlineTransparency = 0.15
-					hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-					hl.Parent = AdornFolder
-				end
-
-				PCLDCache[obj] = { SmoothPart = trackInst(sp), Box = trackInst(box), Highlight = trackInst(hl) }
-			end
-		end
-
-		for part, d in pairs(PCLDCache) do
-			if not part or not part.Parent then
-				safeDestroy(d.SmoothPart)
-				safeDestroy(d.Box)
-				safeDestroy(d.Highlight)
-				PCLDCache[part] = nil
-			else
-				d.SmoothPart.Size = part.Size
-				d.SmoothPart.CFrame = d.SmoothPart.CFrame:Lerp(part.CFrame, 0.22)
-				d.Box.Color3 = State.PCLDColor
-				d.Box.Size = part.Size + Vector3.new(0.12, 0.12, 0.12)
-				if d.Highlight then
-					d.Highlight.FillColor = State.PCLDColor
-					d.Highlight.Enabled = State.PCLDGlow
-				end
-			end
-		end
-	end
-end
-
-trackConn(Players.PlayerRemoving:Connect(clearPlayerVisual))
-
--- Подсветка и шлейф паллетов в FTAP (Pallet Glow & Trail)
-local clearAllPallets, stepPalletGlowVisuals
-do
-	local PalletCache = {}
-	local PalletScanAccum = 0
-
-	local function clearPalletEntry(target)
-		local d = PalletCache[target]
-		if d then
-			safeDestroy(d.Highlight)
-			safeDestroy(d.Trail)
-			safeDestroy(d.Att0)
-			safeDestroy(d.Att1)
-			PalletCache[target] = nil
-		end
-	end
-
-	clearAllPallets = function()
-		for target in pairs(PalletCache) do
-			clearPalletEntry(target)
-		end
-		table.clear(PalletCache)
-	end
-
-	local function resolvePalletRoot(inst)
-		if not inst or not inst.Parent then
-			return nil
-		end
-		if string.find(inst.Name, "^_Endoris_") then
-			return nil
-		end
-		local lower = string.lower(inst.Name)
-		if not string.find(lower, "pallet", 1, true) then
-			return nil
-		end
-		if inst:IsA("Model") then
-			return inst
-		end
-		if inst:IsA("BasePart") then
-			local p = inst.Parent
-			if p and p:IsA("Model") and string.find(string.lower(p.Name), "pallet", 1, true) then
-				return p
-			end
-			return inst
-		end
-		return nil
-	end
-
-	local function attachPalletVisual(target)
-		if not target or PalletCache[target] then
-			return
-		end
-		local basePart = target:IsA("BasePart") and target or target:FindFirstChildWhichIsA("BasePart")
-		if not basePart then
-			return
-		end
-
-		local hl = Instance.new("Highlight")
-		hl.Name = "_Endoris_PalletHL"
-		hl.Adornee = target
-		hl.FillColor = State.CosmeticColor1
-		hl.FillTransparency = 0.9
-		hl.OutlineColor = State.CosmeticColor1
-		hl.OutlineTransparency = 0
-		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-		hl.Parent = AdornFolder
-
-		local a0 = Instance.new("Attachment")
-		a0.Name = "_Endoris_PalletAtt0"
-		a0.Position = Vector3.new(0, 0, -math.max(0.8, basePart.Size.Z * 0.4))
-		a0.Parent = basePart
-
-		local a1 = Instance.new("Attachment")
-		a1.Name = "_Endoris_PalletAtt1"
-		a1.Position = Vector3.new(0, 0, math.max(0.8, basePart.Size.Z * 0.4))
-		a1.Parent = basePart
-
-		local tr = Instance.new("Trail")
-		tr.Name = "_Endoris_PalletTrail"
-		tr.Attachment0 = a0
-		tr.Attachment1 = a1
-		tr.Lifetime = 0.35
-		tr.LightEmission = 1
-		tr.FaceCamera = true
-		tr.Color = ColorSequence.new(State.CosmeticColor1, State.CosmeticColor2)
-		tr.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.25),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		tr.Parent = basePart
-
-		PalletCache[target] = {
-			Highlight = trackInst(hl),
-			Trail = trackInst(tr),
-			Att0 = trackInst(a0),
-			Att1 = trackInst(a1),
-		}
-	end
-
-	if Workspace.DescendantAdded then
-		trackConn(Workspace.DescendantAdded:Connect(function(desc)
-			if not State.PalletGlowEnabled then
-				return
-			end
-			local root = resolvePalletRoot(desc)
-			if root then
-				task.defer(function()
-					if State.PalletGlowEnabled and root.Parent then
-						attachPalletVisual(root)
-					end
-				end)
-			end
-		end))
-	end
-
-	stepPalletGlowVisuals = function(dt, now)
-		if not State.PalletGlowEnabled then
-			if next(PalletCache) ~= nil then
-				clearAllPallets()
-			end
-			return
-		end
-
-		PalletScanAccum += dt
-		if PalletScanAccum >= 1.0 then
-			PalletScanAccum = 0
-			for _, desc in ipairs(Workspace:GetDescendants()) do
-				local root = resolvePalletRoot(desc)
-				if root and not PalletCache[root] then
-					attachPalletVisual(root)
-				end
-			end
-		end
-
-		local c1 = State.CosmeticRainbow and Color3.fromHSV((now * 0.22) % 1, 0.85, 1) or State.CosmeticColor1
-		local c2 = State.CosmeticRainbow and Color3.fromHSV(((now * 0.22) + 0.22) % 1, 0.85, 1) or State.CosmeticColor2
-
-		for target, d in pairs(PalletCache) do
-			if not target or not target.Parent then
-				clearPalletEntry(target)
-			else
-			if d.Highlight and d.Highlight.Parent then
-				local customActive = State.PalletCustomEnabled and PalletCustomizerAPI and PalletCustomizerAPI.IsModelCustomized(target)
-				d.Highlight.Enabled = not customActive
-				d.Highlight.OutlineColor = c1
-				d.Highlight.FillColor = c1
-			end
-				if d.Trail and d.Trail.Parent then
-					d.Trail.Color = ColorSequence.new(c1, c2)
-				end
-			end
-		end
-	end
-end
-
--- ============================================================================
--- 11. МОДУЛЬ КАМЕРЫ, ПРИЦЕЛА И ENDORIS GLASS HUD (OVERLAY)
--- ============================================================================
-local OverlayGui = Instance.new("ScreenGui")
-OverlayGui.Name = "_Endoris_OverlayGui"
-OverlayGui.IgnoreGuiInset = true
-OverlayGui.ResetOnSpawn = false
-OverlayGui.DisplayOrder = 99990
-OverlayGui.Parent = SafeGuiParent
-trackInst(OverlayGui)
-
--- Кинематографичные полосы (Cinema Letterbox Bars)
-local TopCinemaBar = Instance.new("Frame")
-TopCinemaBar.Name = "TopCinemaBar"
-TopCinemaBar.AnchorPoint = Vector2.new(0, 0)
-TopCinemaBar.Position = UDim2.new(0, 0, 0, 0)
-TopCinemaBar.Size = UDim2.new(1, 0, 0, 0)
-TopCinemaBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-TopCinemaBar.BorderSizePixel = 0
-TopCinemaBar.ZIndex = 2
-TopCinemaBar.Parent = OverlayGui
-
-local BottomCinemaBar = Instance.new("Frame")
-BottomCinemaBar.Name = "BottomCinemaBar"
-BottomCinemaBar.AnchorPoint = Vector2.new(0, 1)
-BottomCinemaBar.Position = UDim2.new(0, 0, 1, 0)
-BottomCinemaBar.Size = UDim2.new(1, 0, 0, 0)
-BottomCinemaBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-BottomCinemaBar.BorderSizePixel = 0
-BottomCinemaBar.ZIndex = 2
-BottomCinemaBar.Parent = OverlayGui
-
-local function updateCinemaBars()
-	local targetH = State.CinemaBars and UDim2.new(1, 0, 0.11, 0) or UDim2.new(1, 0, 0, 0)
-	TweenService:Create(TopCinemaBar, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = targetH }):Play()
-	TweenService:Create(BottomCinemaBar, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = targetH }):Play()
-end
-
--- Экранная Кино-Виньетка и Художественный Фильтр (Screen-Space Shaders)
-local ScreenFilterFrame = Instance.new("Frame")
-ScreenFilterFrame.Name = "ScreenColorFilter"
-ScreenFilterFrame.Size = UDim2.new(1, 0, 1, 0)
-ScreenFilterFrame.BackgroundColor3 = Color3.fromRGB(255, 195, 145)
-ScreenFilterFrame.BackgroundTransparency = 1
-ScreenFilterFrame.BorderSizePixel = 0
-ScreenFilterFrame.Active = false
-ScreenFilterFrame.ZIndex = 1
-ScreenFilterFrame.Parent = OverlayGui
-
-local ScreenFilterGrad = Instance.new("UIGradient")
-ScreenFilterGrad.Rotation = 35
-ScreenFilterGrad.Parent = ScreenFilterFrame
-
-local VignetteEdges = {}
-do
-	local edgeDefs = {
-		{ Pos = UDim2.new(0, 0, 0, 0), Anchor = Vector2.new(0, 0), Size = UDim2.new(1, 0, 0.24, 0), Rot = 90 },
-		{ Pos = UDim2.new(0, 0, 1, 0), Anchor = Vector2.new(0, 1), Size = UDim2.new(1, 0, 0.24, 0), Rot = 270 },
-		{ Pos = UDim2.new(0, 0, 0, 0), Anchor = Vector2.new(0, 0), Size = UDim2.new(0.18, 0, 1, 0), Rot = 0 },
-		{ Pos = UDim2.new(1, 0, 0, 0), Anchor = Vector2.new(1, 0), Size = UDim2.new(0.18, 0, 1, 0), Rot = 180 },
-	}
-	for _, d in ipairs(edgeDefs) do
-		local f = Instance.new("Frame")
-		f.Position = d.Pos
-		f.AnchorPoint = d.Anchor
-		f.Size = d.Size
-		f.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-		f.BackgroundTransparency = 0.45
-		f.BorderSizePixel = 0
-		f.Active = false
-		f.Visible = false
-		f.ZIndex = 1
-		local ug = Instance.new("UIGradient")
-		ug.Rotation = d.Rot
-		ug.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		ug.Parent = f
-		f.Parent = OverlayGui
-		table.insert(VignetteEdges, f)
-	end
-end
-
-local SCREEN_FILTER_STYLES = {
-	["Warm Vintage"] = { C1 = Color3.fromRGB(255, 185, 120), C2 = Color3.fromRGB(215, 110, 145) },
-	["Cold Nord"] = { C1 = Color3.fromRGB(110, 195, 255), C2 = Color3.fromRGB(70, 95, 210) },
-	["VHS Cyber"] = { C1 = Color3.fromRGB(255, 45, 165), C2 = Color3.fromRGB(0, 235, 255) },
-	["Sakura Glow"] = { C1 = Color3.fromRGB(255, 155, 205), C2 = Color3.fromRGB(255, 220, 235) },
-	["Emerald Matrix"] = { C1 = Color3.fromRGB(40, 245, 155), C2 = Color3.fromRGB(10, 95, 75) },
-}
-
-local function updateScreenSpaceShaders()
-	local vigTrans = math.clamp(1 - State.VignetteIntensity, 0.05, 0.98)
-	for _, edge in ipairs(VignetteEdges) do
-		edge.Visible = State.VignetteEnabled
-		edge.BackgroundTransparency = vigTrans
-	end
-
-	if State.ScreenFilterEnabled then
-		local st = SCREEN_FILTER_STYLES[State.ScreenFilterStyle] or SCREEN_FILTER_STYLES["Warm Vintage"]
-		ScreenFilterFrame.Visible = true
-		ScreenFilterFrame.BackgroundColor3 = Color3.new(1, 1, 1)
-		ScreenFilterFrame.BackgroundTransparency = math.clamp(1 - State.ScreenFilterAlpha, 0.55, 0.99)
-		ScreenFilterGrad.Color = ColorSequence.new(st.C1, st.C2)
-	else
-		ScreenFilterFrame.Visible = false
-		ScreenFilterFrame.BackgroundTransparency = 1
-	end
-end
-
--- Стеклянная Ватермарка (Endoris Glass HUD)
-local HUDFrame = Instance.new("Frame")
-HUDFrame.Name = "EndorisHUD"
-HUDFrame.AnchorPoint = Vector2.new(1, 0)
-HUDFrame.Position = UDim2.new(1, -18, 0, 16)
-HUDFrame.Size = UDim2.new(0, 420, 0, 34)
-HUDFrame.AutomaticSize = Enum.AutomaticSize.X
-HUDFrame.BackgroundColor3 = Color3.fromRGB(13, 16, 28)
-HUDFrame.BackgroundTransparency = 0.16
-HUDFrame.BorderSizePixel = 0
-HUDFrame.ZIndex = 10
-HUDFrame.Parent = OverlayGui
-
-local HUDCorner = Instance.new("UICorner")
-HUDCorner.CornerRadius = UDim.new(0, 10)
-HUDCorner.Parent = HUDFrame
-
-local HUDStroke = Instance.new("UIStroke")
-HUDStroke.Thickness = 1.4
-HUDStroke.Color = State.HUDColor
-HUDStroke.Transparency = 0.2
-HUDStroke.Parent = HUDFrame
-
-local HUDPadding = Instance.new("UIPadding")
-HUDPadding.PaddingLeft = UDim.new(0, 14)
-HUDPadding.PaddingRight = UDim.new(0, 14)
-HUDPadding.Parent = HUDFrame
-
-local HUDAccentDot = Instance.new("Frame")
-HUDAccentDot.Size = UDim2.new(0, 8, 0, 8)
-HUDAccentDot.AnchorPoint = Vector2.new(0, 0.5)
-HUDAccentDot.Position = UDim2.new(0, 0, 0.5, 0)
-HUDAccentDot.BackgroundColor3 = State.HUDColor
-HUDAccentDot.BorderSizePixel = 0
-HUDAccentDot.Parent = HUDFrame
-local DotCorner = Instance.new("UICorner")
-DotCorner.CornerRadius = UDim.new(1, 0)
-DotCorner.Parent = HUDAccentDot
-
-local HUDLabel = Instance.new("TextLabel")
-HUDLabel.Name = "InfoText"
-HUDLabel.BackgroundTransparency = 1
-HUDLabel.Position = UDim2.new(0, 16, 0, 0)
-HUDLabel.Size = UDim2.new(0, 0, 1, 0)
-HUDLabel.AutomaticSize = Enum.AutomaticSize.X
-HUDLabel.Font = Enum.Font.GothamSemibold
-HUDLabel.TextSize = 13
-HUDLabel.TextColor3 = Color3.fromRGB(240, 243, 255)
-HUDLabel.TextXAlignment = Enum.TextXAlignment.Left
-HUDLabel.Text = "Endoris Visuals  •  FTAP"
-HUDLabel.Parent = HUDFrame
-
-local function updateHUDPosition()
-	HUDFrame.Visible = State.HUDEnabled
-	if State.HUDPosition == "Сверху слева" then
-		HUDFrame.AnchorPoint = Vector2.new(0, 0)
-		HUDFrame.Position = UDim2.new(0, 18, 0, 16)
-	elseif State.HUDPosition == "Сверху по центру" then
-		HUDFrame.AnchorPoint = Vector2.new(0.5, 0)
-		HUDFrame.Position = UDim2.new(0.5, 0, 0, 14)
-	elseif State.HUDPosition == "Снизу слева" then
-		HUDFrame.AnchorPoint = Vector2.new(0, 1)
-		HUDFrame.Position = UDim2.new(0, 18, 1, -16)
-	else
-		HUDFrame.AnchorPoint = Vector2.new(1, 0)
-		HUDFrame.Position = UDim2.new(1, -18, 0, 16)
-	end
-end
-updateHUDPosition()
-
--- Кастомный прицел (Crosshair)
-local CrosshairRoot = Instance.new("Frame")
-CrosshairRoot.Name = "CrosshairRoot"
-CrosshairRoot.AnchorPoint = Vector2.new(0.5, 0.5)
-CrosshairRoot.Position = UDim2.new(0.5, 0, 0.5, 0)
-CrosshairRoot.Size = UDim2.new(0, 80, 0, 80)
-CrosshairRoot.BackgroundTransparency = 1
-CrosshairRoot.Visible = false
-CrosshairRoot.ZIndex = 15
-CrosshairRoot.Parent = OverlayGui
-
-local CrossBars = {}
-for i = 1, 4 do
-	local bar = Instance.new("Frame")
-	bar.AnchorPoint = Vector2.new(0.5, 0.5)
-	bar.BackgroundColor3 = State.CrosshairColor
-	bar.BorderSizePixel = 0
-	local st = Instance.new("UIStroke")
-	st.Thickness = 1
-	st.Color = Color3.fromRGB(0, 0, 0)
-	st.Transparency = 0.35
-	st.Parent = bar
-	bar.Parent = CrosshairRoot
-	CrossBars[i] = bar
-end
-
-local CrossCenterDot = Instance.new("Frame")
-CrossCenterDot.AnchorPoint = Vector2.new(0.5, 0.5)
-CrossCenterDot.Position = UDim2.new(0.5, 0, 0.5, 0)
-CrossCenterDot.Size = UDim2.new(0, 4, 0, 4)
-CrossCenterDot.BackgroundColor3 = State.CrosshairColor
-CrossCenterDot.BorderSizePixel = 0
-CrossCenterDot.Parent = CrosshairRoot
-local cDotCorner = Instance.new("UICorner")
-cDotCorner.CornerRadius = UDim.new(1, 0)
-cDotCorner.Parent = CrossCenterDot
-
-local CrossCircle = Instance.new("Frame")
-CrossCircle.AnchorPoint = Vector2.new(0.5, 0.5)
-CrossCircle.Position = UDim2.new(0.5, 0, 0.5, 0)
-CrossCircle.BackgroundTransparency = 1
-CrossCircle.Visible = false
-CrossCircle.Parent = CrosshairRoot
-local cRingCorner = Instance.new("UICorner")
-cRingCorner.CornerRadius = UDim.new(1, 0)
-cRingCorner.Parent = CrossCircle
-local CrossCircleStroke = Instance.new("UIStroke")
-CrossCircleStroke.Thickness = 2
-CrossCircleStroke.Color = State.CrosshairColor
-CrossCircleStroke.Parent = CrossCircle
-
-local function stepCrosshair(now, dt)
-	CrosshairRoot.Visible = State.CrosshairEnabled
-	if not State.CrosshairEnabled then
-		return
-	end
-
-	local mousePos = UserInputService:GetMouseLocation()
-	CrosshairRoot.Position = UDim2.fromOffset(mousePos.X, mousePos.Y)
-
-	local col = State.CrosshairRainbow and Color3.fromHSV((now * 0.3) % 1, 0.85, 1) or State.CrosshairColor
-	local sz = State.CrosshairSize
-	local th = State.CrosshairThickness
-	local gap = State.CrosshairGap
-	local style = State.CrosshairStyle
-
-	local showBars = (style == "Классический крест (Cross)" or style == "Крест с точкой (Plus + Dot)" or style == "Вращающийся сюрикен (Spin)")
-	local showDot = (style == "Точка (Dot)" or style == "Крест с точкой (Plus + Dot)")
-	local showCircle = (style == "Кольцо (Circle)")
-
-	if style == "Вращающийся сюрикен (Spin)" then
-		CrosshairRoot.Rotation = (CrosshairRoot.Rotation + dt * State.CrosshairSpinSpeed) % 360
-	else
-		CrosshairRoot.Rotation = 0
-	end
-
-	CrossCenterDot.Visible = showDot
-	CrossCenterDot.Size = UDim2.fromOffset(th + 2, th + 2)
-	CrossCenterDot.BackgroundColor3 = col
-
-	CrossCircle.Visible = showCircle
-	CrossCircle.Size = UDim2.fromOffset(sz * 2.2, sz * 2.2)
-	CrossCircleStroke.Thickness = th
-	CrossCircleStroke.Color = col
-
-	local offsets = {
-		{ 0, -(gap + sz * 0.5), th, sz },
-		{ 0, (gap + sz * 0.5), th, sz },
-		{ -(gap + sz * 0.5), 0, sz, th },
-		{ (gap + sz * 0.5), 0, sz, th },
-	}
-	for i = 1, 4 do
-		local bar = CrossBars[i]
-		bar.Visible = showBars
-		if showBars then
-			local o = offsets[i]
-			bar.Position = UDim2.new(0.5, o[1], 0.5, o[2])
-			bar.Size = UDim2.fromOffset(o[3], o[4])
-			bar.BackgroundColor3 = col
-		end
-	end
-end
-
--- FPS Boost
-local SavedFPSParts = {}
-local function applyFPSBoost(enabled)
-	if enabled then
-		Lighting.GlobalShadows = false
-		for _, d in ipairs(Workspace:GetDescendants()) do
-			if d:IsA("BasePart") and not string.find(d.Name, "^_Endoris_") then
-				if d.Material ~= Enum.Material.SmoothPlastic and d.Material ~= Enum.Material.Neon and d.Material ~= Enum.Material.ForceField then
-					SavedFPSParts[d] = d.Material
-					d.Material = Enum.Material.SmoothPlastic
-				end
-				d.CastShadow = false
-			end
-		end
-	else
-		for part, mat in pairs(SavedFPSParts) do
-			if part and part.Parent then
-				pcall(function()
-					part.Material = mat
-					part.CastShadow = true
-				end)
-			end
-		end
-		SavedFPSParts = {}
-		Lighting.GlobalShadows = State.GlobalShadows
-	end
-end
-
--- ============================================================================
--- 12. МОДУЛЬ CAMERA QOL, HEARTBEAT (ENVIRONMENT) И RENDERSTEPPED
--- ============================================================================
--- module-level state (CameraQoL)
-local SavedRagdollBlurs = {}
-local IsOptifineZooming = false
-local CurrentSmoothFOV = OriginalCamera.FieldOfView
-
-local function restoreRagdollBlurs()
-	for blurInst, orig in pairs(SavedRagdollBlurs) do
-		if blurInst and blurInst.Parent then
-			pcall(function()
-				blurInst.Size = orig.Size
-				blurInst.Enabled = orig.Enabled
-			end)
-		end
-	end
-	table.clear(SavedRagdollBlurs)
-end
-
-local function stepRagdollBlurQoL()
-	if not State.DisableRagdollBlur then
-		if next(SavedRagdollBlurs) ~= nil then
-			restoreRagdollBlurs()
-		end
-		return
-	end
-
-	local char = LocalPlayer.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local isRagdolled = false
-	if hum and hum.GetState then
-		local ok, st = pcall(function()
-			return hum:GetState()
-		end)
-		if ok and (st == Enum.HumanoidStateType.Physics or st == Enum.HumanoidStateType.Ragdoll or st == Enum.HumanoidStateType.FallingDown) then
-			isRagdolled = true
-		end
-	end
-	if not isRagdolled and char then
-		local ragFlag = char:FindFirstChild("Ragdolled")
-		if ragFlag and ragFlag:IsA("BoolValue") and ragFlag.Value == true then
-			isRagdolled = true
-		end
-	end
-
-	if isRagdolled then
-		local containers = { Lighting, Workspace.CurrentCamera }
-		for _, container in ipairs(containers) do
-			if not container then
-				continue
-			end
-			for _, child in ipairs(container:GetChildren()) do
-				if child:IsA("BlurEffect") and not string.find(child.Name, "^_Endoris_") then
-					if not SavedRagdollBlurs[child] then
-						SavedRagdollBlurs[child] = {
-							Size = child.Size,
-							Enabled = child.Enabled,
-						}
-					end
-					pcall(function()
-						child.Size = 0
-						child.Enabled = false
-					end)
-				end
-			end
-		end
-	elseif next(SavedRagdollBlurs) ~= nil then
-		restoreRagdollBlurs()
-	end
-end
-
--- module-level state (Speed Lines & Velocity FOV)
-local SpeedLinesGui = nil
-local SpeedLinesUI = nil
-
-local function createSpeedLinesUI()
-	if SpeedLinesUI and SpeedLinesUI.Parent then
-		return SpeedLinesUI
-	end
-
-	local existingGui = SafeGuiParent and SafeGuiParent:FindFirstChild("_Endoris_SpeedLinesGui")
-	if existingGui then
-		local existingImg = existingGui:FindFirstChild("SpeedLinesImage")
-		if existingImg and existingImg:IsA("ImageLabel") then
-			SpeedLinesGui = existingGui
-			SpeedLinesUI = existingImg
-			return SpeedLinesUI
-		end
-	end
-
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "_Endoris_SpeedLinesGui"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 99985
-	gui.Parent = SafeGuiParent
-	SpeedLinesGui = trackInst(gui)
-
-	local img = Instance.new("ImageLabel")
-	img.Name = "SpeedLinesImage"
-	img.Size = UDim2.fromScale(1, 1)
-	img.Position = UDim2.fromScale(0, 0)
-	img.BackgroundTransparency = 1
-	img.Image = "rbxassetid://1316045217"
-	img.ImageColor3 = Color3.fromRGB(255, 255, 255)
-	img.ImageTransparency = 1
-	img.ScaleType = Enum.ScaleType.Stretch
-	img.Active = false
-	img.Parent = gui
-
-	SpeedLinesUI = img
-	return SpeedLinesUI
-end
-
-createSpeedLinesUI()
-
-local function handleCameraAndSpeedInputBegan(input, gameProcessedEvent)
-	if gameProcessedEvent then
-		return
-	end
-	if State.OptifineZoomEnabled and input.KeyCode == State.ZoomKey then
-		IsOptifineZooming = true
-	end
-	if input.KeyCode == State.SpeedLinesKey then
-		State.SpeedLinesActive = not State.SpeedLinesActive
-		createSpeedLinesUI()
-		pushLiveUIValue("SpeedLinesActive", State.SpeedLinesActive)
-		print("[Endoris] Speed Lines: " .. tostring(State.SpeedLinesActive))
-		pcall(function()
-			if WindUI and WindUI.Notify then
-				WindUI:Notify({
-					Title = "Speed Lines",
-					Content = State.SpeedLinesActive and "Линии скорости и Velocity FOV: ВКЛ" or "Линии скорости и Velocity FOV: ВЫКЛ",
-					Icon = "lucide:wind",
-					Duration = 2,
-				})
-			end
-		end)
-	end
-end
-
-if UserInputService.InputBegan then
-	trackConn(UserInputService.InputBegan:Connect(handleCameraAndSpeedInputBegan))
-end
-
-if UserInputService.InputEnded then
-	trackConn(UserInputService.InputEnded:Connect(function(input)
-		if input.KeyCode == State.ZoomKey then
-			IsOptifineZooming = false
-		end
-	end))
-end
-
--- Основной цикл живого окружения и шлейфа призраков (RunService.Heartbeat)
-trackConn(RunService.Heartbeat:Connect(function(dt)
-	local now = tick()
-
-	-- 1) Следование LowCloudBox за камерой
-	if LowCloudBox and LowCloudBox.Parent and Workspace.CurrentCamera then
-		local camPos = Workspace.CurrentCamera.CFrame.Position
-		LowCloudBox.CFrame = CFrame.new(camPos.X, State.LowCloudsHeight, camPos.Z)
-		LowCloudRateSyncAccum += dt
-		if LowCloudRateSyncAccum >= 0.5 then
-			LowCloudRateSyncAccum = 0
-			syncLowCloudsLayer()
-		end
-	end
-
-	-- 2) Авто-смена сезонов (AutoSeasonCycle)
-	if State.AutoSeasonCycle then
-		SeasonTimerAccum += dt
-		if SeasonTimerAccum >= 75 then
-			SeasonTimerAccum = 0
-			local nextIdx = 1
-			for i, name in ipairs(SEASON_ORDER) do
-				if name == State.CurrentSeason then
-					nextIdx = (i % #SEASON_ORDER) + 1
-					break
-				end
-			end
-			State.CurrentSeason = SEASON_ORDER[nextIdx]
-			applySeasonMapPaint(State.CurrentSeason)
-			syncSeasonAutoWeather()
-			pushLiveUIValue("CurrentSeason", State.CurrentSeason)
-		end
-	end
-
-	-- 3) 24h Real-Time Cycle + RainDarkness интерполяция
-	local activeProf = State.WeatherEnabled and WEATHER_PROFILES[State.WeatherType] or nil
-	local targetRainDim = (activeProf and activeProf.IsRain) and math.clamp(State.RainDarkness, 0, 0.75) or 0
-	CurrentRainDim = lerpNum(CurrentRainDim, targetRainDim, math.clamp(dt * 2.5, 0, 1))
-
-	if State.TimeCycleEnabled and not State.Fullbright then
-		if State.ActivePreset ~= "Стандарт (Сброс)" and State.ActivePreset ~= "24h Live Cycle" then
-			State.ActivePreset = "24h Live Cycle"
-		end
-		local cycleSeconds = math.max(0.5, State.TimeCycleLength) * 60
-		State.ClockTime = (State.ClockTime + dt * (24 / cycleSeconds)) % 24
-		Lighting.ClockTime = State.ClockTime
-
-		local sampled = sampleTimeCycleLighting(State.ClockTime)
-		local finalBrightness = math.max(0.25, sampled.Brightness * (1 - CurrentRainDim * 0.55))
-		local finalExposure = -CurrentRainDim * 0.45
-
-		State.Brightness = finalBrightness
-		State.Exposure = finalExposure
-		State.Ambient = sampled.Ambient
-		State.OutdoorAmbient = sampled.OutdoorAmbient
-		State.ColorShiftTop = sampled.ColorShift_Top
-
-		Lighting.Brightness = finalBrightness
-		Lighting.ExposureCompensation = finalExposure
-		Lighting.Ambient = sampled.Ambient
-		Lighting.OutdoorAmbient = sampled.OutdoorAmbient
-		Lighting.ColorShift_Top = sampled.ColorShift_Top
-		Lighting.ColorShift_Bottom = sampled.ColorShift_Bottom
-
-		if State.AutoWeather and State.CurrentSeason == "Summer" then
-			local shouldFireflies = (State.ClockTime >= 20 or State.ClockTime <= 4.8)
-			if shouldFireflies ~= State.WeatherEnabled then
-				syncSeasonAutoWeather()
-			end
-		end
-	elseif CurrentRainDim > 0.004 and not State.Fullbright then
-		local baseBright = (State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)") and State.Brightness or OriginalLighting.Brightness
-		local baseExp = (State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)") and State.Exposure or OriginalLighting.ExposureCompensation
-		Lighting.Brightness = math.max(0.2, baseBright * (1 - CurrentRainDim * 0.5))
-		Lighting.ExposureCompensation = baseExp - CurrentRainDim * 0.4
-	end
-
-	-- 4) Live UI Sync для WindUI (4 раза в секунду)
-	if (State.TimeCycleEnabled or State.TimeCycle or CurrentRainDim > 0.01) and (now - LastLiveUISyncAt >= 0.25) then
-		LastLiveUISyncAt = now
-		pushLiveUIValue("ClockTime", math.floor(Lighting.ClockTime * 10 + 0.5) / 10)
-		pushLiveUIValue("Brightness", math.floor(Lighting.Brightness * 10 + 0.5) / 10)
-		pushLiveUIValue("Exposure", math.floor(Lighting.ExposureCompensation * 20 + 0.5) / 20)
-	end
-
-	-- 5) Шлейф призраков (Ghost Trail), Теги игроков (Nametags) и Подсветка Паллетов
-	stepGhostTrail(dt, now)
-	stepPlayerAndPCLDVisuals(now)
-	stepPalletGlowVisuals(dt, now)
-end))
-
--- Эффект приближения к яме / бездне (Void Proximity Effect) и цикл RenderStepped
-local clearVoidProximityEffect
-do
-	local CachedHolePos = nil
-	local LastHoleResolveAt = 0
-	local VoidColorCorrection = nil
-	local VoidBlurEffect = nil
-
-	clearVoidProximityEffect = function()
-		if VoidColorCorrection then
-			safeDestroy(VoidColorCorrection)
-			VoidColorCorrection = nil
-		end
-		if VoidBlurEffect then
-			safeDestroy(VoidBlurEffect)
-			VoidBlurEffect = nil
-		end
-	end
-
-	local function getHolePosition()
-		local now = tick()
-		if CachedHolePos and (now - LastHoleResolveAt < 2.0) then
-			return CachedHolePos
-		end
-		LastHoleResolveAt = now
-
-		local mapFolder = Workspace:FindFirstChild("Map")
-		local hole = mapFolder and mapFolder:FindFirstChild("Hole")
-		if hole then
-			if hole:IsA("BasePart") then
-				CachedHolePos = hole.Position
-				return CachedHolePos
-			end
-			local part = hole:FindFirstChildWhichIsA("BasePart")
-			if not part then
-				for _, desc in ipairs(hole:GetDescendants()) do
-					if desc:IsA("BasePart") then
-						part = desc
-						break
-					end
-				end
-			end
-			if part then
-				CachedHolePos = part.Position
-				return CachedHolePos
-			end
-		end
-
-		CachedHolePos = Vector3.new(0, -100, 0)
-		return CachedHolePos
-	end
-
-	local function stepVoidProximityEffect(dt, cam)
-		if not State.VoidEffectEnabled or not cam then
-			if VoidColorCorrection then
-				VoidColorCorrection.Enabled = false
-				VoidColorCorrection.Saturation = 0
-				VoidColorCorrection.TintColor = Color3.new(1, 1, 1)
-			end
-			if VoidBlurEffect then
-				VoidBlurEffect.Enabled = false
-				VoidBlurEffect.Size = 0
-			end
-			return
-		end
-
-		local holePos = getHolePosition()
-		local dist = (cam.CFrame.Position - holePos).Magnitude
-		local rate = math.clamp(dt * 6, 0, 1)
-
-		if dist < 150 then
-			if not VoidColorCorrection or not VoidColorCorrection.Parent then
-				local cc = Instance.new("ColorCorrectionEffect")
-				cc.Name = "_Endoris_VoidCC"
-				cc.Saturation = 0
-				cc.TintColor = Color3.new(1, 1, 1)
-				cc.Parent = Lighting
-				VoidColorCorrection = trackInst(cc)
-			end
-			VoidColorCorrection.Enabled = true
-
-			local alpha = math.clamp(1 - (dist / 150), 0, 1)
-			local targetSat = 0.55 * alpha
-			local targetTint = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(185, 105, 255), alpha)
-			VoidColorCorrection.Saturation = math.lerp(VoidColorCorrection.Saturation, targetSat, rate)
-			VoidColorCorrection.TintColor = VoidColorCorrection.TintColor:Lerp(targetTint, rate)
-
-			if dist < 50 then
-				if not VoidBlurEffect or not VoidBlurEffect.Parent then
-					local bl = Instance.new("BlurEffect")
-					bl.Name = "_Endoris_VoidBlur"
-					bl.Size = 0
-					bl.Parent = Lighting
-					VoidBlurEffect = trackInst(bl)
-				end
-				VoidBlurEffect.Enabled = true
-				VoidBlurEffect.Size = math.lerp(VoidBlurEffect.Size, 5, rate)
-			elseif VoidBlurEffect and VoidBlurEffect.Enabled then
-				VoidBlurEffect.Size = math.lerp(VoidBlurEffect.Size, 0, rate)
-				if VoidBlurEffect.Size < 0.08 then
-					VoidBlurEffect.Size = 0
-					VoidBlurEffect.Enabled = false
-				end
-			end
-		else
-			if VoidColorCorrection and VoidColorCorrection.Enabled then
-				VoidColorCorrection.Saturation = math.lerp(VoidColorCorrection.Saturation, 0, rate)
-				VoidColorCorrection.TintColor = VoidColorCorrection.TintColor:Lerp(Color3.new(1, 1, 1), rate)
-				if VoidColorCorrection.Saturation < 0.01 then
-					VoidColorCorrection.Saturation = 0
-					VoidColorCorrection.TintColor = Color3.new(1, 1, 1)
-					VoidColorCorrection.Enabled = false
-				end
-			end
-			if VoidBlurEffect and VoidBlurEffect.Enabled then
-				VoidBlurEffect.Size = math.lerp(VoidBlurEffect.Size, 0, rate)
-				if VoidBlurEffect.Size < 0.08 then
-					VoidBlurEffect.Size = 0
-					VoidBlurEffect.Enabled = false
-				end
-			end
-		end
-	end
-
-	local LastCameraLook = nil
-	local FPSCounter = 60
-	local FPSAccum = 0
-	local FPSFrames = 0
-	local LastHUDUpdate = 0
-	local NextLightningAt = 0
-	local LastFootstepAt = 0
-
-local function isZoomKeyHeld()
-	if not State.OptifineZoomEnabled then
-		return false
-	end
-	if UserInputService.GetFocusedTextBox then
-		local okTxt, focused = pcall(function()
-			return UserInputService:GetFocusedTextBox()
-		end)
-		if okTxt and focused ~= nil then
-			return false
-		end
-	end
-	if UserInputService.IsKeyDown then
-		local okKey, down = pcall(function()
-			return UserInputService:IsKeyDown(State.ZoomKey)
-		end)
-		if okKey then
-			return down == true
-		end
-	end
-	return IsOptifineZooming
-end
-
-local function updateCameraAndVisuals(dt)
-	local now = tick()
-	local cam = Workspace.CurrentCamera
-
-	-- 1) Следование LowCloudBox за камерой (резервный плавный апдейт на каждый кадр)
-	if LowCloudBox and LowCloudBox.Parent and Workspace.CurrentCamera then
-		local camPos = Workspace.CurrentCamera.CFrame.Position
-		LowCloudBox.CFrame = CFrame.new(camPos.X, State.LowCloudsHeight, camPos.Z)
-	end
-
-	-- 2) Disable Ragdoll Blur и Void Proximity Effect
-	stepRagdollBlurQoL()
-	stepVoidProximityEffect(dt, cam)
-
-	-- Счётчик FPS и обновление текста HUD (4 раза в секунду без нагрузки)
-	FPSFrames += 1
-	FPSAccum += dt
-	if FPSAccum >= 0.35 then
-		FPSCounter = math.clamp(math.floor(FPSFrames / FPSAccum + 0.5), 1, 999)
-		FPSFrames = 0
-		FPSAccum = 0
-	end
-
-	if State.HUDEnabled then
-		local hudCol = State.HUDRainbow and Color3.fromHSV((now * 0.22) % 1, 0.85, 1) or State.HUDColor
-		HUDStroke.Color = hudCol
-		HUDAccentDot.BackgroundColor3 = hudCol
-
-		if now - LastHUDUpdate >= 0.35 then
-			LastHUDUpdate = now
-			local pingMs = 0
-			pcall(function()
-				pingMs = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue())
-			end)
-			local clockStr = os.date("%H:%M")
-			local gameTag = IsFTAP and "FTAP" or "Roblox"
-			HUDLabel.Text = string.format(
-				"Endoris Visuals  │  %s  │  %d FPS  │  %d ms  │  %s  │  %s",
-				gameTag,
-				FPSCounter,
-				pingMs,
-				clockStr,
-				State.ActivePreset
-			)
-		end
-	end
-
-	-- Живой цикл времени суток (классический быстрый режим, если не включён 24h Real-Time)
-	if State.TimeCycle and not State.TimeCycleEnabled and not State.Fullbright then
-		State.ClockTime = (State.ClockTime + dt * State.TimeCycleSpeed) % 24
-		Lighting.ClockTime = State.ClockTime
-	end
-
-	-- Позиционирование 3D-погоды над камерой
-	if State.WeatherEnabled and WeatherBox and WeatherBox.Parent and cam then
-		local prof = WEATHER_PROFILES[State.WeatherType] or WEATHER_PROFILES["Снегопад (Snow)"]
-		WeatherBox.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, prof.Height, 0))
-	end
-
-	-- Живые 3D-Тучи: радуга, авто-цвет по времени суток и грозовые молнии
-	if State.CloudsEnabled and not State.CloudsHideAll then
-		local tr = Workspace:FindFirstChildOfClass("Terrain")
-		local cl = tr and tr:FindFirstChildOfClass("Clouds")
-		if cl then
-			if State.CloudsRainbow then
-				cl.Color = Color3.fromHSV((now * 0.16 * State.CloudsRainbowSpeed) % 1, 0.78, 1)
-			elseif State.CloudsDynamicTint then
-				local ct = Lighting.ClockTime
-				local dynCol = Color3.fromRGB(250, 252, 255)
-				if ct >= 5.2 and ct < 7.8 then
-					dynCol = Color3.fromRGB(255, 165, 130)
-				elseif ct >= 17.0 and ct < 19.6 then
-					dynCol = Color3.fromRGB(255, 128, 108)
-				elseif ct >= 19.6 or ct < 5.2 then
-					dynCol = Color3.fromRGB(72, 88, 136)
-				end
-				cl.Color = cl.Color:Lerp(dynCol, 0.08)
-			end
-		end
-	end
-
-	if State.StormLightningEnabled and cam and now >= NextLightningAt then
-		local interval = math.max(1.2, 14 - State.StormLightningRate * 1.15) + math.random() * 2.5
-		NextLightningAt = now + interval
-		spawnSkyLightningBolt(cam.CFrame.Position)
-	end
-
-	-- Неоновые круги при ходьбе (Footstep Ripples)
-	if State.FootstepRipples and now - LastFootstepAt >= 0.28 and LocalPlayer.Character then
-		local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-		local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-		if hum and hrp and hum.MoveDirection and hum.MoveDirection.Magnitude > 0.1 and hum.FloorMaterial ~= Enum.Material.Air then
-			LastFootstepAt = now
-			local stepCol = State.CosmeticRainbow and Color3.fromHSV((now * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
-			local rip = makeCosmeticPart("_Endoris_FootstepRipple", Workspace)
-			rip.Shape = Enum.PartType.Cylinder
-			rip.Color = stepCol
-			rip.Size = Vector3.new(0.06, 0.65, 0.65)
-			rip.Transparency = 0.2
-			rip.CFrame = CFrame.new(hrp.Position - Vector3.new(0, 2.85, 0)) * CFrame.Angles(0, 0, math.rad(90))
-			TweenService:Create(rip, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Size = Vector3.new(0.03, 4.4, 4.4),
-				Transparency = 1,
-			}):Play()
-			Debris:AddItem(rip, 0.6)
-		end
-	end
-
-	-- Радужный океан
-	if State.OceanCustom and State.OceanRainbow then
-		updateOceanVisuals(Color3.fromHSV((now * 0.14) % 1, 0.78, 1))
-	end
-
-	-- 3) Камера: Speed Lines & Velocity FOV + Optifine Zoom + FOV Smoothness, MaxZoom, Aspect Ratio, Motion Blur
-	if cam then
-		local currentSpeed = 0
-		local char = LocalPlayer.Character
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		if hrp then
-			pcall(function()
-				local vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
-				currentSpeed = vel.Magnitude
-			end)
-		end
-
-		local speedLinesTriggered = State.SpeedLinesActive and (currentSpeed > State.SpeedThreshold)
-		local slImage = SpeedLinesUI or createSpeedLinesUI()
-		local lerpAlpha5 = math.clamp(dt * 5, 0, 1)
-
-		if slImage then
-			local targetTrans = speedLinesTriggered and 0.2 or 1
-			slImage.ImageTransparency = math.lerp(slImage.ImageTransparency, targetTrans, lerpAlpha5)
-			if not speedLinesTriggered and slImage.ImageTransparency > 0.995 then
-				slImage.ImageTransparency = 1
-			end
-		end
-
-		local zoomingNow = isZoomKeyHeld()
-		local baseFOV = State.CustomFOV and State.FOVValue or OriginalCamera.FieldOfView
-
-		if zoomingNow then
-			local targetFOV = 30
-			if State.FOVSmoothness then
-				cam.FieldOfView = math.lerp(cam.FieldOfView, targetFOV, math.clamp(dt * 10, 0, 1))
-			else
-				cam.FieldOfView = targetFOV
-			end
-			CurrentSmoothFOV = cam.FieldOfView
-		elseif speedLinesTriggered and State.SpeedFOVEnabled then
-			local velocityFOV = OriginalCamera.FieldOfView + 12
-			cam.FieldOfView = math.lerp(cam.FieldOfView, velocityFOV, lerpAlpha5)
-			CurrentSmoothFOV = cam.FieldOfView
-		elseif State.CustomFOV or math.abs(cam.FieldOfView - baseFOV) > 0.05 then
-			cam.FieldOfView = math.lerp(cam.FieldOfView, baseFOV, lerpAlpha5)
-			if math.abs(cam.FieldOfView - baseFOV) <= 0.05 then
-				cam.FieldOfView = baseFOV
-			end
-			CurrentSmoothFOV = cam.FieldOfView
-		end
-
-		if State.UnlockZoom then
-			LocalPlayer.CameraMaxZoomDistance = State.MaxZoom
-		end
-
-		if State.StretchEnabled and State.StretchRatio ~= 1 then
-			local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cam.CFrame:GetComponents()
-			cam.CFrame = CFrame.new(
-				x, y, z,
-				r00, r01 * State.StretchRatio, r02,
-				r10, r11 * State.StretchRatio, r12,
-				r20, r21 * State.StretchRatio, r22
-			)
-		end
-
-		if State.MotionBlurEnabled then
-			local mb = ensureEffect("MotionBlur", "BlurEffect")
-			mb.Enabled = true
-			local look = cam.CFrame.LookVector
-			if LastCameraLook then
-				local deltaAngle = (look - LastCameraLook).Magnitude / math.max(dt, 0.004)
-				local targetBlur = math.clamp(deltaAngle * State.MotionBlurStrength * 0.45, 0, 24)
-				mb.Size = mb.Size + (targetBlur - mb.Size) * 0.28
-			end
-			LastCameraLook = look
-		elseif EndorisEffects.MotionBlur then
-			EndorisEffects.MotionBlur.Enabled = false
-			LastCameraLook = nil
-		end
-
-		-- Real First Person (отображение рук от 1-го лица)
-		if State.RealFirstPerson and LocalPlayer.Character then
-			local head = LocalPlayer.Character:FindFirstChild("Head")
-			if head and (cam.CFrame.Position - head.Position).Magnitude < 1.8 then
-				for _, part in ipairs(LocalPlayer.Character:GetChildren()) do
-					if part:IsA("BasePart") and part.Name ~= "Head" and part.Name ~= "HumanoidRootPart" then
-						part.LocalTransparencyModifier = State.RFPArmTrans
-					end
-				end
-			end
-		end
-	end
-
-	stepGrabVisuals(now)
-	stepCosmetics(now)
-	stepCrosshair(now, dt)
-end
-
-	trackConn(RunService.RenderStepped:Connect(updateCameraAndVisuals))
-end
+end)()
 
 -- ============================================================================
 -- 13. ПОСТРОЕНИЕ ОКНА И ВКЛАДОК WINDUI
