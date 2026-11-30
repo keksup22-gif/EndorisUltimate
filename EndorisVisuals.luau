@@ -380,6 +380,7 @@ local State = {
 	GrabSparks = false,
 	GrabTargetHighlight = false,
 	GrabSnapBurst = true,
+	GrabSnapStyle = "Neon Burst",
 
 	-- Косметика персонажа
 	CosmeticColor1 = Color3.fromRGB(145, 95, 255),
@@ -410,6 +411,7 @@ local State = {
 
 	JumpWaveEnabled = false,
 	JumpRingsEnabled = true,
+	JumpEffectStyle = "Rings",
 	RingColor = Color3.fromRGB(145, 95, 255),
 	RingRadius = 5.5,
 	RingThickness = 0.14,
@@ -612,119 +614,119 @@ local PRESETS = {
 	["Tempo Aurora"] = {
 		ClockTime = 19.2,
 		Brightness = 2.4,
-		Exposure = 0.25,
-		Ambient = Color3.fromRGB(48, 42, 88),
-		OutdoorAmbient = Color3.fromRGB(78, 86, 148),
+		Exposure = 0.3,
+		Ambient = Color3.fromRGB(68, 64, 112),
+		OutdoorAmbient = Color3.fromRGB(96, 104, 165),
 		ColorShiftTop = Color3.fromRGB(155, 120, 255),
-		ColorShiftBottom = Color3.fromRGB(30, 80, 120),
-		FogColor = Color3.fromRGB(32, 28, 64),
+		ColorShiftBottom = Color3.fromRGB(48, 92, 138),
+		FogColor = Color3.fromRGB(44, 40, 84),
 		FogStart = 0,
-		FogEnd = 4500,
+		FogEnd = 5500,
 		ShadowSoftness = 0.25,
 		Sky = "Dreamy Galaxy",
 		StarCount = 4500,
 		Bloom = { Enabled = true, Intensity = 0.42, Size = 42, Threshold = 0.72 },
-		CC = { Enabled = true, Saturation = 0.28, Contrast = 0.16, Brightness = 0.02, Tint = Color3.fromRGB(232, 225, 255) },
-		Atmo = { Enabled = true, Density = 0.28, Haze = 1.4, Glare = 0.2, Color = Color3.fromRGB(85, 65, 175), Decay = Color3.fromRGB(35, 110, 160) },
+		CC = { Enabled = true, Saturation = 0.28, Contrast = 0.14, Brightness = 0.04, Tint = Color3.fromRGB(232, 225, 255) },
+		Atmo = { Enabled = true, Density = 0.24, Haze = 1.2, Glare = 0.2, Color = Color3.fromRGB(92, 74, 182), Decay = Color3.fromRGB(48, 118, 168) },
 		SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.9 },
 		DOF = { Enabled = false },
 	},
 	["Dreamy Galaxy"] = {
 		ClockTime = 14.0,
 		Brightness = 2.0,
-		Exposure = 0.0,
-		Ambient = Color3.fromRGB(120, 120, 120),
-		OutdoorAmbient = Color3.fromRGB(200, 200, 200),
+		Exposure = 0.1,
+		Ambient = Color3.fromRGB(120, 120, 132),
+		OutdoorAmbient = Color3.fromRGB(200, 200, 210),
 		ColorShiftTop = Color3.fromRGB(0, 0, 0),
 		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
-		FogColor = Color3.fromRGB(192, 192, 192),
+		FogColor = Color3.fromRGB(192, 192, 204),
 		FogStart = 0,
 		FogEnd = 100000,
 		ShadowSoftness = 0.2,
 		Sky = "Dreamy Galaxy",
 		StarCount = 3000,
 		Bloom = { Enabled = true, Intensity = 0.3, Size = 24, Threshold = 0.8 },
-		CC = { Enabled = true, Saturation = 0.5, Contrast = 0.3, Brightness = 0, Tint = Color3.fromRGB(240, 220, 255) },
-		Atmo = { Enabled = true, Density = 0.3, Haze = 0, Glare = 0, Color = Color3.fromRGB(40, 0, 100), Decay = Color3.fromRGB(92, 60, 14) },
+		CC = { Enabled = true, Saturation = 0.45, Contrast = 0.22, Brightness = 0.03, Tint = Color3.fromRGB(240, 220, 255) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 0.4, Glare = 0, Color = Color3.fromRGB(92, 68, 152), Decay = Color3.fromRGB(108, 78, 92) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
 	["Bright Day"] = {
 		ClockTime = 10.0,
-		Brightness = 2.0,
-		Exposure = 0.5,
-		Ambient = Color3.fromRGB(50, 50, 50),
-		OutdoorAmbient = Color3.fromRGB(150, 150, 150),
+		Brightness = 2.2,
+		Exposure = 0.45,
+		Ambient = Color3.fromRGB(84, 88, 98),
+		OutdoorAmbient = Color3.fromRGB(156, 162, 172),
 		ColorShiftTop = Color3.fromRGB(250, 250, 250),
 		ColorShiftBottom = Color3.fromRGB(250, 250, 250),
-		FogColor = Color3.fromRGB(20, 20, 20),
+		FogColor = Color3.fromRGB(198, 218, 242),
 		FogStart = 0,
 		FogEnd = 10000,
-		ShadowSoftness = 0,
+		ShadowSoftness = 0.08,
 		Sky = "Clear Day",
 		StarCount = 3000,
 		Bloom = { Enabled = true, Intensity = 0.12, Size = 85, Threshold = 0.1 },
-		CC = { Enabled = true, Saturation = 0.06, Contrast = 0.04, Brightness = 0, Tint = Color3.fromRGB(255, 224, 219) },
+		CC = { Enabled = true, Saturation = 0.06, Contrast = 0.04, Brightness = 0.02, Tint = Color3.fromRGB(255, 236, 230) },
 		Atmo = { Enabled = false },
 		SunRays = { Enabled = true, Intensity = 0.05, Spread = 1.0 },
 		DOF = { Enabled = false },
 	},
 	["Sunset Inari"] = {
 		ClockTime = 6.7,
-		Brightness = 3.5,
-		Exposure = 0.24,
-		Ambient = Color3.fromRGB(59, 33, 27),
-		OutdoorAmbient = Color3.fromRGB(34, 0, 49),
+		Brightness = 3.2,
+		Exposure = 0.28,
+		Ambient = Color3.fromRGB(88, 66, 82),
+		OutdoorAmbient = Color3.fromRGB(116, 82, 112),
 		ColorShiftTop = Color3.fromRGB(240, 127, 14),
-		ColorShiftBottom = Color3.fromRGB(11, 0, 20),
-		FogColor = Color3.fromRGB(94, 76, 106),
+		ColorShiftBottom = Color3.fromRGB(44, 28, 56),
+		FogColor = Color3.fromRGB(118, 96, 132),
 		FogStart = 0,
-		FogEnd = 1200,
-		ShadowSoftness = 0.1,
+		FogEnd = 3800,
+		ShadowSoftness = 0.12,
 		Sky = "Clear Day",
 		StarCount = 3000,
 		Bloom = { Enabled = true, Intensity = 0.18, Size = 90, Threshold = 0.1 },
-		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.05, Brightness = 0, Tint = Color3.fromRGB(255, 224, 219) },
+		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.05, Brightness = 0.02, Tint = Color3.fromRGB(255, 228, 222) },
 		Atmo = { Enabled = false },
 		SunRays = { Enabled = true, Intensity = 0.08, Spread = 1.0 },
 		DOF = { Enabled = false },
 	},
 	["Rainy Overcast"] = {
 		ClockTime = 10.0,
-		Brightness = 0.4,
-		Exposure = 0.2,
-		Ambient = Color3.fromRGB(185, 190, 200),
-		OutdoorAmbient = Color3.fromRGB(95, 105, 118),
+		Brightness = 1.6,
+		Exposure = 0.26,
+		Ambient = Color3.fromRGB(152, 162, 180),
+		OutdoorAmbient = Color3.fromRGB(120, 130, 148),
 		ColorShiftTop = Color3.fromRGB(0, 0, 0),
 		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
-		FogColor = Color3.fromRGB(170, 178, 188),
+		FogColor = Color3.fromRGB(172, 180, 194),
 		FogStart = 0,
-		FogEnd = 2500,
+		FogEnd = 4200,
 		ShadowSoftness = 0.45,
 		Sky = "Overcast Rain",
 		StarCount = 0,
-		Bloom = { Enabled = true, Intensity = 0.3, Size = 14, Threshold = 0.8 },
-		CC = { Enabled = true, Saturation = -0.28, Contrast = 0.2, Brightness = -0.06, Tint = Color3.fromRGB(200, 205, 255) },
-		Atmo = { Enabled = true, Density = 0.52, Haze = 1.72, Glare = 0.32, Color = Color3.fromRGB(161, 165, 162), Decay = Color3.fromRGB(242, 243, 243) },
+		Bloom = { Enabled = true, Intensity = 0.28, Size = 18, Threshold = 0.8 },
+		CC = { Enabled = true, Saturation = -0.24, Contrast = 0.14, Brightness = 0.02, Tint = Color3.fromRGB(210, 218, 255) },
+		Atmo = { Enabled = true, Density = 0.28, Haze = 1.4, Glare = 0.25, Color = Color3.fromRGB(168, 174, 182), Decay = Color3.fromRGB(224, 228, 236) },
 		SunRays = { Enabled = false },
-		DOF = { Enabled = true, FocusDistance = 14, InFocusRadius = 22, FarIntensity = 0.2 },
+		DOF = { Enabled = true, FocusDistance = 24, InFocusRadius = 26, FarIntensity = 0.16 },
 	},
 	["Desert Mirage"] = {
 		ClockTime = 7.0,
 		Brightness = 2.5,
 		Exposure = 0.45,
-		Ambient = Color3.fromRGB(80, 40, 10),
-		OutdoorAmbient = Color3.fromRGB(100, 50, 10),
+		Ambient = Color3.fromRGB(108, 80, 68),
+		OutdoorAmbient = Color3.fromRGB(142, 106, 82),
 		ColorShiftTop = Color3.fromRGB(240, 127, 14),
 		ColorShiftBottom = Color3.fromRGB(240, 120, 20),
-		FogColor = Color3.fromRGB(100, 55, 20),
+		FogColor = Color3.fromRGB(158, 112, 76),
 		FogStart = 0,
-		FogEnd = 1200,
-		ShadowSoftness = 0.1,
+		FogEnd = 3800,
+		ShadowSoftness = 0.12,
 		Sky = "Clear Day",
 		StarCount = 1500,
 		Bloom = { Enabled = true, Intensity = 0.16, Size = 90, Threshold = 0.1 },
-		CC = { Enabled = true, Saturation = 0.1, Contrast = 0.05, Brightness = 0, Tint = Color3.fromRGB(255, 224, 210) },
+		CC = { Enabled = true, Saturation = 0.1, Contrast = 0.05, Brightness = 0.02, Tint = Color3.fromRGB(255, 228, 214) },
 		Atmo = { Enabled = false },
 		SunRays = { Enabled = true, Intensity = 0.07, Spread = 1.0 },
 		DOF = { Enabled = false },
@@ -733,39 +735,39 @@ local PRESETS = {
 		ClockTime = 16.4,
 		Brightness = 2.3,
 		Exposure = 0.3,
-		Ambient = Color3.fromRGB(98, 68, 86),
-		OutdoorAmbient = Color3.fromRGB(168, 128, 148),
+		Ambient = Color3.fromRGB(106, 82, 98),
+		OutdoorAmbient = Color3.fromRGB(172, 134, 154),
 		ColorShiftTop = Color3.fromRGB(255, 175, 210),
 		ColorShiftBottom = Color3.fromRGB(95, 55, 85),
 		FogColor = Color3.fromRGB(255, 210, 228),
 		FogStart = 0,
-		FogEnd = 3500,
+		FogEnd = 4500,
 		ShadowSoftness = 0.3,
 		Sky = "Pink Galaxy",
 		StarCount = 2200,
 		Bloom = { Enabled = true, Intensity = 0.36, Size = 46, Threshold = 0.7 },
 		CC = { Enabled = true, Saturation = 0.18, Contrast = 0.08, Brightness = 0.03, Tint = Color3.fromRGB(255, 232, 242) },
-		Atmo = { Enabled = true, Density = 0.25, Haze = 1.1, Glare = 0.25, Color = Color3.fromRGB(255, 195, 220), Decay = Color3.fromRGB(215, 130, 175) },
+		Atmo = { Enabled = true, Density = 0.24, Haze = 1.1, Glare = 0.25, Color = Color3.fromRGB(255, 195, 220), Decay = Color3.fromRGB(215, 130, 175) },
 		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.9 },
 		DOF = { Enabled = false },
 	},
 	["Cyberpunk Night"] = {
 		ClockTime = 0.8,
-		Brightness = 1.8,
-		Exposure = 0.15,
-		Ambient = Color3.fromRGB(22, 28, 56),
-		OutdoorAmbient = Color3.fromRGB(35, 48, 92),
+		Brightness = 2.1,
+		Exposure = 0.3,
+		Ambient = Color3.fromRGB(64, 72, 112),
+		OutdoorAmbient = Color3.fromRGB(88, 102, 152),
 		ColorShiftTop = Color3.fromRGB(0, 235, 255),
 		ColorShiftBottom = Color3.fromRGB(255, 0, 140),
-		FogColor = Color3.fromRGB(12, 16, 34),
+		FogColor = Color3.fromRGB(32, 42, 78),
 		FogStart = 0,
-		FogEnd = 2200,
-		ShadowSoftness = 0.15,
+		FogEnd = 4800,
+		ShadowSoftness = 0.2,
 		Sky = "Nebula Space",
 		StarCount = 5000,
-		Bloom = { Enabled = true, Intensity = 0.55, Size = 48, Threshold = 0.62 },
-		CC = { Enabled = true, Saturation = 0.35, Contrast = 0.24, Brightness = -0.02, Tint = Color3.fromRGB(215, 235, 255) },
-		Atmo = { Enabled = true, Density = 0.32, Haze = 1.5, Glare = 0.1, Color = Color3.fromRGB(18, 45, 95), Decay = Color3.fromRGB(95, 18, 110) },
+		Bloom = { Enabled = true, Intensity = 0.5, Size = 48, Threshold = 0.65 },
+		CC = { Enabled = true, Saturation = 0.34, Contrast = 0.18, Brightness = 0.04, Tint = Color3.fromRGB(220, 238, 255) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.2, Glare = 0.1, Color = Color3.fromRGB(54, 90, 158), Decay = Color3.fromRGB(108, 42, 132) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
@@ -773,59 +775,59 @@ local PRESETS = {
 		ClockTime = 11.5,
 		Brightness = 2.6,
 		Exposure = 0.35,
-		Ambient = Color3.fromRGB(125, 145, 175),
-		OutdoorAmbient = Color3.fromRGB(175, 200, 230),
+		Ambient = Color3.fromRGB(128, 148, 178),
+		OutdoorAmbient = Color3.fromRGB(178, 202, 232),
 		ColorShiftTop = Color3.fromRGB(210, 235, 255),
 		ColorShiftBottom = Color3.fromRGB(130, 165, 205),
 		FogColor = Color3.fromRGB(220, 236, 255),
 		FogStart = 0,
-		FogEnd = 2800,
+		FogEnd = 4200,
 		ShadowSoftness = 0.35,
 		Sky = "Cloudy Soft",
 		StarCount = 1000,
 		Bloom = { Enabled = true, Intensity = 0.32, Size = 52, Threshold = 0.78 },
 		CC = { Enabled = true, Saturation = -0.1, Contrast = 0.12, Brightness = 0.04, Tint = Color3.fromRGB(228, 242, 255) },
-		Atmo = { Enabled = true, Density = 0.34, Haze = 1.6, Glare = 0.2, Color = Color3.fromRGB(210, 232, 255), Decay = Color3.fromRGB(155, 190, 230) },
+		Atmo = { Enabled = true, Density = 0.26, Haze = 1.4, Glare = 0.2, Color = Color3.fromRGB(210, 232, 255), Decay = Color3.fromRGB(155, 190, 230) },
 		SunRays = { Enabled = true, Intensity = 0.05, Spread = 0.8 },
 		DOF = { Enabled = false },
 	},
 	["Vaporwave 80s"] = {
 		ClockTime = 18.1,
-		Brightness = 2.2,
-		Exposure = 0.2,
-		Ambient = Color3.fromRGB(82, 28, 110),
-		OutdoorAmbient = Color3.fromRGB(130, 45, 155),
+		Brightness = 2.25,
+		Exposure = 0.25,
+		Ambient = Color3.fromRGB(96, 66, 128),
+		OutdoorAmbient = Color3.fromRGB(144, 86, 172),
 		ColorShiftTop = Color3.fromRGB(255, 65, 195),
 		ColorShiftBottom = Color3.fromRGB(0, 225, 255),
-		FogColor = Color3.fromRGB(68, 18, 98),
+		FogColor = Color3.fromRGB(82, 42, 118),
 		FogStart = 0,
-		FogEnd = 2600,
-		ShadowSoftness = 0.2,
+		FogEnd = 4200,
+		ShadowSoftness = 0.22,
 		Sky = "Pink Galaxy",
 		StarCount = 4200,
-		Bloom = { Enabled = true, Intensity = 0.48, Size = 44, Threshold = 0.68 },
-		CC = { Enabled = true, Saturation = 0.42, Contrast = 0.18, Brightness = 0, Tint = Color3.fromRGB(250, 210, 255) },
-		Atmo = { Enabled = true, Density = 0.3, Haze = 1.4, Glare = 0.25, Color = Color3.fromRGB(190, 45, 165), Decay = Color3.fromRGB(35, 195, 235) },
+		Bloom = { Enabled = true, Intensity = 0.46, Size = 44, Threshold = 0.68 },
+		CC = { Enabled = true, Saturation = 0.4, Contrast = 0.16, Brightness = 0.03, Tint = Color3.fromRGB(250, 214, 255) },
+		Atmo = { Enabled = true, Density = 0.24, Haze = 1.25, Glare = 0.25, Color = Color3.fromRGB(190, 58, 168), Decay = Color3.fromRGB(48, 198, 238) },
 		SunRays = { Enabled = true, Intensity = 0.09, Spread = 1.0 },
 		DOF = { Enabled = false },
 	},
 	["Deep Nebula"] = {
 		ClockTime = 22.5,
-		Brightness = 1.6,
-		Exposure = 0.2,
-		Ambient = Color3.fromRGB(35, 35, 68),
-		OutdoorAmbient = Color3.fromRGB(58, 55, 110),
+		Brightness = 2.05,
+		Exposure = 0.3,
+		Ambient = Color3.fromRGB(68, 68, 112),
+		OutdoorAmbient = Color3.fromRGB(96, 94, 150),
 		ColorShiftTop = Color3.fromRGB(120, 100, 255),
-		ColorShiftBottom = Color3.fromRGB(20, 20, 50),
-		FogColor = Color3.fromRGB(15, 14, 32),
+		ColorShiftBottom = Color3.fromRGB(42, 42, 82),
+		FogColor = Color3.fromRGB(34, 32, 68),
 		FogStart = 0,
-		FogEnd = 6000,
+		FogEnd = 7500,
 		ShadowSoftness = 0.25,
 		Sky = "Evening Clouds",
 		StarCount = 5000,
 		Bloom = { Enabled = true, Intensity = 0.38, Size = 36, Threshold = 0.74 },
-		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.2, Brightness = 0, Tint = Color3.fromRGB(220, 225, 255) },
-		Atmo = { Enabled = true, Density = 0.22, Haze = 0.9, Glare = 0.1, Color = Color3.fromRGB(45, 40, 95), Decay = Color3.fromRGB(20, 20, 55) },
+		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.16, Brightness = 0.04, Tint = Color3.fromRGB(224, 228, 255) },
+		Atmo = { Enabled = true, Density = 0.2, Haze = 0.85, Glare = 0.1, Color = Color3.fromRGB(72, 68, 136), Decay = Color3.fromRGB(42, 40, 88) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
@@ -833,24 +835,24 @@ local PRESETS = {
 		ClockTime = 9.5,
 		Brightness = 3.15,
 		Exposure = 0.55,
-		EnvDiffuse = 0.65,
+		EnvDiffuse = 0.7,
 		EnvSpecular = 1.0,
-		Ambient = Color3.fromRGB(32, 36, 46),
-		OutdoorAmbient = Color3.fromRGB(68, 76, 94),
+		Ambient = Color3.fromRGB(74, 82, 100),
+		OutdoorAmbient = Color3.fromRGB(114, 126, 148),
 		ColorShiftTop = Color3.fromRGB(255, 247, 237),
 		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
 		FogColor = Color3.fromRGB(215, 232, 255),
 		FogStart = 0,
-		FogEnd = 4500,
-		ShadowSoftness = 0.12,
+		FogEnd = 5500,
+		ShadowSoftness = 0.14,
 		Sky = "Clear Day",
 		StarCount = 1500,
 		Clouds = { Cover = 0.72, Density = 0.32, Color = Color3.fromRGB(255, 255, 255) },
 		Bloom = { Enabled = true, Intensity = 0.32, Size = 18, Threshold = 0.8 },
-		CC = { Enabled = true, Saturation = -0.18, Contrast = 0.36, Brightness = 0.04, Tint = Color3.fromRGB(244, 246, 250) },
-		Atmo = { Enabled = true, Density = 0.34, Haze = 0.75, Glare = 0.35, Color = Color3.fromRGB(175, 221, 255), Decay = Color3.fromRGB(25, 110, 175) },
+		CC = { Enabled = true, Saturation = -0.14, Contrast = 0.26, Brightness = 0.04, Tint = Color3.fromRGB(244, 246, 250) },
+		Atmo = { Enabled = true, Density = 0.26, Haze = 0.75, Glare = 0.35, Color = Color3.fromRGB(175, 221, 255), Decay = Color3.fromRGB(45, 122, 182) },
 		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.9 },
-		DOF = { Enabled = true, FocusDistance = 26, InFocusRadius = 22, FarIntensity = 0.22 },
+		DOF = { Enabled = true, FocusDistance = 26, InFocusRadius = 24, FarIntensity = 0.18 },
 	},
 	["RTX Golden Evening"] = {
 		ClockTime = 17.3,
@@ -858,115 +860,115 @@ local PRESETS = {
 		Exposure = 0.45,
 		EnvDiffuse = 0.75,
 		EnvSpecular = 1.0,
-		Ambient = Color3.fromRGB(48, 32, 26),
-		OutdoorAmbient = Color3.fromRGB(88, 56, 44),
+		Ambient = Color3.fromRGB(84, 68, 80),
+		OutdoorAmbient = Color3.fromRGB(126, 98, 92),
 		ColorShiftTop = Color3.fromRGB(255, 168, 95),
-		ColorShiftBottom = Color3.fromRGB(28, 14, 24),
+		ColorShiftBottom = Color3.fromRGB(42, 28, 38),
 		FogColor = Color3.fromRGB(210, 165, 145),
 		FogStart = 0,
-		FogEnd = 3200,
+		FogEnd = 4500,
 		ShadowSoftness = 0.18,
 		Sky = "Clear Day",
 		StarCount = 2000,
 		Clouds = { Cover = 0.64, Density = 0.48, Color = Color3.fromRGB(255, 176, 138) },
 		Bloom = { Enabled = true, Intensity = 0.36, Size = 32, Threshold = 0.76 },
-		CC = { Enabled = true, Saturation = -0.12, Contrast = 0.34, Brightness = 0.03, Tint = Color3.fromRGB(255, 214, 192) },
-		Atmo = { Enabled = true, Density = 0.36, Haze = 1.65, Glare = 0.38, Color = Color3.fromRGB(215, 168, 148), Decay = Color3.fromRGB(65, 44, 38) },
+		CC = { Enabled = true, Saturation = -0.1, Contrast = 0.26, Brightness = 0.04, Tint = Color3.fromRGB(255, 218, 198) },
+		Atmo = { Enabled = true, Density = 0.26, Haze = 1.4, Glare = 0.35, Color = Color3.fromRGB(215, 168, 148), Decay = Color3.fromRGB(82, 58, 52) },
 		SunRays = { Enabled = true, Intensity = 0.12, Spread = 1.0 },
-		DOF = { Enabled = true, FocusDistance = 24, InFocusRadius = 20, FarIntensity = 0.2 },
+		DOF = { Enabled = true, FocusDistance = 26, InFocusRadius = 22, FarIntensity = 0.18 },
 	},
 	["Tokyowami Shader"] = {
 		ClockTime = 6.7,
-		Brightness = 2.15,
-		Exposure = 0.24,
-		EnvDiffuse = 0.5,
+		Brightness = 2.35,
+		Exposure = 0.28,
+		EnvDiffuse = 0.6,
 		EnvSpecular = 0.85,
-		Ambient = Color3.fromRGB(59, 33, 27),
-		OutdoorAmbient = Color3.fromRGB(42, 12, 58),
+		Ambient = Color3.fromRGB(86, 68, 84),
+		OutdoorAmbient = Color3.fromRGB(112, 84, 120),
 		ColorShiftTop = Color3.fromRGB(240, 127, 14),
-		ColorShiftBottom = Color3.fromRGB(14, 0, 24),
-		FogColor = Color3.fromRGB(94, 76, 106),
+		ColorShiftBottom = Color3.fromRGB(36, 22, 48),
+		FogColor = Color3.fromRGB(114, 92, 126),
 		FogStart = 0,
-		FogEnd = 1400,
-		ShadowSoftness = 0.08,
+		FogEnd = 3800,
+		ShadowSoftness = 0.1,
 		Sky = "Clear Day",
 		StarCount = 2800,
-		SoftBlur = 1.5,
+		SoftBlur = 1.2,
 		Clouds = { Cover = 0.52, Density = 0.38, Color = Color3.fromRGB(255, 165, 145) },
 		Bloom = { Enabled = true, Intensity = 0.22, Size = 92, Threshold = 0.15 },
-		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.08, Brightness = 0, Tint = Color3.fromRGB(255, 224, 219) },
+		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.08, Brightness = 0.02, Tint = Color3.fromRGB(255, 228, 222) },
 		Atmo = { Enabled = false },
 		SunRays = { Enabled = true, Intensity = 0.07, Spread = 1.0 },
 		DOF = { Enabled = false },
 	},
 	["Pale Frost Shader"] = {
 		ClockTime = 0.2,
-		Brightness = 1.25,
-		Exposure = 0.5,
+		Brightness = 1.85,
+		Exposure = 0.45,
 		EnvDiffuse = 1.0,
 		EnvSpecular = 1.0,
 		Ambient = Color3.fromRGB(150, 170, 200),
 		OutdoorAmbient = Color3.fromRGB(185, 205, 232),
 		ColorShiftTop = Color3.fromRGB(215, 232, 255),
 		ColorShiftBottom = Color3.fromRGB(120, 145, 180),
-		FogColor = Color3.fromRGB(235, 242, 255),
-		FogStart = 90,
-		FogEnd = 950,
+		FogColor = Color3.fromRGB(228, 238, 255),
+		FogStart = 120,
+		FogEnd = 3800,
 		ShadowSoftness = 0.35,
 		Sky = "Cloudy Soft",
 		StarCount = 1800,
-		Clouds = { Cover = 0.82, Density = 0.65, Color = Color3.fromRGB(220, 234, 255) },
-		Bloom = { Enabled = true, Intensity = 0.72, Size = 56, Threshold = 0.7 },
-		CC = { Enabled = true, Saturation = -0.55, Contrast = 0.15, Brightness = 0.02, Tint = Color3.fromRGB(235, 242, 255) },
-		Atmo = { Enabled = true, Density = 0.62, Haze = 4.5, Glare = 0.08, Color = Color3.fromRGB(232, 240, 255), Decay = Color3.fromRGB(185, 202, 225) },
-		SunRays = { Enabled = true, Intensity = 0.1, Spread = 0.85 },
-		DOF = { Enabled = true, FocusDistance = 42, InFocusRadius = 28, FarIntensity = 0.36 },
+		Clouds = { Cover = 0.8, Density = 0.58, Color = Color3.fromRGB(220, 234, 255) },
+		Bloom = { Enabled = true, Intensity = 0.52, Size = 52, Threshold = 0.72 },
+		CC = { Enabled = true, Saturation = -0.42, Contrast = 0.14, Brightness = 0.03, Tint = Color3.fromRGB(235, 242, 255) },
+		Atmo = { Enabled = true, Density = 0.26, Haze = 1.8, Glare = 0.08, Color = Color3.fromRGB(226, 236, 255), Decay = Color3.fromRGB(178, 198, 224) },
+		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.85 },
+		DOF = { Enabled = true, FocusDistance = 42, InFocusRadius = 32, FarIntensity = 0.22 },
 	},
 	["Dreamy Night Shader"] = {
 		ClockTime = 0.0,
-		Brightness = 0.75,
-		Exposure = 0.25,
-		EnvDiffuse = 0.6,
+		Brightness = 1.85,
+		Exposure = 0.32,
+		EnvDiffuse = 0.7,
 		EnvSpecular = 0.9,
-		Ambient = Color3.fromRGB(55, 62, 108),
-		OutdoorAmbient = Color3.fromRGB(72, 82, 138),
+		Ambient = Color3.fromRGB(76, 84, 132),
+		OutdoorAmbient = Color3.fromRGB(102, 112, 168),
 		ColorShiftTop = Color3.fromRGB(165, 180, 255),
-		ColorShiftBottom = Color3.fromRGB(35, 40, 82),
-		FogColor = Color3.fromRGB(38, 44, 88),
+		ColorShiftBottom = Color3.fromRGB(52, 58, 102),
+		FogColor = Color3.fromRGB(52, 60, 108),
 		FogStart = 0,
-		FogEnd = 2800,
-		ShadowSoftness = 0.4,
+		FogEnd = 5000,
+		ShadowSoftness = 0.35,
 		Sky = "Dreamy Galaxy",
 		StarCount = 5000,
-		SoftBlur = 3.5,
+		SoftBlur = 2.0,
 		Clouds = { Cover = 0.48, Density = 0.35, Color = Color3.fromRGB(145, 160, 255) },
-		Bloom = { Enabled = true, Intensity = 1.15, Size = 82, Threshold = 0.95 },
-		CC = { Enabled = true, Saturation = 0.25, Contrast = -0.06, Brightness = 0.08, Tint = Color3.fromRGB(210, 220, 255) },
-		Atmo = { Enabled = true, Density = 0.42, Haze = 2.0, Glare = 0.2, Color = Color3.fromRGB(165, 178, 255), Decay = Color3.fromRGB(105, 118, 178) },
+		Bloom = { Enabled = true, Intensity = 0.68, Size = 68, Threshold = 0.85 },
+		CC = { Enabled = true, Saturation = 0.24, Contrast = 0.06, Brightness = 0.06, Tint = Color3.fromRGB(214, 224, 255) },
+		Atmo = { Enabled = true, Density = 0.24, Haze = 1.4, Glare = 0.2, Color = Color3.fromRGB(152, 166, 245), Decay = Color3.fromRGB(98, 112, 172) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
 	["Stormy Thunder"] = {
 		ClockTime = 15.2,
-		Brightness = 0.55,
-		Exposure = 0.05,
-		EnvDiffuse = 0.45,
+		Brightness = 1.65,
+		Exposure = 0.24,
+		EnvDiffuse = 0.65,
 		EnvSpecular = 1.0,
-		Ambient = Color3.fromRGB(42, 48, 64),
-		OutdoorAmbient = Color3.fromRGB(58, 68, 88),
-		ColorShiftTop = Color3.fromRGB(110, 135, 175),
-		ColorShiftBottom = Color3.fromRGB(18, 22, 34),
-		FogColor = Color3.fromRGB(52, 60, 78),
+		Ambient = Color3.fromRGB(72, 78, 98),
+		OutdoorAmbient = Color3.fromRGB(96, 106, 128),
+		ColorShiftTop = Color3.fromRGB(118, 142, 182),
+		ColorShiftBottom = Color3.fromRGB(42, 48, 66),
+		FogColor = Color3.fromRGB(72, 82, 104),
 		FogStart = 0,
-		FogEnd = 1600,
-		ShadowSoftness = 0.5,
+		FogEnd = 3800,
+		ShadowSoftness = 0.45,
 		Sky = "Overcast Rain",
 		StarCount = 0,
-		Clouds = { Cover = 0.94, Density = 0.92, Color = Color3.fromRGB(54, 62, 82) },
+		Clouds = { Cover = 0.92, Density = 0.88, Color = Color3.fromRGB(74, 84, 106) },
 		Lightning = true,
-		Bloom = { Enabled = true, Intensity = 0.42, Size = 38, Threshold = 0.72 },
-		CC = { Enabled = true, Saturation = -0.32, Contrast = 0.26, Brightness = -0.04, Tint = Color3.fromRGB(190, 208, 238) },
-		Atmo = { Enabled = true, Density = 0.56, Haze = 2.4, Glare = 0.12, Color = Color3.fromRGB(74, 84, 106), Decay = Color3.fromRGB(38, 44, 62) },
+		Bloom = { Enabled = true, Intensity = 0.4, Size = 38, Threshold = 0.72 },
+		CC = { Enabled = true, Saturation = -0.26, Contrast = 0.18, Brightness = 0.03, Tint = Color3.fromRGB(198, 214, 242) },
+		Atmo = { Enabled = true, Density = 0.28, Haze = 1.6, Glare = 0.12, Color = Color3.fromRGB(88, 98, 122), Decay = Color3.fromRGB(58, 66, 86) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
@@ -2477,8 +2479,139 @@ local function spawnGrabSnapBurst(burstPos)
 		return
 	end
 
-	local burstCol = State.GrabRainbow and Color3.fromHSV((tick() * 0.25 * State.GrabRainbowSpeed) % 1, 0.88, 1) or State.GrabColor1
+	local now = tick()
+	local burstCol = State.GrabRainbow and Color3.fromHSV((now * 0.25 * State.GrabRainbowSpeed) % 1, 0.88, 1) or State.GrabColor1
+	local burstCol2 = State.GrabRainbow and Color3.fromHSV(((now * 0.25 * State.GrabRainbowSpeed) + 0.18) % 1, 0.88, 1) or State.GrabColor2
+	local style = State.GrabSnapStyle or "Neon Burst"
 
+	if style == "Flash" then
+		local flashHost = Instance.new("Part")
+		flashHost.Name = "_Tempo_GrabSnapFlash"
+		flashHost.Anchored = true
+		flashHost.CanCollide = false
+		flashHost.CanTouch = false
+		flashHost.CanQuery = false
+		flashHost.Massless = true
+		flashHost.CastShadow = false
+		flashHost.Transparency = 1
+		flashHost.Size = Vector3.new(0.2, 0.2, 0.2)
+		flashHost.CFrame = CFrame.new(burstPos)
+		flashHost.Parent = Workspace
+
+		local light = Instance.new("PointLight")
+		light.Name = "_Tempo_GrabFlashLight"
+		light.Color = burstCol
+		light.Brightness = 8
+		light.Range = 22
+		light.Shadows = false
+		light.Parent = flashHost
+
+		TweenService:Create(light, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Brightness = 0,
+			Range = 4,
+		}):Play()
+		Debris:AddItem(flashHost, 0.14)
+		return
+	end
+
+	if style == "Shockwave" then
+		local ring = Instance.new("Part")
+		ring.Name = "_Tempo_GrabSnapShockwave"
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Material = Enum.Material.Neon
+		ring.Color = burstCol
+		ring.Anchored = true
+		ring.CanCollide = false
+		ring.CanTouch = false
+		ring.CanQuery = false
+		ring.Massless = true
+		ring.CastShadow = false
+		ring.Transparency = 0.08
+		ring.Size = Vector3.new(0.14, 0.7, 0.7)
+		ring.CFrame = CFrame.new(burstPos) * CFrame.Angles(0, 0, math.rad(90))
+		ring.Parent = Workspace
+
+		TweenService:Create(ring, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Size = Vector3.new(0.04, 8.5, 8.5),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(ring, 0.34)
+		return
+	end
+
+	if style == "Implosion" then
+		local shell = Instance.new("Part")
+		shell.Name = "_Tempo_GrabSnapImplodeSphere"
+		shell.Shape = Enum.PartType.Ball
+		shell.Material = Enum.Material.ForceField
+		shell.Color = burstCol
+		shell.Anchored = true
+		shell.CanCollide = false
+		shell.CanTouch = false
+		shell.CanQuery = false
+		shell.Massless = true
+		shell.CastShadow = false
+		shell.Transparency = 0.45
+		shell.Size = Vector3.new(4.2, 4.2, 4.2)
+		shell.CFrame = CFrame.new(burstPos)
+		shell.Parent = Workspace
+
+		TweenService:Create(shell, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+			Size = Vector3.new(0.2, 0.2, 0.2),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(shell, 0.32)
+
+		local implodeHost = Instance.new("Part")
+		implodeHost.Name = "_Tempo_GrabSnapImplodeHost"
+		implodeHost.Shape = Enum.PartType.Ball
+		implodeHost.Anchored = true
+		implodeHost.CanCollide = false
+		implodeHost.CanTouch = false
+		implodeHost.CanQuery = false
+		implodeHost.Massless = true
+		implodeHost.CastShadow = false
+		implodeHost.Transparency = 1
+		implodeHost.Size = Vector3.new(4.6, 4.6, 4.6)
+		implodeHost.CFrame = CFrame.new(burstPos)
+		implodeHost.Parent = Workspace
+
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Name = "_Tempo_GrabSnapImplodeParticles"
+		emitter.Texture = "rbxassetid://243098098"
+		emitter.Rate = 0
+		emitter.Color = ColorSequence.new(burstCol2, burstCol)
+		emitter.LightEmission = 1
+		emitter.LockedToPart = true
+		pcall(function()
+			emitter.Shape = Enum.ParticleEmitterShape.Sphere
+			emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+			emitter.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
+		end)
+		emitter.Lifetime = NumberRange.new(0.22, 0.28)
+		emitter.Speed = NumberRange.new(13, 18)
+		emitter.SpreadAngle = Vector2.new(0, 0)
+		emitter.Drag = 0
+		emitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.3),
+			NumberSequenceKeypoint.new(0.8, 0.18),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(0.7, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		emitter.Parent = implodeHost
+
+		pcall(function()
+			emitter:Emit(26)
+		end)
+		Debris:AddItem(implodeHost, 0.45)
+		return
+	end
+
+	-- "Neon Burst" (по умолчанию: сфера + искры)
 	local sphere = Instance.new("Part")
 	sphere.Name = "_Tempo_GrabSnapSphere"
 	sphere.Shape = Enum.PartType.Ball
@@ -2518,7 +2651,7 @@ local function spawnGrabSnapBurst(burstPos)
 	emitter.Name = "_Tempo_GrabSnapSparks"
 	emitter.Texture = "rbxassetid://243098098"
 	emitter.Rate = 0
-	emitter.Color = ColorSequence.new(burstCol, State.GrabColor2)
+	emitter.Color = ColorSequence.new(burstCol, burstCol2)
 	emitter.LightEmission = 1
 	emitter.Lifetime = NumberRange.new(0.28, 0.6)
 	emitter.Speed = NumberRange.new(12, 26)
@@ -2566,12 +2699,18 @@ local function clearGrabFX(restoreBeam, suppressBurst)
 			ActiveGrabFX.Beam.Width1 = orig.Width1
 			ActiveGrabFX.Beam.Texture = orig.Texture
 			ActiveGrabFX.Beam.TextureSpeed = orig.TextureSpeed
+			ActiveGrabFX.Beam.TextureLength = orig.TextureLength
+			ActiveGrabFX.Beam.TextureMode = orig.TextureMode
 			ActiveGrabFX.Beam.CurveSize0 = orig.CurveSize0
 			ActiveGrabFX.Beam.CurveSize1 = orig.CurveSize1
 			ActiveGrabFX.Beam.LightEmission = orig.LightEmission
+			ActiveGrabFX.Beam.LightInfluence = orig.LightInfluence
 			ActiveGrabFX.Beam.Transparency = orig.Transparency
-			if orig.Attachment0 then
+			if orig.Attachment0 and orig.Attachment0.Parent then
 				ActiveGrabFX.Beam.Attachment0 = orig.Attachment0
+			end
+			if ActiveGrabFX.Beam.Attachment1 == nil and orig.Attachment1 and orig.Attachment1.Parent then
+				ActiveGrabFX.Beam.Attachment1 = orig.Attachment1
 			end
 		end)
 	end
@@ -2641,7 +2780,20 @@ local function bindGrabPartsModel(model)
 		local beamPart = model:WaitForChild("BeamPart", 3)
 		local grabPart = model:WaitForChild("GrabPart", 3)
 		local dragPart = model:FindFirstChild("DragPart")
-		local grabBeam = beamPart and (beamPart:FindFirstChild("GrabBeam") or beamPart:FindFirstChildWhichIsA("Beam"))
+		local grabBeam = nil
+		if beamPart then
+			grabBeam = beamPart:FindFirstChild("GrabBeam")
+				or beamPart:FindFirstChildWhichIsA("Beam")
+				or beamPart:WaitForChild("GrabBeam", 1)
+		end
+		if not grabBeam then
+			for _, desc in ipairs(model:GetDescendants()) do
+				if desc:IsA("Beam") then
+					grabBeam = desc
+					break
+				end
+			end
+		end
 
 		ActiveGrabFX.Model = model
 		ActiveGrabFX.Beam = grabBeam
@@ -2664,11 +2816,15 @@ local function bindGrabPartsModel(model)
 					Width1 = grabBeam.Width1,
 					Texture = grabBeam.Texture,
 					TextureSpeed = grabBeam.TextureSpeed,
+					TextureLength = grabBeam.TextureLength,
+					TextureMode = grabBeam.TextureMode,
 					CurveSize0 = grabBeam.CurveSize0,
 					CurveSize1 = grabBeam.CurveSize1,
 					LightEmission = grabBeam.LightEmission,
+					LightInfluence = grabBeam.LightInfluence,
 					Transparency = grabBeam.Transparency,
 					Attachment0 = grabBeam.Attachment0,
+					Attachment1 = grabBeam.Attachment1,
 				}
 			end)
 
@@ -2863,21 +3019,64 @@ local function stepGrabVisuals(now)
 	end
 
 	local beam = ActiveGrabFX.Beam
+	if (not beam or not beam.Parent) and model and model.Parent then
+		for _, desc in ipairs(model:GetDescendants()) do
+			if desc:IsA("Beam") then
+				beam = desc
+				ActiveGrabFX.Beam = desc
+				break
+			end
+		end
+	end
 	if beam and beam.Parent then
 		pcall(function()
+			local orig = ActiveGrabFX.OrigBeamProps
+			local savedAtt0 = beam.Attachment0
+			local savedAtt1 = beam.Attachment1
+
+			if State.GrabHandView then
+				local handAtt = getHandAttachment(LocalPlayer.Character)
+				if handAtt and handAtt.Parent then
+					savedAtt0 = handAtt
+				end
+			elseif orig and orig.Attachment0 and orig.Attachment0.Parent then
+				savedAtt0 = orig.Attachment0
+			end
+
+			local skinTex = GRAB_SKIN_TEXTURES[State.GrabSkin]
+			if skinTex == nil then
+				skinTex = GRAB_SKIN_TEXTURES["Default"]
+			end
+
+			beam.Enabled = true
 			beam.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, c1),
 				ColorSequenceKeypoint.new(1, c2),
 			})
 			beam.Width0 = State.GrabWidth
-			beam.Width1 = State.GrabWidth * 0.85
-			beam.Texture = GRAB_SKIN_TEXTURES[State.GrabSkin] or GRAB_SKIN_TEXTURES["Default"]
+			beam.Width1 = State.GrabWidth
+			beam.Texture = skinTex
+			if skinTex ~= "" then
+				beam.TextureMode = Enum.TextureMode.Wrap
+				beam.TextureLength = 2.4
+			end
 			beam.TextureSpeed = State.GrabTextureSpeed
 			beam.CurveSize0 = State.GrabCurve
 			beam.CurveSize1 = -State.GrabCurve
+			beam.LightInfluence = 0
 			beam.LightEmission = State.GrabLightEmission
 			beam.Transparency = NumberSequence.new(State.GrabTransparency)
 			beam.FaceCamera = true
+
+			-- Гарантия сохранения точек привязки при смене скина / ширины
+			if savedAtt0 and beam.Attachment0 ~= savedAtt0 then
+				beam.Attachment0 = savedAtt0
+			end
+			if savedAtt1 and beam.Attachment1 ~= savedAtt1 then
+				beam.Attachment1 = savedAtt1
+			elseif beam.Attachment1 == nil and orig and orig.Attachment1 and orig.Attachment1.Parent then
+				beam.Attachment1 = orig.Attachment1
+			end
 		end)
 	end
 
@@ -3246,47 +3445,189 @@ local function spawnJumpShockwave(position, color)
 	Debris:AddItem(ring, 0.7)
 end
 
--- module-level state (VisualEffects: Jump Rings & Ghost Trail)
-local LastJumpRingAt = 0
+-- module-level state (VisualEffects: Jump Effects & Ghost Trail)
+CosmeticObjects.ActiveJumpRings = {}
+CosmeticObjects.LastJumpAt = 0
+CosmeticObjects.LastLandAt = 0
 local GhostSpawnAccum = 0
 local ActiveGhosts = {}
 
-local function spawnJumpRing(position)
+do
+	local function stepActiveJumpRings(dt)
+		local list = CosmeticObjects.ActiveJumpRings
+		for i = #list, 1, -1 do
+			local item = list[i]
+			local part = item.Part
+			if not part or not part.Parent then
+				table.remove(list, i)
+			else
+				item.Elapsed += dt
+				if item.Elapsed >= 0 then
+					local progress = math.clamp(item.Elapsed / item.Duration, 0, 1)
+					-- Расширение с плавным замедлением в конце (Ease-Out Cubic)
+					local easedRadius = 1 - ((1 - progress) ^ 3)
+					-- Плавное растворение до Transparency = 1 (Smoothstep)
+					local easedFade = progress * progress * (3 - 2 * progress)
+
+					local curDiam = math.lerp(item.StartRadius, item.EndRadius, easedRadius)
+					local curThick = math.lerp(item.StartThick, item.EndThick, progress)
+					part.Size = Vector3.new(curThick, curDiam, curDiam)
+					part.Transparency = math.lerp(item.StartTrans, 1, easedFade)
+
+					if progress >= 1 then
+						safeDestroy(part)
+						table.remove(list, i)
+					end
+				end
+			end
+		end
+	end
+
+	trackConn(RunService.Heartbeat:Connect(stepActiveJumpRings))
+end
+
+local function spawnJumpRing(position, isLanding)
 	if not State.JumpRingsEnabled then
 		return
 	end
-	local now = tick()
-	if now - LastJumpRingAt < 0.08 then
+	local style = State.JumpEffectStyle or "Rings"
+	if style == "None" then
 		return
 	end
-	LastJumpRingAt = now
+
+	local now = tick()
+	if isLanding then
+		if now - (CosmeticObjects.LastLandAt or 0) < 0.08 then
+			return
+		end
+		CosmeticObjects.LastLandAt = now
+	else
+		if now - (CosmeticObjects.LastJumpAt or 0) < 0.08 then
+			return
+		end
+		CosmeticObjects.LastJumpAt = now
+	end
 
 	local col = State.CosmeticRainbow and Color3.fromHSV((now * 0.25) % 1, 0.85, 1) or State.RingColor
+	local col2 = State.CosmeticRainbow and Color3.fromHSV(((now * 0.25) + 0.18) % 1, 0.85, 1) or State.CosmeticColor2
 	local thick = math.clamp(State.RingThickness, 0.02, 0.6)
 	local radius = math.clamp(State.RingRadius, 1.0, 20.0)
+	local groundPos = position - Vector3.new(0, 2.55, 0)
 
-	local ring = Instance.new("Part")
-	ring.Name = "_Tempo_JumpRing"
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.CanTouch = false
-	ring.CanQuery = false
-	ring.Massless = true
-	ring.CastShadow = false
-	ring.Material = Enum.Material.Neon
-	ring.Color = col
-	ring.Transparency = 0.08
-	ring.Size = Vector3.new(thick, 0.5, 0.5)
-	ring.CFrame = CFrame.new(position - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	ring.Parent = Workspace
+	if style == "Dust" then
+		local dustHost = Instance.new("Part")
+		dustHost.Name = "_Tempo_JumpDustHost"
+		dustHost.Anchored = true
+		dustHost.CanCollide = false
+		dustHost.CanTouch = false
+		dustHost.CanQuery = false
+		dustHost.Massless = true
+		dustHost.CastShadow = false
+		dustHost.Transparency = 1
+		dustHost.Size = Vector3.new(1.4, 0.2, 1.4)
+		dustHost.CFrame = CFrame.new(groundPos)
+		dustHost.Parent = Workspace
 
-	TweenService:Create(ring, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(thick, radius, radius),
-		Transparency = 1,
-	}):Play()
+		local dustEmitter = Instance.new("ParticleEmitter")
+		dustEmitter.Name = "_Tempo_JumpDustEmitter"
+		dustEmitter.Texture = "rbxassetid://243660364"
+		dustEmitter.Rate = 0
+		dustEmitter.Color = ColorSequence.new(
+			col:Lerp(Color3.fromRGB(230, 232, 240), 0.55),
+			Color3.fromRGB(195, 200, 212)
+		)
+		dustEmitter.LightEmission = 0.2
+		dustEmitter.LightInfluence = 0.35
+		dustEmitter.EmissionDirection = Enum.NormalId.Top
+		dustEmitter.SpreadAngle = Vector2.new(88, 88)
+		dustEmitter.Speed = NumberRange.new(10, 20)
+		dustEmitter.Drag = 5
+		dustEmitter.Acceleration = Vector3.new(0, -12, 0)
+		dustEmitter.Lifetime = NumberRange.new(0.38, 0.68)
+		dustEmitter.RotSpeed = NumberRange.new(-90, 90)
+		dustEmitter.Rotation = NumberRange.new(0, 360)
+		dustEmitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.55),
+			NumberSequenceKeypoint.new(0.45, 1.35),
+			NumberSequenceKeypoint.new(1, 2.1),
+		})
+		dustEmitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.32),
+			NumberSequenceKeypoint.new(0.5, 0.62),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		dustEmitter.Parent = dustHost
 
-	Debris:AddItem(ring, 0.35)
+		pcall(function()
+			dustEmitter:Emit(isLanding and 22 or 16)
+		end)
+		Debris:AddItem(dustHost, 0.85)
+		return
+	end
+
+	if style == "Shockwave" then
+		local wave = Instance.new("Part")
+		wave.Name = "_Tempo_JumpShockwaveStyle"
+		wave.Shape = Enum.PartType.Cylinder
+		wave.Anchored = true
+		wave.CanCollide = false
+		wave.CanTouch = false
+		wave.CanQuery = false
+		wave.Massless = true
+		wave.CastShadow = false
+		wave.Material = Enum.Material.Neon
+		wave.Color = col
+		wave.Transparency = 0.08
+		wave.Size = Vector3.new(math.max(thick, 0.14), 1.0, 1.0)
+		wave.CFrame = CFrame.new(groundPos) * CFrame.Angles(0, 0, math.rad(90))
+		wave.Parent = Workspace
+
+		table.insert(CosmeticObjects.ActiveJumpRings, {
+			Part = wave,
+			Elapsed = 0,
+			Duration = 0.36,
+			StartRadius = 1.0,
+			EndRadius = math.max(radius * 2.15, 12.0),
+			StartThick = math.max(thick, 0.14),
+			EndThick = 0.03,
+			StartTrans = 0.08,
+		})
+		return
+	end
+
+	-- "Rings": плавные концентрические кольца на RunService.Heartbeat (Ease-Out + плавное затухание)
+	for ringIdx = 1, 2 do
+		local isEcho = (ringIdx == 2)
+		local ring = Instance.new("Part")
+		ring.Name = "_Tempo_JumpRing"
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Anchored = true
+		ring.CanCollide = false
+		ring.CanTouch = false
+		ring.CanQuery = false
+		ring.Massless = true
+		ring.CastShadow = false
+		ring.Material = Enum.Material.Neon
+		ring.Color = isEcho and col2 or col
+		ring.Transparency = isEcho and 1 or 0.06
+		local startDiam = isEcho and 0.35 or 0.55
+		local targetDiam = isEcho and (radius * 0.72) or radius
+		local startThick = isEcho and (thick * 0.75) or thick
+		ring.Size = Vector3.new(startThick, startDiam, startDiam)
+		ring.CFrame = CFrame.new(groundPos) * CFrame.Angles(0, 0, math.rad(90))
+		ring.Parent = Workspace
+
+		table.insert(CosmeticObjects.ActiveJumpRings, {
+			Part = ring,
+			Elapsed = isEcho and -0.06 or 0,
+			Duration = isEcho and 0.44 or 0.42,
+			StartRadius = startDiam,
+			EndRadius = targetDiam,
+			StartThick = startThick,
+			EndThick = math.max(0.02, startThick * 0.35),
+			StartTrans = isEcho and 0.22 or 0.06,
+		})
+	end
 end
 
 local function stepGhostTrail(dt, now)
@@ -3376,18 +3717,24 @@ local function bindCharacterEvents(char)
 		local hum = char:WaitForChild("Humanoid", 6)
 		local hrp = char:WaitForChild("HumanoidRootPart", 6)
 		if hum and hrp then
-			CosmeticObjects.JumpConn = trackConn(hum.StateChanged:Connect(function(_, newState)
-				if newState == Enum.HumanoidStateType.Jumping or newState == Enum.HumanoidStateType.Landed then
+			CosmeticObjects.JumpConn = trackConn(hum.StateChanged:Connect(function(oldState, newState)
+				local isJumping = (newState == Enum.HumanoidStateType.Jumping)
+				local isLanding = (newState == Enum.HumanoidStateType.Landed)
+					or (
+						oldState == Enum.HumanoidStateType.Freefall
+						and (newState == Enum.HumanoidStateType.Running or newState == Enum.HumanoidStateType.RunningNoPhysics)
+					)
+				if isJumping or isLanding then
 					local col = State.CosmeticRainbow and Color3.fromHSV((tick() * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
 					spawnJumpShockwave(hrp.Position, col)
-					spawnJumpRing(hrp.Position)
+					spawnJumpRing(hrp.Position, isLanding)
 				end
 			end))
 			pcall(function()
 				if hum.Jumping then
 					CosmeticObjects.JumpingSignalConn = trackConn(hum.Jumping:Connect(function(isActive)
 						if isActive and hrp.Parent then
-							spawnJumpRing(hrp.Position)
+							spawnJumpRing(hrp.Position, false)
 						end
 					end))
 				end
@@ -3396,7 +3743,7 @@ local function bindCharacterEvents(char)
 				if hum.Landed then
 					CosmeticObjects.LandedSignalConn = trackConn(hum.Landed:Connect(function()
 						if hrp.Parent then
-							spawnJumpRing(hrp.Position)
+							spawnJumpRing(hrp.Position, true)
 						end
 					end))
 				end
@@ -4613,13 +4960,87 @@ local function isZoomKeyHeld()
 	return IsOptifineZooming
 end
 
+local ActiveFOVTween = nil
+local LastTargetFOV = nil
+local LastBoundCamera = nil
+
+local function tweenCameraFOV(cam, targetFOV, duration)
+	if not cam then
+		return
+	end
+	if LastBoundCamera ~= cam then
+		LastBoundCamera = cam
+		LastTargetFOV = nil
+	end
+	if LastTargetFOV ~= nil and math.abs(LastTargetFOV - targetFOV) <= 0.15 then
+		return
+	end
+	LastTargetFOV = targetFOV
+	CurrentSmoothFOV = targetFOV
+
+	if ActiveFOVTween then
+		pcall(function()
+			ActiveFOVTween:Cancel()
+		end)
+		ActiveFOVTween = nil
+	end
+
+	if not State.FOVSmoothness or (duration or 0) <= 0 then
+		cam.FieldOfView = targetFOV
+		return
+	end
+
+	local tw = TweenService:Create(
+		cam,
+		TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+		{ FieldOfView = targetFOV }
+	)
+	ActiveFOVTween = tw
+	tw:Play()
+end
+
+local function stepFOVBreathing(cam, Humanoid, RootPart, currentSpeed)
+	if not cam then
+		return
+	end
+
+	local zoomingNow = isZoomKeyHeld()
+	local baseFOV = State.CustomFOV and State.FOVValue or OriginalCamera.FieldOfView
+
+	if zoomingNow then
+		tweenCameraFOV(cam, 30, 0.18)
+		return
+	end
+
+	local rootVelMag = currentSpeed or 0
+	if RootPart then
+		pcall(function()
+			rootVelMag = RootPart.Velocity.Magnitude
+		end)
+	end
+
+	-- Защита от смещения камеры при сидении или полёте на паллете
+	if (Humanoid and Humanoid.SeatPart ~= nil) or (rootVelMag > 30) then
+		if LastTargetFOV ~= nil and math.abs(LastTargetFOV - baseFOV) > 0.15 then
+			tweenCameraFOV(cam, baseFOV, 0.2)
+		end
+		return
+	end
+
+	if State.SpeedLinesActive and State.SpeedFOVEnabled and rootVelMag > State.SpeedThreshold then
+		tweenCameraFOV(cam, OriginalCamera.FieldOfView + 12, 0.24)
+	elseif State.CustomFOV or (LastTargetFOV ~= nil and math.abs(LastTargetFOV - baseFOV) > 0.15) then
+		tweenCameraFOV(cam, baseFOV, 0.22)
+	end
+end
+
 local function updateCameraAndVisuals(dt)
 	local now = tick()
 	local cam = Workspace.CurrentCamera
 
 	-- 1) Следование LowCloudBox за камерой (резервный плавный апдейт на каждый кадр)
-	if LowCloudBox and LowCloudBox.Parent and Workspace.CurrentCamera then
-		local camPos = Workspace.CurrentCamera.CFrame.Position
+	if LowCloudBox and LowCloudBox.Parent and cam then
+		local camPos = cam.CFrame.Position
 		LowCloudBox.CFrame = CFrame.new(camPos.X, State.LowCloudsHeight, camPos.Z)
 	end
 
@@ -4726,10 +5147,11 @@ local function updateCameraAndVisuals(dt)
 		updateOceanVisuals(Color3.fromHSV((now * 0.14) % 1, 0.78, 1))
 	end
 
-	-- 3) Камера: Speed Lines & Velocity FOV + Optifine Zoom + FOV Smoothness, MaxZoom, Aspect Ratio, Motion Blur
+	-- 3) Камера: Speed Lines + безопасный FOV через TweenService (без мутаций Camera.CFrame в RenderStepped)
 	if cam then
 		local currentSpeed = 0
 		local char = LocalPlayer.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		if hrp then
 			pcall(function()
@@ -4750,42 +5172,13 @@ local function updateCameraAndVisuals(dt)
 			end
 		end
 
-		local zoomingNow = isZoomKeyHeld()
-		local baseFOV = State.CustomFOV and State.FOVValue or OriginalCamera.FieldOfView
+		stepFOVBreathing(cam, hum, hrp, currentSpeed)
 
-		if zoomingNow then
-			local targetFOV = 30
-			if State.FOVSmoothness then
-				cam.FieldOfView = math.lerp(cam.FieldOfView, targetFOV, math.clamp(dt * 10, 0, 1))
-			else
-				cam.FieldOfView = targetFOV
-			end
-			CurrentSmoothFOV = cam.FieldOfView
-		elseif speedLinesTriggered and State.SpeedFOVEnabled then
-			local velocityFOV = OriginalCamera.FieldOfView + 12
-			cam.FieldOfView = math.lerp(cam.FieldOfView, velocityFOV, lerpAlpha5)
-			CurrentSmoothFOV = cam.FieldOfView
-		elseif State.CustomFOV or math.abs(cam.FieldOfView - baseFOV) > 0.05 then
-			cam.FieldOfView = math.lerp(cam.FieldOfView, baseFOV, lerpAlpha5)
-			if math.abs(cam.FieldOfView - baseFOV) <= 0.05 then
-				cam.FieldOfView = baseFOV
-			end
-			CurrentSmoothFOV = cam.FieldOfView
-		end
-
-		if State.UnlockZoom then
+		if State.UnlockZoom and LocalPlayer.CameraMaxZoomDistance ~= State.MaxZoom then
 			LocalPlayer.CameraMaxZoomDistance = State.MaxZoom
 		end
 
-		if State.StretchEnabled and State.StretchRatio ~= 1 then
-			local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cam.CFrame:GetComponents()
-			cam.CFrame = CFrame.new(
-				x, y, z,
-				r00, r01 * State.StretchRatio, r02,
-				r10, r11 * State.StretchRatio, r12,
-				r20, r21 * State.StretchRatio, r22
-			)
-		end
+		-- Модификация Camera.CFrame в RenderStepped отключена для предотвращения смещения камеры на паллете
 
 		if State.MotionBlurEnabled then
 			local mb = ensureEffect("MotionBlur", "BlurEffect")
@@ -4803,10 +5196,10 @@ local function updateCameraAndVisuals(dt)
 		end
 
 		-- Real First Person (отображение рук от 1-го лица)
-		if State.RealFirstPerson and LocalPlayer.Character then
-			local head = LocalPlayer.Character:FindFirstChild("Head")
+		if State.RealFirstPerson and char then
+			local head = char:FindFirstChild("Head")
 			if head and (cam.CFrame.Position - head.Position).Magnitude < 1.8 then
-				for _, part in ipairs(LocalPlayer.Character:GetChildren()) do
+				for _, part in ipairs(char:GetChildren()) do
 					if part:IsA("BasePart") and part.Name ~= "Head" and part.Name ~= "HumanoidRootPart" then
 						part.LocalTransparencyModifier = State.RFPArmTrans
 					end
@@ -7829,6 +8222,15 @@ local function resetAllVisuals()
 	State.TrailsEnabled = false
 	State.JumpWaveEnabled = false
 	State.JumpRingsEnabled = false
+	if CosmeticObjects.ActiveJumpRings then
+		for i = 1, #CosmeticObjects.ActiveJumpRings do
+			local item = CosmeticObjects.ActiveJumpRings[i]
+			if item and item.Part then
+				safeDestroy(item.Part)
+			end
+		end
+		table.clear(CosmeticObjects.ActiveJumpRings)
+	end
 	State.GhostTrailEnabled = false
 	for i = 1, #ActiveGhosts do
 		safeDestroy(ActiveGhosts[i])
@@ -9321,11 +9723,21 @@ end)()
 
 	secCharCosmetics:Toggle({
 		Flag = "JumpRingsEnabled",
-		Title = "Неоновые кольца прыжка и приземления (Jump Rings)",
-		Desc = "Лёгкое расширяющееся кольцо за 0.3 сек при каждом прыжке и касании земли",
+		Title = "Эффект прыжка и приземления (Jump Effects)",
+		Desc = "Срабатывает и при прыжке, и при приземлении персонажа",
 		Value = true,
 		Callback = function(v)
 			State.JumpRingsEnabled = v
+		end,
+	})
+
+	secCharCosmetics:Dropdown({
+		Flag = "JumpEffectStyle",
+		Title = "Стиль эффекта прыжка (Jump Effect Style)",
+		Values = { "Rings", "Shockwave", "Dust", "None" },
+		Value = State.JumpEffectStyle,
+		Callback = function(v)
+			State.JumpEffectStyle = v
 		end,
 	})
 
@@ -9613,6 +10025,7 @@ end)()
 		Value = "Default",
 		Callback = function(v)
 			State.GrabSkin = v
+			stepGrabVisuals(tick())
 		end,
 	})
 
@@ -9623,6 +10036,7 @@ end)()
 		Callback = function(c)
 			State.GrabColor1 = c
 			pushServerLineGradient(State.GrabColor1, State.GrabColor2)
+			stepGrabVisuals(tick())
 		end,
 	})
 
@@ -9633,6 +10047,7 @@ end)()
 		Callback = function(c)
 			State.GrabColor2 = c
 			pushServerLineGradient(State.GrabColor1, State.GrabColor2)
+			stepGrabVisuals(tick())
 		end,
 	})
 
@@ -9672,6 +10087,7 @@ end)()
 		Value = { Min = 0.05, Max = 2.2, Default = 0.35 },
 		Callback = function(v)
 			State.GrabWidth = tonumber(v) or 0.35
+			stepGrabVisuals(tick())
 		end,
 	})
 
@@ -9682,6 +10098,7 @@ end)()
 		Value = { Min = 0, Max = 10, Default = 2.0 },
 		Callback = function(v)
 			State.GrabTextureSpeed = tonumber(v) or 2.0
+			stepGrabVisuals(tick())
 		end,
 	})
 
@@ -9692,6 +10109,7 @@ end)()
 		Value = { Min = -5, Max = 5, Default = 0 },
 		Callback = function(v)
 			State.GrabCurve = tonumber(v) or 0
+			stepGrabVisuals(tick())
 		end,
 	})
 
@@ -9702,6 +10120,7 @@ end)()
 		Value = { Min = 0, Max = 0.95, Default = 0.05 },
 		Callback = function(v)
 			State.GrabTransparency = tonumber(v) or 0.05
+			stepGrabVisuals(tick())
 		end,
 	})
 	secGrabBeam:Divider()
@@ -9712,6 +10131,7 @@ end)()
 		Value = false,
 		Callback = function(v)
 			State.GrabHandView = v
+			stepGrabVisuals(tick())
 		end,
 	})
 
@@ -9722,6 +10142,7 @@ end)()
 		Value = "Правая рука",
 		Callback = function(v)
 			State.GrabHandSide = v
+			stepGrabVisuals(tick())
 		end,
 	})
 
@@ -9739,10 +10160,20 @@ end)()
 	secGrabBeam:Toggle({
 		Flag = "GrabSnapBurst",
 		Title = "Вспышка и искры при броске (Grab Snap Burst)",
-		Desc = "Неоновая сфера и 20 искр в точке отпускания или броска предмета",
+		Desc = "Визуальный эффект в точке отпускания или броска предмета",
 		Value = true,
 		Callback = function(v)
 			State.GrabSnapBurst = v
+		end,
+	})
+
+	secGrabBeam:Dropdown({
+		Flag = "GrabSnapStyle",
+		Title = "Стиль эффекта отпускания (Grab Snap Style)",
+		Values = { "Neon Burst", "Shockwave", "Implosion", "Flash" },
+		Value = State.GrabSnapStyle,
+		Callback = function(v)
+			State.GrabSnapStyle = v
 		end,
 	})
 
