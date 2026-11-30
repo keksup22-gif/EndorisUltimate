@@ -1,0 +1,10923 @@
+--[[
+    ╔══════════════════════════════════════════════════════════════════════╗
+    ║                    ✦ ENDORIS VISUALS • FTAP SUITE ✦                  ║
+    ║            Fling Things And People (PlaceId: 6961824067)             ║
+    ║                  UI Powered by WindUI (Footagesus)                   ║
+    ╚══════════════════════════════════════════════════════════════════════╝
+
+    Модули:
+      • 18 атмосферных и RTX-пресетов с плавным переходом (Aurora, RTX Midday, Tokyowami, Pale Frost, Dreamy Night, Stormy и др.)
+      • Объёмные 3D-Тучи и Облака: Terrain.Clouds, 8 пресетов туч, ветер GlobalWind, авто-окраска по солнцу, грозовые молнии и море облаков
+      • Полная студия шейдеров: Future/ShadowMap рендер, PBR-блики, Эффект мокрой карты (Wet RTX), Skybox, Bloom, CC, Atmosphere, DOF, Soft/Motion Blur, Виньетка и Кино-фильтры
+      • 3D Погода и Живая 3D-вода Океана FTAP с настоящими волнами (Terrain Water)
+      • Кастомизация карты FTAP (Зима, Сакура, Киберпанк, Осень, Ядовитая яма, Неон-акценты)
+      • Кастомизация луча граба FTAP (Скины, Градиент, Луч из руки, Подсветка схваченной цели, Сфера, 3D-Кольца/Цепь/Спираль)
+      • Косметика персонажа (Крылья, Нимб, China Hat, Орбиты, Ауры, Трейлы, Следы-круги при ходьбе, Волна прыжка, Chams)
+      • Эстетичная подсветка игроков (Highlights, Друзья, Теги дистанции, Плавный PCLD-индикатор)
+      • Камера и HUD (FOV, Real First Person с руками, Растяг экрана, Cinema Bars, Прицел, Стеклянный HUD, FPS Boost)
+      • Темы оформления WindUI + Сохранение и автозагрузка конфигов
+]]
+
+-- ============================================================================
+-- 0. ОЧИСТКА ПРЕДЫДУЩЕГО ЗАПУСКА (RE-EXECUTION GUARD)
+-- ============================================================================
+local function getGlobalEnv()
+	local ok, env = pcall(function()
+		if type(getgenv) == "function" then
+			return getgenv()
+		end
+		return nil
+	end)
+	if ok and type(env) == "table" then
+		return env
+	end
+	if type(shared) == "table" then
+		return shared
+	end
+	return _G
+end
+
+local GlobalEnv = getGlobalEnv()
+if type(GlobalEnv.__EndorisVisualsCleanup) == "function" then
+	pcall(GlobalEnv.__EndorisVisualsCleanup)
+end
+
+-- ============================================================================
+-- 1. СЕРВИСЫ И ССЫЛКИ
+-- ============================================================================
+local cloneref = cloneref or clonereference or function(inst)
+	return inst
+end
+
+local Players = cloneref(game:GetService("Players"))
+local Lighting = cloneref(game:GetService("Lighting"))
+local Workspace = cloneref(game:GetService("Workspace"))
+local RunService = cloneref(game:GetService("RunService"))
+local TweenService = cloneref(game:GetService("TweenService"))
+local UserInputService = cloneref(game:GetService("UserInputService"))
+local ReplicatedStorage = cloneref(game:GetService("ReplicatedStorage"))
+local HttpService = cloneref(game:GetService("HttpService"))
+local Stats = cloneref(game:GetService("Stats"))
+local CoreGui = cloneref(game:GetService("CoreGui"))
+local Debris = cloneref(game:GetService("Debris"))
+
+local lerpNum = math.lerp or function(a, b, t)
+	return a + (b - a) * t
+end
+pcall(function()
+	if not math.lerp then
+		math.lerp = lerpNum
+	end
+end)
+
+local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then
+	Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+	LocalPlayer = Players.LocalPlayer
+end
+
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui", 10)
+local FTAP_PLACE_ID = 6961824067
+local IsFTAP = (game.PlaceId == FTAP_PLACE_ID) or (Workspace:FindFirstChild("Map") ~= nil and ReplicatedStorage:FindFirstChild("GrabEvents") ~= nil)
+
+local function getSafeGuiParent()
+	local ok, hui = pcall(function()
+		if type(gethui) == "function" then
+			return gethui()
+		end
+		return nil
+	end)
+	if ok and hui then
+		return hui
+	end
+	local okCore, testFolder = pcall(function()
+		local f = Instance.new("Folder")
+		f.Name = "_EndorisGuiCheck"
+		f.Parent = CoreGui
+		f:Destroy()
+		return CoreGui
+	end)
+	if okCore and testFolder then
+		return CoreGui
+	end
+	return PlayerGui
+end
+
+local SafeGuiParent = getSafeGuiParent()
+
+-- ============================================================================
+-- 2. ЗАГРУЗКА WINDUI (MODERN GLASS UI LIBRARY)
+-- ============================================================================
+local WindUI = nil
+do
+	local urls = {
+		"https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua",
+		"https://github.com/Footagesus/WindUI/releases/latest/download/main.lua",
+	}
+
+	if GlobalEnv.__EndorisMockWindUI then
+		WindUI = GlobalEnv.__EndorisMockWindUI
+	else
+		for _, url in ipairs(urls) do
+			local ok, lib = pcall(function()
+				return loadstring(game:HttpGet(url))()
+			end)
+			if ok and type(lib) == "table" and lib.CreateWindow then
+				WindUI = lib
+				break
+			end
+		end
+	end
+
+	if not WindUI then
+		warn("[Endoris Visuals] Не удалось загрузить библиотеку WindUI. Проверьте подключение к интернету.")
+		return
+	end
+end
+
+-- ============================================================================
+-- 3. СОСТОЯНИЕ И ОРИГИНАЛЬНЫЕ РЕЗЕРВНЫЕ КОПИИ
+-- ============================================================================
+local Connections = {}
+local CreatedInstances = {}
+
+local function trackConn(conn)
+	if conn then
+		table.insert(Connections, conn)
+	end
+	return conn
+end
+
+local function trackInst(inst)
+	if inst then
+		table.insert(CreatedInstances, inst)
+	end
+	return inst
+end
+
+local function safeDestroy(inst)
+	if inst then
+		pcall(function()
+			inst:Destroy()
+		end)
+	end
+end
+
+-- Сохраняем исходное освещение игры (100% обратимый бэкап)
+local OriginalLighting = {
+	Brightness = Lighting.Brightness,
+	ClockTime = Lighting.ClockTime,
+	ExposureCompensation = Lighting.ExposureCompensation,
+	GeographicLatitude = Lighting.GeographicLatitude,
+	Ambient = Lighting.Ambient,
+	OutdoorAmbient = Lighting.OutdoorAmbient,
+	ColorShift_Top = Lighting.ColorShift_Top,
+	ColorShift_Bottom = Lighting.ColorShift_Bottom,
+	FogColor = Lighting.FogColor,
+	FogStart = Lighting.FogStart,
+	FogEnd = Lighting.FogEnd,
+	GlobalShadows = Lighting.GlobalShadows,
+	ShadowSoftness = Lighting.ShadowSoftness,
+	EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+	EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
+	Children = {},
+}
+
+for _, child in ipairs(Lighting:GetChildren()) do
+	if not string.find(child.Name, "^_Endoris_") then
+		OriginalLighting.Children[child] = {
+			Enabled = (child:IsA("PostEffect") and child.Enabled or nil),
+			Parent = Lighting,
+		}
+	end
+end
+
+local OriginalCamera = {
+	FieldOfView = (Workspace.CurrentCamera and Workspace.CurrentCamera.FieldOfView) or 70,
+	MaxZoom = LocalPlayer.CameraMaxZoomDistance,
+	MinZoom = LocalPlayer.CameraMinZoomDistance,
+}
+
+local Terrain = Workspace:FindFirstChildOfClass("Terrain")
+local ExistingClouds = Terrain and Terrain:FindFirstChildOfClass("Clouds") or nil
+local OriginalClouds = {
+	Existed = (ExistingClouds ~= nil),
+	Instance = ExistingClouds,
+	Enabled = ExistingClouds and ExistingClouds.Enabled or true,
+	Cover = ExistingClouds and ExistingClouds.Cover or 0.5,
+	Density = ExistingClouds and ExistingClouds.Density or 0.5,
+	Color = ExistingClouds and ExistingClouds.Color or Color3.fromRGB(255, 255, 255),
+}
+local OriginalWind = Vector3.zero
+pcall(function()
+	OriginalWind = Workspace.GlobalWind
+end)
+local OriginalTerrainWater = {
+	WaterWaveSize = Terrain and Terrain.WaterWaveSize or 0.15,
+	WaterWaveSpeed = Terrain and Terrain.WaterWaveSpeed or 10,
+	WaterReflectance = Terrain and Terrain.WaterReflectance or 1,
+	WaterTransparency = Terrain and Terrain.WaterTransparency or 0.3,
+	WaterColor = Terrain and Terrain.WaterColor or Color3.fromRGB(12, 84, 92),
+}
+
+-- Главная таблица настроек всех визуалов
+local State = {
+	ActivePreset = "Стандарт (Сброс)",
+	SmoothPresetTransition = true,
+
+	-- Освещение и шейдеры
+	CustomLighting = false,
+	Fullbright = false,
+	NoFog = false,
+	GlobalShadows = Lighting.GlobalShadows,
+	ClockTime = Lighting.ClockTime,
+	TimeCycle = false,
+	TimeCycleSpeed = 0.5,
+	TimeCycleEnabled = false,
+	TimeCycleLength = 10,
+	Brightness = Lighting.Brightness,
+	Exposure = Lighting.ExposureCompensation,
+	ShadowSoftness = Lighting.ShadowSoftness,
+	EnvDiffuse = Lighting.EnvironmentDiffuseScale,
+	EnvSpecular = Lighting.EnvironmentSpecularScale,
+	LightingTech = "Стандарт игры",
+	Ambient = Lighting.Ambient,
+	OutdoorAmbient = Lighting.OutdoorAmbient,
+	ColorShiftTop = Lighting.ColorShift_Top,
+
+	-- Сезоны и Живое Окружение (Environment Engine)
+	SeasonsEnabled = false,
+	CurrentSeason = "Winter",
+	AutoSeasonCycle = false,
+	AutoWeather = true,
+	WeatherQuality = "Balanced",
+	WindSlant = 8,
+	RainDarkness = 0.35,
+
+	-- Объёмные 3D-Тучи и Облака (Clouds)
+	CloudsEnabled = false,
+	CloudsHideAll = false,
+	CloudsPreset = "Пушистые кучевые (Cumulus)",
+	CloudsCover = 0.62,
+	CloudsDensity = 0.55,
+	CloudsColor = Color3.fromRGB(255, 255, 255),
+	CloudsRainbow = false,
+	CloudsRainbowSpeed = 0.8,
+	CloudsDynamicTint = false,
+	CloudsWindSpeed = 14,
+	CloudsWindAngle = 45,
+	LowCloudsEnabled = false,
+	LowCloudsHeight = 2,
+	LowCloudsOpacity = 0.45,
+	StormLightningEnabled = false,
+	StormLightningRate = 5,
+
+	-- Skybox
+	CustomSky = false,
+	SkyPreset = "Dreamy Galaxy",
+	CustomSkyId = "",
+	StarCount = 3000,
+	SunSize = 18,
+	MoonSize = 11,
+
+	-- Post-Effects
+	BloomEnabled = false,
+	BloomIntensity = 0.35,
+	BloomSize = 36,
+	BloomThreshold = 0.8,
+
+	CCEnabled = false,
+	CCSaturation = 0.15,
+	CCContrast = 0.1,
+	CCBrightness = 0,
+	CCTint = Color3.fromRGB(255, 255, 255),
+
+	AtmoEnabled = false,
+	AtmoDensity = 0.3,
+	AtmoHaze = 1.2,
+	AtmoGlare = 0.15,
+	AtmoColor = Color3.fromRGB(185, 195, 255),
+	AtmoDecay = Color3.fromRGB(110, 95, 165),
+
+	DOFEnabled = false,
+	DOFFocusDistance = 35,
+	DOFInFocusRadius = 25,
+	DOFFarIntensity = 0.22,
+
+	SunRaysEnabled = false,
+	SunRaysIntensity = 0.08,
+	SunRaysSpread = 0.85,
+
+	MotionBlurEnabled = false,
+	MotionBlurStrength = 6,
+	SoftBlurEnabled = false,
+	SoftBlurSize = 3,
+	WetMapEnabled = false,
+	WetMapReflectance = 0.28,
+	VignetteEnabled = false,
+	VignetteIntensity = 0.45,
+	ScreenFilterEnabled = false,
+	ScreenFilterStyle = "Warm Vintage",
+	ScreenFilterAlpha = 0.14,
+
+	-- Погода
+	WeatherEnabled = false,
+	WeatherType = "Снегопад (Snow)",
+	WeatherRate = 85,
+	WeatherWind = 6,
+	WeatherAutoColor = true,
+	WeatherColor = Color3.fromRGB(230, 240, 255),
+
+	-- Карта FTAP
+	MapTheme = "Оригинал (Стандарт)",
+	MapGrassColor = Color3.fromRGB(165, 140, 255),
+	MapGroundColor = Color3.fromRGB(38, 40, 58),
+	MapNeonAccents = false,
+	OceanCustom = false,
+	OceanColor = Color3.fromRGB(70, 185, 255),
+	OceanRainbow = false,
+	OceanMaterial = "Glass",
+	DynamicWaterEnabled = false,
+	NonSwimmableWater = false,
+	WaterWaveSize = 0.55,
+	WaterWaveSpeed = 14,
+	WaterTransparency = 0.18,
+	WaterColor = Color3.fromRGB(18, 96, 148),
+	PoisonCustom = false,
+	PoisonColor = Color3.fromRGB(155, 80, 255),
+
+	-- Кастомизатор паллет (Pallet Customizer GIF Support V2)
+	PalletCustomEnabled = false,
+	PalletImageUrl = "", -- Ссылка или ID
+	PalletText = "",
+	PalletColor = Color3.fromRGB(234, 215, 198),
+	PalletTransparent = true,
+	PalletBorders = true,
+	PalletOnlyMine = true,
+	PalletAnim = nil,
+
+	-- Луч граба FTAP (Grab Beam)
+	GrabEnabled = false,
+	GrabSkin = "Default",
+	GrabColor1 = Color3.fromRGB(130, 80, 255),
+	GrabColor2 = Color3.fromRGB(0, 225, 255),
+	GrabRainbow = false,
+	GrabRainbowSpeed = 1.0,
+	GrabSyncServer = false,
+	GrabWidth = 0.35,
+	GrabTextureSpeed = 2.0,
+	GrabCurve = 0,
+	GrabLightEmission = 1.0,
+	GrabTransparency = 0.05,
+	GrabHandView = false,
+	GrabHandSide = "Правая рука",
+	GrabSoundMode = "Стандартный",
+	GrabOrb = false,
+	GrabOrbSize = 1.1,
+	GrabPointLight = true,
+	Grab3DEffect = false,
+	Grab3DStyle = "Энергетические кольца",
+	GrabSparks = false,
+	GrabTargetHighlight = false,
+	GrabSnapBurst = true,
+
+	-- Косметика персонажа
+	CosmeticColor1 = Color3.fromRGB(145, 95, 255),
+	CosmeticColor2 = Color3.fromRGB(56, 220, 255),
+	CosmeticRainbow = false,
+
+	WingsEnabled = false,
+	WingsStyle = "Ангельские (Angel)",
+	WingsScale = 1.0,
+	WingsSpeed = 2.2,
+
+	HaloEnabled = false,
+	HaloStyle = "Кольцо света",
+
+	ChinaHatEnabled = false,
+	ChinaHatSize = 1.0,
+	ChinaHatTransparency = 0.25,
+
+	OrbsEnabled = false,
+	OrbsCount = 4,
+	OrbsSpeed = 1.8,
+
+	AuraEnabled = false,
+	AuraStyle = "Космические искры",
+
+	TrailsEnabled = false,
+	TrailLifetime = 0.65,
+
+	JumpWaveEnabled = false,
+	JumpRingsEnabled = true,
+	RingColor = Color3.fromRGB(145, 95, 255),
+	RingRadius = 5.5,
+	RingThickness = 0.14,
+	GhostTrailEnabled = false,
+	FootstepRipples = false,
+
+	SelfChamsEnabled = false,
+	SelfChamsMaterial = "ForceField",
+	SelfChamsTransparency = 0.2,
+
+	-- Подсветка игроков и PCLD
+	ChamsEnabled = false,
+	ChamsFillColor = Color3.fromRGB(135, 90, 255),
+	ChamsOutlineColor = Color3.fromRGB(255, 255, 255),
+	ChamsFriendColor = Color3.fromRGB(65, 240, 150),
+	ChamsHighlightFriends = true,
+	ChamsFillTrans = 0.65,
+	ChamsOutlineTrans = 0.1,
+	ChamsRainbow = false,
+	ChamsAlwaysOnTop = true,
+	NametagsEnabled = true,
+	PalletGlowEnabled = true,
+
+	PCLDEnabled = false,
+	PCLDColor = Color3.fromRGB(0, 220, 255),
+	PCLDGlow = true,
+
+	-- Камера, Прицел и HUD
+	VoidEffectEnabled = true,
+	CustomFOV = false,
+	FOVValue = 85,
+	FOVSmoothness = true,
+	OptifineZoomEnabled = true,
+	ZoomKey = Enum.KeyCode.C,
+	SpeedLinesKey = Enum.KeyCode.V,
+	SpeedLinesActive = false,
+	SpeedFOVEnabled = true,
+	SpeedThreshold = 45,
+	DisableRagdollBlur = true,
+	RealFirstPerson = false,
+	RFPArmTrans = 0.15,
+	UnlockZoom = false,
+	MaxZoom = 250,
+	StretchEnabled = false,
+	StretchRatio = 0.80,
+	CinemaBars = false,
+
+	CrosshairEnabled = false,
+	CrosshairStyle = "Крест с точкой (Plus + Dot)",
+	CrosshairSize = 10,
+	CrosshairThickness = 2,
+	CrosshairGap = 5,
+	CrosshairSpinSpeed = 90,
+	CrosshairColor = Color3.fromRGB(145, 110, 255),
+	CrosshairRainbow = false,
+	HideMouseIcon = false,
+
+	HUDEnabled = true,
+	HUDPosition = "Сверху справа",
+	HUDColor = Color3.fromRGB(130, 90, 255),
+	HUDRainbow = false,
+
+	FPSBoost = false,
+}
+
+-- ============================================================================
+-- 4. КАСТОМНЫЕ ТЕМЫ ENDORIS ДЛЯ WINDUI
+-- ============================================================================
+pcall(function()
+	WindUI:AddTheme({
+		Name = "Endoris Aurora",
+		Accent = WindUI:Gradient({
+			["0"] = { Color = Color3.fromHex("#7C3AED"), Transparency = 0 },
+			["100"] = { Color = Color3.fromHex("#06B6D4"), Transparency = 0 },
+		}, { Rotation = 45 }),
+		Dialog = Color3.fromHex("#131629"),
+		Outline = Color3.fromHex("#8B5CF6"),
+		Text = Color3.fromHex("#F4F6FF"),
+		Placeholder = Color3.fromHex("#8A94B8"),
+		Background = Color3.fromHex("#0B0E1A"),
+		Button = Color3.fromHex("#6D28D9"),
+		Icon = Color3.fromHex("#38BDF8"),
+		Toggle = Color3.fromHex("#8B5CF6"),
+		Slider = Color3.fromHex("#06B6D4"),
+		Checkbox = Color3.fromHex("#8B5CF6"),
+		PanelBackground = Color3.fromHex("#181D35"),
+		PanelBackgroundTransparency = 0.85,
+		ElementBackground = Color3.fromHex("#171C30"),
+		ElementBackgroundTransparency = 0.08,
+	})
+
+	WindUI:AddTheme({
+		Name = "Endoris Sakura",
+		Accent = WindUI:Gradient({
+			["0"] = { Color = Color3.fromHex("#EC4899"), Transparency = 0 },
+			["100"] = { Color = Color3.fromHex("#FB7185"), Transparency = 0 },
+		}, { Rotation = 45 }),
+		Dialog = Color3.fromHex("#241122"),
+		Outline = Color3.fromHex("#F472B6"),
+		Text = Color3.fromHex("#FFF1F7"),
+		Placeholder = Color3.fromHex("#C985A8"),
+		Background = Color3.fromHex("#140914"),
+		Button = Color3.fromHex("#DB2777"),
+		Icon = Color3.fromHex("#F472B6"),
+		Toggle = Color3.fromHex("#EC4899"),
+		Slider = Color3.fromHex("#FB7185"),
+		Checkbox = Color3.fromHex("#EC4899"),
+		PanelBackground = Color3.fromHex("#2D152B"),
+		PanelBackgroundTransparency = 0.85,
+		ElementBackground = Color3.fromHex("#281426"),
+		ElementBackgroundTransparency = 0.08,
+	})
+
+	WindUI:AddTheme({
+		Name = "Endoris Cyber",
+		Accent = WindUI:Gradient({
+			["0"] = { Color = Color3.fromHex("#00F5D4"), Transparency = 0 },
+			["100"] = { Color = Color3.fromHex("#00BBF9"), Transparency = 0 },
+		}, { Rotation = 45 }),
+		Dialog = Color3.fromHex("#0B1E26"),
+		Outline = Color3.fromHex("#00F5D4"),
+		Text = Color3.fromHex("#E6FFFA"),
+		Placeholder = Color3.fromHex("#5CA4A9"),
+		Background = Color3.fromHex("#061015"),
+		Button = Color3.fromHex("#00A896"),
+		Icon = Color3.fromHex("#00F5D4"),
+		Toggle = Color3.fromHex("#00F5D4"),
+		Slider = Color3.fromHex("#00BBF9"),
+		Checkbox = Color3.fromHex("#00F5D4"),
+		PanelBackground = Color3.fromHex("#0E2730"),
+		PanelBackgroundTransparency = 0.85,
+		ElementBackground = Color3.fromHex("#0F242C"),
+		ElementBackgroundTransparency = 0.08,
+	})
+end)
+
+-- ============================================================================
+-- 5. МОДУЛЬ ШЕЙДЕРОВ, НЕБА И ОСВЕЩЕНИЯ (ATMOSPHERE STUDIO)
+-- ============================================================================
+local SKYBOX_CATALOG = {
+	["Clear Day"] = {
+		Bk = "rbxassetid://323494035",
+		Dn = "rbxassetid://323494368",
+		Ft = "rbxassetid://323494130",
+		Lf = "rbxassetid://323494252",
+		Rt = "rbxassetid://323494067",
+		Up = "rbxassetid://323493360",
+		Sun = "rbxasset://sky/sun.jpg",
+		Moon = "rbxasset://sky/moon.jpg",
+	},
+	["Dreamy Galaxy"] = {
+		Bk = "rbxassetid://8995816670",
+		Dn = "rbxassetid://8995686153",
+		Ft = "rbxassetid://8995816670",
+		Lf = "rbxassetid://8995816670",
+		Rt = "rbxassetid://8995816670",
+		Up = "rbxassetid://8995814929",
+		Sun = "rbxassetid://8923082571",
+		Moon = "rbxasset://sky/moon.jpg",
+	},
+	["Overcast Rain"] = {
+		Bk = "rbxassetid://9544505500",
+		Dn = "rbxassetid://9544547905",
+		Ft = "rbxassetid://9544504852",
+		Lf = "rbxassetid://9544547694",
+		Rt = "rbxassetid://9544547542",
+		Up = "rbxassetid://9544547398",
+		Sun = "rbxassetid://8923082571",
+		Moon = "rbxasset://sky/moon.jpg",
+	},
+	["Evening Clouds"] = {
+		Bk = "rbxassetid://1289067181",
+		Dn = "rbxassetid://1289084895",
+		Ft = "rbxassetid://1289065660",
+		Lf = "rbxassetid://1289065992",
+		Rt = "rbxassetid://1289066325",
+		Up = "rbxassetid://1289076870",
+		Sun = "rbxasset://sky/sun.jpg",
+		Moon = "rbxasset://sky/moon.jpg",
+	},
+	["Nebula Space"] = {
+		Bk = "rbxassetid://159454299",
+		Dn = "rbxassetid://159454296",
+		Ft = "rbxassetid://159454293",
+		Lf = "rbxassetid://159454286",
+		Rt = "rbxassetid://159454300",
+		Up = "rbxassetid://159454288",
+		Sun = "rbxasset://sky/sun.jpg",
+		Moon = "rbxasset://sky/moon.jpg",
+	},
+	["Pink Galaxy"] = { All = "rbxassetid://271042516" },
+	["Blue Space"] = { All = "rbxassetid://149397684" },
+	["Cloudy Soft"] = { All = "rbxassetid://150939027" },
+	["Sunset Horizon"] = { All = "rbxassetid://401664839" },
+	["Purple Void"] = { All = "rbxassetid://644547296" },
+	["Starry Night"] = { All = "rbxassetid://12064107" },
+}
+
+local PRESETS = {
+	["Endoris Aurora"] = {
+		ClockTime = 19.2,
+		Brightness = 2.4,
+		Exposure = 0.25,
+		Ambient = Color3.fromRGB(48, 42, 88),
+		OutdoorAmbient = Color3.fromRGB(78, 86, 148),
+		ColorShiftTop = Color3.fromRGB(155, 120, 255),
+		ColorShiftBottom = Color3.fromRGB(30, 80, 120),
+		FogColor = Color3.fromRGB(32, 28, 64),
+		FogStart = 0,
+		FogEnd = 4500,
+		ShadowSoftness = 0.25,
+		Sky = "Dreamy Galaxy",
+		StarCount = 4500,
+		Bloom = { Enabled = true, Intensity = 0.42, Size = 42, Threshold = 0.72 },
+		CC = { Enabled = true, Saturation = 0.28, Contrast = 0.16, Brightness = 0.02, Tint = Color3.fromRGB(232, 225, 255) },
+		Atmo = { Enabled = true, Density = 0.28, Haze = 1.4, Glare = 0.2, Color = Color3.fromRGB(85, 65, 175), Decay = Color3.fromRGB(35, 110, 160) },
+		SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.9 },
+		DOF = { Enabled = false },
+	},
+	["Dreamy Galaxy"] = {
+		ClockTime = 14.0,
+		Brightness = 2.0,
+		Exposure = 0.0,
+		Ambient = Color3.fromRGB(120, 120, 120),
+		OutdoorAmbient = Color3.fromRGB(200, 200, 200),
+		ColorShiftTop = Color3.fromRGB(0, 0, 0),
+		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
+		FogColor = Color3.fromRGB(192, 192, 192),
+		FogStart = 0,
+		FogEnd = 100000,
+		ShadowSoftness = 0.2,
+		Sky = "Dreamy Galaxy",
+		StarCount = 3000,
+		Bloom = { Enabled = true, Intensity = 0.3, Size = 24, Threshold = 0.8 },
+		CC = { Enabled = true, Saturation = 0.5, Contrast = 0.3, Brightness = 0, Tint = Color3.fromRGB(240, 220, 255) },
+		Atmo = { Enabled = true, Density = 0.3, Haze = 0, Glare = 0, Color = Color3.fromRGB(40, 0, 100), Decay = Color3.fromRGB(92, 60, 14) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["Bright Day"] = {
+		ClockTime = 10.0,
+		Brightness = 2.0,
+		Exposure = 0.5,
+		Ambient = Color3.fromRGB(50, 50, 50),
+		OutdoorAmbient = Color3.fromRGB(150, 150, 150),
+		ColorShiftTop = Color3.fromRGB(250, 250, 250),
+		ColorShiftBottom = Color3.fromRGB(250, 250, 250),
+		FogColor = Color3.fromRGB(20, 20, 20),
+		FogStart = 0,
+		FogEnd = 10000,
+		ShadowSoftness = 0,
+		Sky = "Clear Day",
+		StarCount = 3000,
+		Bloom = { Enabled = true, Intensity = 0.12, Size = 85, Threshold = 0.1 },
+		CC = { Enabled = true, Saturation = 0.06, Contrast = 0.04, Brightness = 0, Tint = Color3.fromRGB(255, 224, 219) },
+		Atmo = { Enabled = false },
+		SunRays = { Enabled = true, Intensity = 0.05, Spread = 1.0 },
+		DOF = { Enabled = false },
+	},
+	["Sunset Inari"] = {
+		ClockTime = 6.7,
+		Brightness = 3.5,
+		Exposure = 0.24,
+		Ambient = Color3.fromRGB(59, 33, 27),
+		OutdoorAmbient = Color3.fromRGB(34, 0, 49),
+		ColorShiftTop = Color3.fromRGB(240, 127, 14),
+		ColorShiftBottom = Color3.fromRGB(11, 0, 20),
+		FogColor = Color3.fromRGB(94, 76, 106),
+		FogStart = 0,
+		FogEnd = 1200,
+		ShadowSoftness = 0.1,
+		Sky = "Clear Day",
+		StarCount = 3000,
+		Bloom = { Enabled = true, Intensity = 0.18, Size = 90, Threshold = 0.1 },
+		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.05, Brightness = 0, Tint = Color3.fromRGB(255, 224, 219) },
+		Atmo = { Enabled = false },
+		SunRays = { Enabled = true, Intensity = 0.08, Spread = 1.0 },
+		DOF = { Enabled = false },
+	},
+	["Rainy Overcast"] = {
+		ClockTime = 10.0,
+		Brightness = 0.4,
+		Exposure = 0.2,
+		Ambient = Color3.fromRGB(185, 190, 200),
+		OutdoorAmbient = Color3.fromRGB(95, 105, 118),
+		ColorShiftTop = Color3.fromRGB(0, 0, 0),
+		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
+		FogColor = Color3.fromRGB(170, 178, 188),
+		FogStart = 0,
+		FogEnd = 2500,
+		ShadowSoftness = 0.45,
+		Sky = "Overcast Rain",
+		StarCount = 0,
+		Bloom = { Enabled = true, Intensity = 0.3, Size = 14, Threshold = 0.8 },
+		CC = { Enabled = true, Saturation = -0.28, Contrast = 0.2, Brightness = -0.06, Tint = Color3.fromRGB(200, 205, 255) },
+		Atmo = { Enabled = true, Density = 0.52, Haze = 1.72, Glare = 0.32, Color = Color3.fromRGB(161, 165, 162), Decay = Color3.fromRGB(242, 243, 243) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = true, FocusDistance = 14, InFocusRadius = 22, FarIntensity = 0.2 },
+	},
+	["Desert Mirage"] = {
+		ClockTime = 7.0,
+		Brightness = 2.5,
+		Exposure = 0.45,
+		Ambient = Color3.fromRGB(80, 40, 10),
+		OutdoorAmbient = Color3.fromRGB(100, 50, 10),
+		ColorShiftTop = Color3.fromRGB(240, 127, 14),
+		ColorShiftBottom = Color3.fromRGB(240, 120, 20),
+		FogColor = Color3.fromRGB(100, 55, 20),
+		FogStart = 0,
+		FogEnd = 1200,
+		ShadowSoftness = 0.1,
+		Sky = "Clear Day",
+		StarCount = 1500,
+		Bloom = { Enabled = true, Intensity = 0.16, Size = 90, Threshold = 0.1 },
+		CC = { Enabled = true, Saturation = 0.1, Contrast = 0.05, Brightness = 0, Tint = Color3.fromRGB(255, 224, 210) },
+		Atmo = { Enabled = false },
+		SunRays = { Enabled = true, Intensity = 0.07, Spread = 1.0 },
+		DOF = { Enabled = false },
+	},
+	["Sakura Blossom"] = {
+		ClockTime = 16.4,
+		Brightness = 2.3,
+		Exposure = 0.3,
+		Ambient = Color3.fromRGB(98, 68, 86),
+		OutdoorAmbient = Color3.fromRGB(168, 128, 148),
+		ColorShiftTop = Color3.fromRGB(255, 175, 210),
+		ColorShiftBottom = Color3.fromRGB(95, 55, 85),
+		FogColor = Color3.fromRGB(255, 210, 228),
+		FogStart = 0,
+		FogEnd = 3500,
+		ShadowSoftness = 0.3,
+		Sky = "Pink Galaxy",
+		StarCount = 2200,
+		Bloom = { Enabled = true, Intensity = 0.36, Size = 46, Threshold = 0.7 },
+		CC = { Enabled = true, Saturation = 0.18, Contrast = 0.08, Brightness = 0.03, Tint = Color3.fromRGB(255, 232, 242) },
+		Atmo = { Enabled = true, Density = 0.25, Haze = 1.1, Glare = 0.25, Color = Color3.fromRGB(255, 195, 220), Decay = Color3.fromRGB(215, 130, 175) },
+		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.9 },
+		DOF = { Enabled = false },
+	},
+	["Cyberpunk Night"] = {
+		ClockTime = 0.8,
+		Brightness = 1.8,
+		Exposure = 0.15,
+		Ambient = Color3.fromRGB(22, 28, 56),
+		OutdoorAmbient = Color3.fromRGB(35, 48, 92),
+		ColorShiftTop = Color3.fromRGB(0, 235, 255),
+		ColorShiftBottom = Color3.fromRGB(255, 0, 140),
+		FogColor = Color3.fromRGB(12, 16, 34),
+		FogStart = 0,
+		FogEnd = 2200,
+		ShadowSoftness = 0.15,
+		Sky = "Nebula Space",
+		StarCount = 5000,
+		Bloom = { Enabled = true, Intensity = 0.55, Size = 48, Threshold = 0.62 },
+		CC = { Enabled = true, Saturation = 0.35, Contrast = 0.24, Brightness = -0.02, Tint = Color3.fromRGB(215, 235, 255) },
+		Atmo = { Enabled = true, Density = 0.32, Haze = 1.5, Glare = 0.1, Color = Color3.fromRGB(18, 45, 95), Decay = Color3.fromRGB(95, 18, 110) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["Arctic Winter"] = {
+		ClockTime = 11.5,
+		Brightness = 2.6,
+		Exposure = 0.35,
+		Ambient = Color3.fromRGB(125, 145, 175),
+		OutdoorAmbient = Color3.fromRGB(175, 200, 230),
+		ColorShiftTop = Color3.fromRGB(210, 235, 255),
+		ColorShiftBottom = Color3.fromRGB(130, 165, 205),
+		FogColor = Color3.fromRGB(220, 236, 255),
+		FogStart = 0,
+		FogEnd = 2800,
+		ShadowSoftness = 0.35,
+		Sky = "Cloudy Soft",
+		StarCount = 1000,
+		Bloom = { Enabled = true, Intensity = 0.32, Size = 52, Threshold = 0.78 },
+		CC = { Enabled = true, Saturation = -0.1, Contrast = 0.12, Brightness = 0.04, Tint = Color3.fromRGB(228, 242, 255) },
+		Atmo = { Enabled = true, Density = 0.34, Haze = 1.6, Glare = 0.2, Color = Color3.fromRGB(210, 232, 255), Decay = Color3.fromRGB(155, 190, 230) },
+		SunRays = { Enabled = true, Intensity = 0.05, Spread = 0.8 },
+		DOF = { Enabled = false },
+	},
+	["Vaporwave 80s"] = {
+		ClockTime = 18.1,
+		Brightness = 2.2,
+		Exposure = 0.2,
+		Ambient = Color3.fromRGB(82, 28, 110),
+		OutdoorAmbient = Color3.fromRGB(130, 45, 155),
+		ColorShiftTop = Color3.fromRGB(255, 65, 195),
+		ColorShiftBottom = Color3.fromRGB(0, 225, 255),
+		FogColor = Color3.fromRGB(68, 18, 98),
+		FogStart = 0,
+		FogEnd = 2600,
+		ShadowSoftness = 0.2,
+		Sky = "Pink Galaxy",
+		StarCount = 4200,
+		Bloom = { Enabled = true, Intensity = 0.48, Size = 44, Threshold = 0.68 },
+		CC = { Enabled = true, Saturation = 0.42, Contrast = 0.18, Brightness = 0, Tint = Color3.fromRGB(250, 210, 255) },
+		Atmo = { Enabled = true, Density = 0.3, Haze = 1.4, Glare = 0.25, Color = Color3.fromRGB(190, 45, 165), Decay = Color3.fromRGB(35, 195, 235) },
+		SunRays = { Enabled = true, Intensity = 0.09, Spread = 1.0 },
+		DOF = { Enabled = false },
+	},
+	["Deep Nebula"] = {
+		ClockTime = 22.5,
+		Brightness = 1.6,
+		Exposure = 0.2,
+		Ambient = Color3.fromRGB(35, 35, 68),
+		OutdoorAmbient = Color3.fromRGB(58, 55, 110),
+		ColorShiftTop = Color3.fromRGB(120, 100, 255),
+		ColorShiftBottom = Color3.fromRGB(20, 20, 50),
+		FogColor = Color3.fromRGB(15, 14, 32),
+		FogStart = 0,
+		FogEnd = 6000,
+		ShadowSoftness = 0.25,
+		Sky = "Evening Clouds",
+		StarCount = 5000,
+		Bloom = { Enabled = true, Intensity = 0.38, Size = 36, Threshold = 0.74 },
+		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.2, Brightness = 0, Tint = Color3.fromRGB(220, 225, 255) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 0.9, Glare = 0.1, Color = Color3.fromRGB(45, 40, 95), Decay = Color3.fromRGB(20, 20, 55) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["RTX Realistic Midday"] = {
+		ClockTime = 9.5,
+		Brightness = 3.15,
+		Exposure = 0.55,
+		EnvDiffuse = 0.65,
+		EnvSpecular = 1.0,
+		Ambient = Color3.fromRGB(32, 36, 46),
+		OutdoorAmbient = Color3.fromRGB(68, 76, 94),
+		ColorShiftTop = Color3.fromRGB(255, 247, 237),
+		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
+		FogColor = Color3.fromRGB(215, 232, 255),
+		FogStart = 0,
+		FogEnd = 4500,
+		ShadowSoftness = 0.12,
+		Sky = "Clear Day",
+		StarCount = 1500,
+		Clouds = { Cover = 0.72, Density = 0.32, Color = Color3.fromRGB(255, 255, 255) },
+		Bloom = { Enabled = true, Intensity = 0.32, Size = 18, Threshold = 0.8 },
+		CC = { Enabled = true, Saturation = -0.18, Contrast = 0.36, Brightness = 0.04, Tint = Color3.fromRGB(244, 246, 250) },
+		Atmo = { Enabled = true, Density = 0.34, Haze = 0.75, Glare = 0.35, Color = Color3.fromRGB(175, 221, 255), Decay = Color3.fromRGB(25, 110, 175) },
+		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.9 },
+		DOF = { Enabled = true, FocusDistance = 26, InFocusRadius = 22, FarIntensity = 0.22 },
+	},
+	["RTX Golden Evening"] = {
+		ClockTime = 17.3,
+		Brightness = 2.65,
+		Exposure = 0.45,
+		EnvDiffuse = 0.75,
+		EnvSpecular = 1.0,
+		Ambient = Color3.fromRGB(48, 32, 26),
+		OutdoorAmbient = Color3.fromRGB(88, 56, 44),
+		ColorShiftTop = Color3.fromRGB(255, 168, 95),
+		ColorShiftBottom = Color3.fromRGB(28, 14, 24),
+		FogColor = Color3.fromRGB(210, 165, 145),
+		FogStart = 0,
+		FogEnd = 3200,
+		ShadowSoftness = 0.18,
+		Sky = "Clear Day",
+		StarCount = 2000,
+		Clouds = { Cover = 0.64, Density = 0.48, Color = Color3.fromRGB(255, 176, 138) },
+		Bloom = { Enabled = true, Intensity = 0.36, Size = 32, Threshold = 0.76 },
+		CC = { Enabled = true, Saturation = -0.12, Contrast = 0.34, Brightness = 0.03, Tint = Color3.fromRGB(255, 214, 192) },
+		Atmo = { Enabled = true, Density = 0.36, Haze = 1.65, Glare = 0.38, Color = Color3.fromRGB(215, 168, 148), Decay = Color3.fromRGB(65, 44, 38) },
+		SunRays = { Enabled = true, Intensity = 0.12, Spread = 1.0 },
+		DOF = { Enabled = true, FocusDistance = 24, InFocusRadius = 20, FarIntensity = 0.2 },
+	},
+	["Tokyowami Shader"] = {
+		ClockTime = 6.7,
+		Brightness = 2.15,
+		Exposure = 0.24,
+		EnvDiffuse = 0.5,
+		EnvSpecular = 0.85,
+		Ambient = Color3.fromRGB(59, 33, 27),
+		OutdoorAmbient = Color3.fromRGB(42, 12, 58),
+		ColorShiftTop = Color3.fromRGB(240, 127, 14),
+		ColorShiftBottom = Color3.fromRGB(14, 0, 24),
+		FogColor = Color3.fromRGB(94, 76, 106),
+		FogStart = 0,
+		FogEnd = 1400,
+		ShadowSoftness = 0.08,
+		Sky = "Clear Day",
+		StarCount = 2800,
+		SoftBlur = 1.5,
+		Clouds = { Cover = 0.52, Density = 0.38, Color = Color3.fromRGB(255, 165, 145) },
+		Bloom = { Enabled = true, Intensity = 0.22, Size = 92, Threshold = 0.15 },
+		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.08, Brightness = 0, Tint = Color3.fromRGB(255, 224, 219) },
+		Atmo = { Enabled = false },
+		SunRays = { Enabled = true, Intensity = 0.07, Spread = 1.0 },
+		DOF = { Enabled = false },
+	},
+	["Pale Frost Shader"] = {
+		ClockTime = 0.2,
+		Brightness = 1.25,
+		Exposure = 0.5,
+		EnvDiffuse = 1.0,
+		EnvSpecular = 1.0,
+		Ambient = Color3.fromRGB(150, 170, 200),
+		OutdoorAmbient = Color3.fromRGB(185, 205, 232),
+		ColorShiftTop = Color3.fromRGB(215, 232, 255),
+		ColorShiftBottom = Color3.fromRGB(120, 145, 180),
+		FogColor = Color3.fromRGB(235, 242, 255),
+		FogStart = 90,
+		FogEnd = 950,
+		ShadowSoftness = 0.35,
+		Sky = "Cloudy Soft",
+		StarCount = 1800,
+		Clouds = { Cover = 0.82, Density = 0.65, Color = Color3.fromRGB(220, 234, 255) },
+		Bloom = { Enabled = true, Intensity = 0.72, Size = 56, Threshold = 0.7 },
+		CC = { Enabled = true, Saturation = -0.55, Contrast = 0.15, Brightness = 0.02, Tint = Color3.fromRGB(235, 242, 255) },
+		Atmo = { Enabled = true, Density = 0.62, Haze = 4.5, Glare = 0.08, Color = Color3.fromRGB(232, 240, 255), Decay = Color3.fromRGB(185, 202, 225) },
+		SunRays = { Enabled = true, Intensity = 0.1, Spread = 0.85 },
+		DOF = { Enabled = true, FocusDistance = 42, InFocusRadius = 28, FarIntensity = 0.36 },
+	},
+	["Dreamy Night Shader"] = {
+		ClockTime = 0.0,
+		Brightness = 0.75,
+		Exposure = 0.25,
+		EnvDiffuse = 0.6,
+		EnvSpecular = 0.9,
+		Ambient = Color3.fromRGB(55, 62, 108),
+		OutdoorAmbient = Color3.fromRGB(72, 82, 138),
+		ColorShiftTop = Color3.fromRGB(165, 180, 255),
+		ColorShiftBottom = Color3.fromRGB(35, 40, 82),
+		FogColor = Color3.fromRGB(38, 44, 88),
+		FogStart = 0,
+		FogEnd = 2800,
+		ShadowSoftness = 0.4,
+		Sky = "Dreamy Galaxy",
+		StarCount = 5000,
+		SoftBlur = 3.5,
+		Clouds = { Cover = 0.48, Density = 0.35, Color = Color3.fromRGB(145, 160, 255) },
+		Bloom = { Enabled = true, Intensity = 1.15, Size = 82, Threshold = 0.95 },
+		CC = { Enabled = true, Saturation = 0.25, Contrast = -0.06, Brightness = 0.08, Tint = Color3.fromRGB(210, 220, 255) },
+		Atmo = { Enabled = true, Density = 0.42, Haze = 2.0, Glare = 0.2, Color = Color3.fromRGB(165, 178, 255), Decay = Color3.fromRGB(105, 118, 178) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["Stormy Thunder"] = {
+		ClockTime = 15.2,
+		Brightness = 0.55,
+		Exposure = 0.05,
+		EnvDiffuse = 0.45,
+		EnvSpecular = 1.0,
+		Ambient = Color3.fromRGB(42, 48, 64),
+		OutdoorAmbient = Color3.fromRGB(58, 68, 88),
+		ColorShiftTop = Color3.fromRGB(110, 135, 175),
+		ColorShiftBottom = Color3.fromRGB(18, 22, 34),
+		FogColor = Color3.fromRGB(52, 60, 78),
+		FogStart = 0,
+		FogEnd = 1600,
+		ShadowSoftness = 0.5,
+		Sky = "Overcast Rain",
+		StarCount = 0,
+		Clouds = { Cover = 0.94, Density = 0.92, Color = Color3.fromRGB(54, 62, 82) },
+		Lightning = true,
+		Bloom = { Enabled = true, Intensity = 0.42, Size = 38, Threshold = 0.72 },
+		CC = { Enabled = true, Saturation = -0.32, Contrast = 0.26, Brightness = -0.04, Tint = Color3.fromRGB(190, 208, 238) },
+		Atmo = { Enabled = true, Density = 0.56, Haze = 2.4, Glare = 0.12, Color = Color3.fromRGB(74, 84, 106), Decay = Color3.fromRGB(38, 44, 62) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+}
+
+local EndorisEffects = {
+	Sky = nil,
+	Bloom = nil,
+	CC = nil,
+	Atmo = nil,
+	DOF = nil,
+	SunRays = nil,
+	SoftBlur = nil,
+	MotionBlur = nil,
+}
+
+local function setNativeLightingChildrenSuppressed(suppressed)
+	for child, meta in pairs(OriginalLighting.Children) do
+		if child and child.Parent ~= nil or meta.Parent then
+			pcall(function()
+				if suppressed then
+					if child:IsA("PostEffect") then
+						child.Enabled = false
+					elseif child:IsA("Sky") or child:IsA("Atmosphere") then
+						child.Parent = nil
+					end
+				else
+					if child:IsA("PostEffect") and meta.Enabled ~= nil then
+						child.Enabled = meta.Enabled
+					elseif (child:IsA("Sky") or child:IsA("Atmosphere")) and child.Parent == nil then
+						child.Parent = Lighting
+					end
+				end
+			end)
+		end
+	end
+end
+
+local function ensureEffect(slot, className)
+	local obj = EndorisEffects[slot]
+	if obj and obj.Parent == Lighting then
+		return obj
+	end
+	safeDestroy(obj)
+	local created = Instance.new(className)
+	created.Name = "_Endoris_" .. slot
+	if className == "BlurEffect" then
+		created.Size = 0
+	end
+	created.Parent = Lighting
+	EndorisEffects[slot] = trackInst(created)
+	return created
+end
+
+local function destroyAllEndorisLightingEffects()
+	for k, obj in pairs(EndorisEffects) do
+		if k ~= "MotionBlur" then
+			safeDestroy(obj)
+			EndorisEffects[k] = nil
+		end
+	end
+end
+
+local function applySkyboxConfig(presetName, customId)
+	if not State.CustomSky and State.ActivePreset == "Стандарт (Сброс)" then
+		safeDestroy(EndorisEffects.Sky)
+		EndorisEffects.Sky = nil
+		return
+	end
+
+	setNativeLightingChildrenSuppressed(true)
+	local sky = ensureEffect("Sky", "Sky")
+	sky.StarCount = State.StarCount
+	sky.SunAngularSize = State.SunSize
+	sky.MoonAngularSize = State.MoonSize
+
+	if customId and customId ~= "" then
+		local id = tostring(customId)
+		if not string.find(id, "^rbxassetid://") and not string.find(id, "^rbxasset://") then
+			id = "rbxassetid://" .. id
+		end
+		sky.SkyboxBk = id
+		sky.SkyboxDn = id
+		sky.SkyboxFt = id
+		sky.SkyboxLf = id
+		sky.SkyboxRt = id
+		sky.SkyboxUp = id
+	else
+		local entry = SKYBOX_CATALOG[presetName] or SKYBOX_CATALOG["Dreamy Galaxy"]
+		if entry.All then
+			sky.SkyboxBk = entry.All
+			sky.SkyboxDn = entry.All
+			sky.SkyboxFt = entry.All
+			sky.SkyboxLf = entry.All
+			sky.SkyboxRt = entry.All
+			sky.SkyboxUp = entry.All
+		else
+			sky.SkyboxBk = entry.Bk
+			sky.SkyboxDn = entry.Dn
+			sky.SkyboxFt = entry.Ft
+			sky.SkyboxLf = entry.Lf
+			sky.SkyboxRt = entry.Rt
+			sky.SkyboxUp = entry.Up
+			if entry.Sun then
+				sky.SunTextureId = entry.Sun
+			end
+			if entry.Moon then
+				sky.MoonTextureId = entry.Moon
+			end
+		end
+	end
+end
+
+local function syncPostEffects()
+	local anyCustom = State.CustomSky
+		or State.BloomEnabled
+		or State.CCEnabled
+		or State.AtmoEnabled
+		or State.DOFEnabled
+		or State.SunRaysEnabled
+		or (State.ActivePreset ~= "Стандарт (Сброс)")
+
+	if anyCustom then
+		setNativeLightingChildrenSuppressed(true)
+	end
+
+	if State.BloomEnabled then
+		local b = ensureEffect("Bloom", "BloomEffect")
+		b.Enabled = true
+		b.Intensity = State.BloomIntensity
+		b.Size = State.BloomSize
+		b.Threshold = State.BloomThreshold
+	elseif EndorisEffects.Bloom then
+		EndorisEffects.Bloom.Enabled = false
+	end
+
+	if State.CCEnabled then
+		local cc = ensureEffect("CC", "ColorCorrectionEffect")
+		cc.Enabled = true
+		cc.Saturation = State.CCSaturation
+		cc.Contrast = State.CCContrast
+		cc.Brightness = State.CCBrightness
+		cc.TintColor = State.CCTint
+	elseif EndorisEffects.CC then
+		EndorisEffects.CC.Enabled = false
+	end
+
+	if State.AtmoEnabled then
+		local atmo = ensureEffect("Atmo", "Atmosphere")
+		atmo.Density = State.AtmoDensity
+		atmo.Haze = State.AtmoHaze
+		atmo.Glare = State.AtmoGlare
+		atmo.Color = State.AtmoColor
+		atmo.Decay = State.AtmoDecay
+	else
+		safeDestroy(EndorisEffects.Atmo)
+		EndorisEffects.Atmo = nil
+	end
+
+	if State.DOFEnabled then
+		local dof = ensureEffect("DOF", "DepthOfFieldEffect")
+		dof.Enabled = true
+		dof.FocusDistance = State.DOFFocusDistance
+		dof.InFocusRadius = State.DOFInFocusRadius
+		dof.FarIntensity = State.DOFFarIntensity
+		dof.NearIntensity = 0.08
+	elseif EndorisEffects.DOF then
+		EndorisEffects.DOF.Enabled = false
+	end
+
+	if State.SunRaysEnabled then
+		local sr = ensureEffect("SunRays", "SunRaysEffect")
+		sr.Enabled = true
+		sr.Intensity = State.SunRaysIntensity
+		sr.Spread = State.SunRaysSpread
+	elseif EndorisEffects.SunRays then
+		EndorisEffects.SunRays.Enabled = false
+	end
+
+	if State.SoftBlurEnabled then
+		local sb = ensureEffect("SoftBlur", "BlurEffect")
+		sb.Enabled = true
+		sb.Size = State.SoftBlurSize
+	elseif EndorisEffects.SoftBlur then
+		EndorisEffects.SoftBlur.Enabled = false
+	end
+end
+
+local function applyLightingTechnology(techChoice)
+	local mapTech = {
+		["Future (RTX Свет и Блики)"] = Enum.Technology.Future,
+		["ShadowMap (Чёткие тени)"] = Enum.Technology.ShadowMap,
+		["Voxel (Мягкий свет)"] = Enum.Technology.Voxel,
+		["Compatibility (Макс. FPS)"] = Enum.Technology.Compatibility,
+	}
+	local target = mapTech[techChoice]
+	if target then
+		pcall(function()
+			if type(sethiddenproperty) == "function" then
+				sethiddenproperty(Lighting, "Technology", target)
+			end
+		end)
+	end
+end
+
+-- ============================================================================
+-- 5B. МОДУЛЬ ОБЪЁМНЫХ 3D-ТУЧ, ВЕТРА, МОРЯ ОБЛАКОВ И ГРОЗОВЫХ МОЛНИЙ
+-- ============================================================================
+local CLOUD_PRESETS = {
+	["Лёгкие перистые (Wispy)"] = { Cover = 0.38, Density = 0.22, Color = Color3.fromRGB(255, 255, 255), Wind = 10 },
+	["Пушистые кучевые (Cumulus)"] = { Cover = 0.62, Density = 0.55, Color = Color3.fromRGB(252, 253, 255), Wind = 16 },
+	["Грозовые свинцовые тучи (Storm)"] = { Cover = 0.93, Density = 0.92, Color = Color3.fromRGB(54, 62, 82), Wind = 38 },
+	["Кровавый закат (Crimson Sunset)"] = { Cover = 0.72, Density = 0.60, Color = Color3.fromRGB(255, 108, 78), Wind = 14 },
+	["Сахарная вата (Cotton Candy)"] = { Cover = 0.68, Density = 0.48, Color = Color3.fromRGB(255, 162, 232), Wind = 12 },
+	["Северное сияние (Aurora Mist)"] = { Cover = 0.58, Density = 0.42, Color = Color3.fromRGB(98, 230, 255), Wind = 18 },
+	["Токсичный смог (Acid Fog)"] = { Cover = 0.85, Density = 0.78, Color = Color3.fromRGB(115, 235, 120), Wind = 22 },
+	["Густой оверкаст (Heavy Overcast)"] = { Cover = 0.98, Density = 0.85, Color = Color3.fromRGB(168, 176, 190), Wind = 20 },
+}
+
+local OwnedCloudsInstance = nil
+local LowCloudBox = nil
+local LowCloudEmitter = nil
+
+local function getOrCreateClouds()
+	local tr = Workspace:FindFirstChildOfClass("Terrain")
+	if not tr then
+		return nil
+	end
+	local c = tr:FindFirstChildOfClass("Clouds")
+	if not c then
+		c = Instance.new("Clouds")
+		c.Name = "_Endoris_Clouds"
+		c.Parent = tr
+		OwnedCloudsInstance = trackInst(c)
+	end
+	return c
+end
+
+local function restoreOriginalClouds()
+	if OwnedCloudsInstance then
+		safeDestroy(OwnedCloudsInstance)
+		OwnedCloudsInstance = nil
+	end
+	local tr = Workspace:FindFirstChildOfClass("Terrain")
+	if tr then
+		local leftover = tr:FindFirstChild("_Endoris_Clouds")
+		if leftover then
+			safeDestroy(leftover)
+		end
+	end
+	local c = (OriginalClouds.Instance and OriginalClouds.Instance.Parent and OriginalClouds.Instance)
+		or (tr and tr:FindFirstChildOfClass("Clouds"))
+	if c and OriginalClouds.Existed then
+		pcall(function()
+			c.Enabled = OriginalClouds.Enabled
+			c.Cover = OriginalClouds.Cover
+			c.Density = OriginalClouds.Density
+			c.Color = OriginalClouds.Color
+		end)
+	end
+	pcall(function()
+		Workspace.GlobalWind = OriginalWind
+	end)
+end
+
+local function syncCloudsEngine()
+	if State.CloudsHideAll then
+		local tr = Workspace:FindFirstChildOfClass("Terrain")
+		local c = tr and tr:FindFirstChildOfClass("Clouds")
+		if c then
+			pcall(function()
+				c.Enabled = false
+			end)
+		end
+		return
+	end
+
+	if not State.CloudsEnabled then
+		restoreOriginalClouds()
+		return
+	end
+
+	local c = getOrCreateClouds()
+	if c then
+		pcall(function()
+			c.Enabled = true
+			c.Cover = State.CloudsCover
+			c.Density = State.CloudsDensity
+			if not State.CloudsRainbow and not State.CloudsDynamicTint then
+				c.Color = State.CloudsColor
+			end
+		end)
+	end
+
+	pcall(function()
+		local rad = math.rad(State.CloudsWindAngle)
+		Workspace.GlobalWind = Vector3.new(
+			math.cos(rad) * State.CloudsWindSpeed,
+			0,
+			math.sin(rad) * State.CloudsWindSpeed
+		)
+	end)
+end
+
+local function syncLowCloudsLayer()
+	-- LowCloudBox должен следовать за камерой (CFrame обновляется в основном Heartbeat-цикле вызывающего кода).
+	if not State.LowCloudsEnabled then
+		safeDestroy(LowCloudBox)
+		LowCloudBox = nil
+		LowCloudEmitter = nil
+		return
+	end
+
+	local cam = Workspace.CurrentCamera
+	if not LowCloudBox or not LowCloudBox.Parent then
+		local p = Instance.new("Part")
+		p.Name = "_Endoris_LowClouds"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		p.Massless = true
+		p.CastShadow = false
+		p.Transparency = 1
+		p.Size = Vector3.new(220, 3, 220)
+		if cam then
+			p.CFrame = CFrame.new(cam.CFrame.Position.X, State.LowCloudsHeight, cam.CFrame.Position.Z)
+		end
+		p.Parent = Workspace
+
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "_Endoris_LowCloudMist"
+		pe.Texture = "rbxassetid://243660364"
+		pe.LockedToPart = true
+		pe.Lifetime = NumberRange.new(4, 5)
+		pe.Speed = NumberRange.new(1.5, 3.5)
+		pe.SpreadAngle = Vector2.new(90, 90)
+		pe.RotSpeed = NumberRange.new(-8, 8)
+		pe.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 10),
+			NumberSequenceKeypoint.new(0.5, 18),
+			NumberSequenceKeypoint.new(1, 12),
+		})
+		pe.Parent = p
+
+		LowCloudBox = trackInst(p)
+		LowCloudEmitter = pe
+	end
+
+	LowCloudEmitter.LockedToPart = true
+	LowCloudEmitter.Lifetime = NumberRange.new(4, 5)
+	LowCloudEmitter.Speed = NumberRange.new(1.5, 3.5)
+	LowCloudEmitter.RotSpeed = NumberRange.new(-8, 8)
+	LowCloudEmitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 10),
+		NumberSequenceKeypoint.new(0.5, 18),
+		NumberSequenceKeypoint.new(1, 12),
+	})
+
+	local adaptiveRate = 20
+	if cam then
+		local dist = (cam.CFrame.Position - LowCloudBox.Position).Magnitude
+		if dist > 180 then
+			adaptiveRate = 4
+		elseif dist > 100 then
+			adaptiveRate = 10
+		end
+	end
+	LowCloudEmitter.Rate = adaptiveRate
+
+	local alpha = math.clamp(1 - State.LowCloudsOpacity, 0.15, 0.95)
+	LowCloudEmitter.Color = ColorSequence.new(State.CloudsColor)
+	LowCloudEmitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.25, alpha),
+		NumberSequenceKeypoint.new(0.75, alpha),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+
+	local rad = math.rad(State.CloudsWindAngle)
+	local drift = math.clamp(State.CloudsWindSpeed * 0.15, 0.3, 8)
+	LowCloudEmitter.Acceleration = Vector3.new(math.cos(rad) * drift, 0, math.sin(rad) * drift)
+end
+
+-- module-level state
+local LightningPool = { Segments = {}, Light = nil, BoltCount = 3, SegmentsPerBolt = 7 }
+local LIGHTNING_POOL_SIZE = LightningPool.BoltCount * LightningPool.SegmentsPerBolt
+local LightningPoolCursor = 0
+
+local function initLightningPool()
+	local boltColor = Color3.fromRGB(185, 220, 255)
+	for i = 1, LIGHTNING_POOL_SIZE do
+		local existing = LightningPool.Segments[i]
+		if existing and existing.Parent then
+			continue
+		end
+		local seg = Instance.new("Part")
+		seg.Name = "_Endoris_BoltSeg"
+		seg.Transparency = 1
+		seg.Anchored = true
+		seg.CanCollide = false
+		seg.CanTouch = false
+		seg.CanQuery = false
+		seg.Massless = true
+		seg.CastShadow = false
+		seg.Material = Enum.Material.Neon
+		seg.Color = boltColor
+		seg.Size = Vector3.new(0.01, 0.01, 0.01)
+		seg.Parent = Workspace
+		LightningPool.Segments[i] = trackInst(seg)
+	end
+
+	if not LightningPool.Light or not LightningPool.Light.Parent then
+		local pl = Instance.new("PointLight")
+		pl.Name = "_Endoris_BoltLight"
+		pl.Brightness = 0
+		pl.Range = 60
+		pl.Shadows = false
+		pl.Color = boltColor
+		pl.Parent = Workspace
+		LightningPool.Light = trackInst(pl)
+	end
+end
+
+local function spawnSkyLightningBolt(centerPos)
+	if #LightningPool.Segments < LIGHTNING_POOL_SIZE or not LightningPool.Light or not LightningPool.Light.Parent then
+		initLightningPool()
+	end
+
+	local slot = LightningPoolCursor
+	LightningPoolCursor = (LightningPoolCursor + 1) % LightningPool.BoltCount
+	local baseIdx = slot * LightningPool.SegmentsPerBolt
+
+	local angle = math.random() * math.pi * 2
+	local dist = 65 + math.random() * 110
+	local prevPos = centerPos + Vector3.new(math.cos(angle) * dist, 135, math.sin(angle) * dist)
+	local boltColor = Color3.fromRGB(185, 220, 255)
+
+	local activeSegs = table.create(LightningPool.SegmentsPerBolt)
+	local segLengths = table.create(LightningPool.SegmentsPerBolt)
+	local thirdSeg = nil
+
+	for segIdx = 1, LightningPool.SegmentsPerBolt do
+		local seg = LightningPool.Segments[baseIdx + segIdx]
+		if not seg or not seg.Parent then
+			continue
+		end
+		local nextPos = prevPos + Vector3.new((math.random() - 0.5) * 22, -(16 + math.random() * 6), (math.random() - 0.5) * 22)
+		local segLen = (nextPos - prevPos).Magnitude
+
+		seg.Color = boltColor
+		seg.CFrame = CFrame.lookAt(prevPos:Lerp(nextPos, 0.5), nextPos)
+		seg.Size = Vector3.new(0.45, 0.45, segLen)
+		seg.Transparency = 0
+
+		if segIdx == 3 then
+			thirdSeg = seg
+			LightningPool.Light.Parent = seg
+			LightningPool.Light.Brightness = 6
+		end
+
+		activeSegs[segIdx] = seg
+		segLengths[segIdx] = segLen
+		prevPos = nextPos
+	end
+
+	task.spawn(function()
+		local duration = 0.28
+		local elapsed = 0
+		while elapsed < duration do
+			local dt = RunService.Heartbeat:Wait()
+			elapsed += dt
+			local alpha = math.clamp(1 - elapsed / duration, 0, 1)
+			for i = 1, #activeSegs do
+				local seg = activeSegs[i]
+				if not seg or not seg.Parent then
+					continue
+				end
+				seg.Transparency = 1 - alpha
+				seg.Size = Vector3.new(0.08, 0.08, segLengths[i])
+			end
+			if LightningPool.Light and LightningPool.Light.Parent == thirdSeg then
+				LightningPool.Light.Brightness = 6 * alpha
+			end
+		end
+
+		for i = 1, #activeSegs do
+			local seg = activeSegs[i]
+			if not seg or not seg.Parent then
+				continue
+			end
+			seg.Transparency = 1
+			seg.Size = Vector3.new(0.01, 0.01, 0.01)
+		end
+		if LightningPool.Light and LightningPool.Light.Parent == thirdSeg then
+			LightningPool.Light.Brightness = 0
+			LightningPool.Light.Parent = Workspace
+		end
+	end)
+end
+
+local function syncLightingProperties(useTween)
+	if State.Fullbright then
+		Lighting.Brightness = 3
+		Lighting.ClockTime = 14
+		Lighting.Ambient = Color3.fromRGB(235, 235, 235)
+		Lighting.OutdoorAmbient = Color3.fromRGB(235, 235, 235)
+		Lighting.GlobalShadows = false
+		Lighting.FogEnd = 1000000
+		return
+	end
+
+	if not State.CustomLighting and State.ActivePreset == "Стандарт (Сброс)" then
+		if State.NoFog then
+			Lighting.FogEnd = 1000000
+		end
+		return
+	end
+
+	local targetProps = {
+		ClockTime = State.ClockTime,
+		Brightness = State.Brightness,
+		ExposureCompensation = State.Exposure,
+		Ambient = State.Ambient,
+		OutdoorAmbient = State.OutdoorAmbient,
+		ColorShift_Top = State.ColorShiftTop,
+		ShadowSoftness = State.ShadowSoftness,
+		EnvironmentDiffuseScale = State.EnvDiffuse,
+		EnvironmentSpecularScale = State.EnvSpecular,
+	}
+	if State.NoFog then
+		targetProps.FogEnd = 1000000
+	end
+	Lighting.GlobalShadows = State.GlobalShadows
+
+	if useTween and State.SmoothPresetTransition then
+		pcall(function()
+			TweenService:Create(Lighting, TweenInfo.new(0.75, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), targetProps):Play()
+		end)
+	else
+		for k, v in pairs(targetProps) do
+			pcall(function()
+				Lighting[k] = v
+			end)
+		end
+	end
+end
+
+local function restoreOriginalLighting()
+	State.ActivePreset = "Стандарт (Сброс)"
+	State.CustomLighting = false
+	State.CustomSky = false
+	State.BloomEnabled = false
+	State.CCEnabled = false
+	State.AtmoEnabled = false
+	State.DOFEnabled = false
+	State.SunRaysEnabled = false
+	State.SoftBlurEnabled = false
+	State.CloudsEnabled = false
+	State.StormLightningEnabled = false
+
+	destroyAllEndorisLightingEffects()
+	setNativeLightingChildrenSuppressed(false)
+	restoreOriginalClouds()
+
+	for prop, val in pairs(OriginalLighting) do
+		if prop ~= "Children" then
+			pcall(function()
+				Lighting[prop] = val
+			end)
+		end
+	end
+	if State.NoFog then
+		Lighting.FogEnd = 1000000
+	end
+end
+
+local function applyPreset(presetName)
+	if presetName == "Стандарт (Сброс)" or not PRESETS[presetName] then
+		restoreOriginalLighting()
+		return
+	end
+
+	local p = PRESETS[presetName]
+	State.ActivePreset = presetName
+	State.CustomLighting = true
+	State.ClockTime = p.ClockTime
+	State.Brightness = p.Brightness
+	State.Exposure = p.Exposure
+	State.EnvDiffuse = p.EnvDiffuse or OriginalLighting.EnvironmentDiffuseScale
+	State.EnvSpecular = p.EnvSpecular or OriginalLighting.EnvironmentSpecularScale
+	State.Ambient = p.Ambient
+	State.OutdoorAmbient = p.OutdoorAmbient
+	State.ColorShiftTop = p.ColorShiftTop
+	State.ShadowSoftness = p.ShadowSoftness
+
+	pcall(function()
+		Lighting.ColorShift_Bottom = p.ColorShiftBottom
+		Lighting.FogColor = p.FogColor
+		Lighting.FogStart = p.FogStart
+		Lighting.FogEnd = State.NoFog and 1000000 or p.FogEnd
+	end)
+
+	State.CustomSky = true
+	State.SkyPreset = p.Sky
+	State.StarCount = p.StarCount or 3000
+
+	State.SoftBlurEnabled = (p.SoftBlur ~= nil and p.SoftBlur > 0)
+	if p.SoftBlur then
+		State.SoftBlurSize = p.SoftBlur
+	end
+
+	if p.Clouds then
+		State.CloudsEnabled = true
+		State.CloudsCover = p.Clouds.Cover
+		State.CloudsDensity = p.Clouds.Density
+		State.CloudsColor = p.Clouds.Color
+		syncCloudsEngine()
+	end
+
+	State.StormLightningEnabled = (p.Lightning == true)
+
+	State.BloomEnabled = p.Bloom and p.Bloom.Enabled or false
+	if p.Bloom and p.Bloom.Enabled then
+		State.BloomIntensity = p.Bloom.Intensity
+		State.BloomSize = p.Bloom.Size
+		State.BloomThreshold = p.Bloom.Threshold
+	end
+
+	State.CCEnabled = p.CC and p.CC.Enabled or false
+	if p.CC and p.CC.Enabled then
+		State.CCSaturation = p.CC.Saturation
+		State.CCContrast = p.CC.Contrast
+		State.CCBrightness = p.CC.Brightness
+		State.CCTint = p.CC.Tint
+	end
+
+	State.AtmoEnabled = p.Atmo and p.Atmo.Enabled or false
+	if p.Atmo and p.Atmo.Enabled then
+		State.AtmoDensity = p.Atmo.Density
+		State.AtmoHaze = p.Atmo.Haze
+		State.AtmoGlare = p.Atmo.Glare
+		State.AtmoColor = p.Atmo.Color
+		State.AtmoDecay = p.Atmo.Decay
+	end
+
+	State.DOFEnabled = p.DOF and p.DOF.Enabled or false
+	if p.DOF and p.DOF.Enabled then
+		State.DOFFocusDistance = p.DOF.FocusDistance
+		State.DOFInFocusRadius = p.DOF.InFocusRadius
+		State.DOFFarIntensity = p.DOF.FarIntensity
+	end
+
+	State.SunRaysEnabled = p.SunRays and p.SunRays.Enabled or false
+	if p.SunRays and p.SunRays.Enabled then
+		State.SunRaysIntensity = p.SunRays.Intensity
+		State.SunRaysSpread = p.SunRays.Spread
+	end
+
+	applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
+	syncPostEffects()
+	syncLightingProperties(true)
+end
+
+-- ============================================================================
+-- 6. МОДУЛЬ ENVIRONMENT ENGINE (24H ЦИКЛ, СЕЗОНЫ И ДИНАМИЧЕСКАЯ 3D-ПОГОДА)
+-- ============================================================================
+-- module-level state
+local LiveUIRefs = {}
+local IsSyncingLiveUI = false
+local LastLiveUISyncAt = 0
+local LastSyncedUIValues = {}
+
+local function pushLiveUIValue(key, val)
+	local ref = LiveUIRefs[key]
+	if not ref then
+		return
+	end
+	if LastSyncedUIValues[key] == val then
+		return
+	end
+	LastSyncedUIValues[key] = val
+	IsSyncingLiveUI = true
+	pcall(function()
+		if type(ref.Set) == "function" then
+			ref:Set(val)
+		elseif type(ref.Select) == "function" then
+			ref:Select(val)
+		end
+	end)
+	IsSyncingLiveUI = false
+end
+
+local WeatherBox = nil
+local WeatherEmitter = nil
+local SnowHazeEffect = nil
+
+local WEATHER_QUALITY_SCALE = {
+	["Low"] = 0.35,
+	["Balanced"] = 0.75,
+	["High"] = 1.25,
+}
+
+local WEATHER_PROFILES = {
+	["Дождь (Rain)"] = {
+		Texture = "rbxassetid://241876428",
+		Color = Color3.fromRGB(175, 210, 255),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.24), NumberSequenceKeypoint.new(1, 0.22) }),
+		Squash = NumberSequence.new(2.6),
+		Speed = NumberRange.new(54, 72),
+		Lifetime = NumberRange.new(0.95, 1.35),
+		LightEmission = 0.35,
+		RotSpeed = NumberRange.new(0, 0),
+		Spread = Vector2.new(5, 5),
+		Height = 46,
+		Downward = true,
+		IsRain = true,
+	},
+	["Снегопад (Snow)"] = {
+		Texture = "rbxassetid://11900852725",
+		Color = Color3.fromRGB(242, 249, 255),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.34), NumberSequenceKeypoint.new(1, 0.14) }),
+		Squash = NumberSequence.new(0),
+		Speed = NumberRange.new(4.5, 9.5),
+		Lifetime = NumberRange.new(5.5, 8.0),
+		LightEmission = 0.6,
+		RotSpeed = NumberRange.new(-42, 42),
+		Spread = Vector2.new(22, 22),
+		Height = 36,
+		Downward = true,
+		IsSnow = true,
+	},
+	["Метель (Blizzard)"] = {
+		Texture = "rbxassetid://11900852725",
+		Color = Color3.fromRGB(235, 246, 255),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.38), NumberSequenceKeypoint.new(1, 0.18) }),
+		Squash = NumberSequence.new(0.15),
+		Speed = NumberRange.new(11, 19),
+		Lifetime = NumberRange.new(3.8, 5.6),
+		LightEmission = 0.55,
+		RotSpeed = NumberRange.new(-85, 85),
+		Spread = Vector2.new(32, 32),
+		Height = 34,
+		Downward = true,
+		IsSnow = true,
+	},
+	["Туманная морось (Fog)"] = {
+		Texture = "rbxassetid://241876428",
+		Color = Color3.fromRGB(190, 206, 228),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.18), NumberSequenceKeypoint.new(1, 0.16) }),
+		Squash = NumberSequence.new(1.8),
+		Speed = NumberRange.new(28, 42),
+		Lifetime = NumberRange.new(1.4, 2.0),
+		LightEmission = 0.3,
+		RotSpeed = NumberRange.new(0, 0),
+		Spread = Vector2.new(10, 10),
+		Height = 40,
+		Downward = true,
+		IsRain = true,
+	},
+	["Лепестки сакуры (Sakura)"] = {
+		Texture = "rbxassetid://6060542021",
+		Color = Color3.fromRGB(255, 168, 210),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.42), NumberSequenceKeypoint.new(1, 0.28) }),
+		Squash = NumberSequence.new(0.2),
+		Speed = NumberRange.new(5.5, 10.5),
+		Lifetime = NumberRange.new(5.0, 7.5),
+		LightEmission = 0.45,
+		RotSpeed = NumberRange.new(-110, 110),
+		Spread = Vector2.new(20, 20),
+		Height = 34,
+		Downward = true,
+	},
+	["Светлячки (Fireflies)"] = {
+		Texture = "rbxassetid://243098098",
+		Color = Color3.fromRGB(165, 255, 130),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.4, 0.35),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+		Squash = NumberSequence.new(0),
+		Speed = NumberRange.new(1.5, 4.0),
+		Lifetime = NumberRange.new(3.5, 6.0),
+		LightEmission = 1.0,
+		RotSpeed = NumberRange.new(-25, 25),
+		Spread = Vector2.new(24, 24),
+		Height = 8,
+		Downward = false,
+	},
+	["Звёздная пыль (Starlight)"] = {
+		Texture = "rbxassetid://243098098",
+		Color = Color3.fromRGB(165, 140, 255),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.5, 0.3),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+		Squash = NumberSequence.new(0),
+		Speed = NumberRange.new(2.0, 5.5),
+		Lifetime = NumberRange.new(4.0, 6.5),
+		LightEmission = 1.0,
+		RotSpeed = NumberRange.new(-45, 45),
+		Spread = Vector2.new(20, 20),
+		Height = 14,
+		Downward = false,
+	},
+	["Пепел / Искры (Embers)"] = {
+		Texture = "rbxassetid://243098098",
+		Color = Color3.fromRGB(255, 125, 45),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.28),
+			NumberSequenceKeypoint.new(0.8, 0.15),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+		Squash = NumberSequence.new(0),
+		Speed = NumberRange.new(5.0, 11.0),
+		Lifetime = NumberRange.new(3.0, 5.0),
+		LightEmission = 1.0,
+		RotSpeed = NumberRange.new(-90, 90),
+		Spread = Vector2.new(18, 18),
+		Height = -4,
+		Downward = false,
+	},
+}
+
+local function syncSnowHaze(activeSnow)
+	if activeSnow and not State.AtmoEnabled and not State.NoFog then
+		if not SnowHazeEffect or not SnowHazeEffect.Parent then
+			local atmo = Instance.new("Atmosphere")
+			atmo.Name = "_Endoris_SnowHaze"
+			atmo.Density = 0.26
+			atmo.Haze = 1.55
+			atmo.Glare = 0.12
+			atmo.Color = Color3.fromRGB(220, 232, 248)
+			atmo.Decay = Color3.fromRGB(165, 182, 210)
+			atmo.Parent = Lighting
+			SnowHazeEffect = trackInst(atmo)
+		end
+	elseif SnowHazeEffect then
+		safeDestroy(SnowHazeEffect)
+		SnowHazeEffect = nil
+	end
+end
+
+local function syncWeatherEngine()
+	if not State.WeatherEnabled then
+		safeDestroy(WeatherBox)
+		WeatherBox = nil
+		WeatherEmitter = nil
+		syncSnowHaze(false)
+		return
+	end
+
+	if not WeatherBox or not WeatherBox.Parent then
+		local part = Instance.new("Part")
+		part.Name = "_Endoris_WeatherField"
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.Massless = true
+		part.CastShadow = false
+		part.Transparency = 1
+		part.Size = Vector3.new(130, 4, 130)
+		part.Parent = Workspace
+
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "_Endoris_WeatherEmitter"
+		pe.LockedToPart = false
+		pe.Parent = part
+
+		WeatherBox = trackInst(part)
+		WeatherEmitter = pe
+	end
+
+	local prof = WEATHER_PROFILES[State.WeatherType] or WEATHER_PROFILES["Снегопад (Snow)"]
+	local col = State.WeatherAutoColor and prof.Color or State.WeatherColor
+	local qMult = WEATHER_QUALITY_SCALE[State.WeatherQuality] or 0.75
+
+	WeatherEmitter.Texture = prof.Texture
+	WeatherEmitter.Color = ColorSequence.new(col)
+	WeatherEmitter.Size = prof.Size
+	WeatherEmitter.Squash = prof.Squash
+	WeatherEmitter.Speed = prof.Speed
+	WeatherEmitter.Lifetime = prof.Lifetime
+	WeatherEmitter.LightEmission = prof.LightEmission
+	WeatherEmitter.RotSpeed = prof.RotSpeed
+	WeatherEmitter.Rate = math.max(4, math.floor(State.WeatherRate * qMult + 0.5))
+	WeatherEmitter.SpreadAngle = prof.Spread or Vector2.new(14, 14)
+	WeatherEmitter.EmissionDirection = prof.Downward and Enum.NormalId.Bottom or Enum.NormalId.Top
+
+	if prof.IsRain then
+		local slantX = State.WindSlant * 3.8 + State.WeatherWind
+		WeatherEmitter.Acceleration = Vector3.new(slantX, -22, slantX * 0.35)
+	elseif prof.IsSnow then
+		local blizzardMult = (State.WeatherType == "Метель (Blizzard)") and 1.8 or 0.65
+		WeatherEmitter.Acceleration = Vector3.new(State.WeatherWind * blizzardMult, -2.0, State.WeatherWind * 0.35)
+	else
+		WeatherEmitter.Acceleration = Vector3.new(State.WeatherWind, prof.Downward and -5 or 2.5, State.WeatherWind * 0.4)
+	end
+
+	WeatherEmitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0.85, 0.15),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+
+	syncSnowHaze(prof.IsSnow == true)
+end
+
+-- ============================================================================
+-- 7. МОДУЛЬ ВИЗУАЛОВ КАРТЫ FTAP (MAP, OCEAN & POISON HOLE)
+-- ============================================================================
+local SavedMapParts = {}
+local SavedOceanParts = {}
+local SavedPoisonParts = {}
+local NeonAccentParts = {}
+
+local function backupAndSetPart(cache, part, color, material)
+	if not part or not part:IsA("BasePart") then
+		return
+	end
+	if not cache[part] then
+		cache[part] = {
+			Color = part.Color,
+			Material = part.Material,
+			Transparency = part.Transparency,
+		}
+	end
+	if color then
+		part.Color = color
+	end
+	if material then
+		part.Material = material
+	end
+end
+
+local function restorePartCache(cache)
+	for part, orig in pairs(cache) do
+		if part and part.Parent then
+			pcall(function()
+				part.Color = orig.Color
+				part.Material = orig.Material
+				part.Transparency = orig.Transparency
+			end)
+		end
+	end
+	for k in pairs(cache) do
+		cache[k] = nil
+	end
+end
+
+local function isGrassOrLeafPart(part)
+	if part.Material == Enum.Material.Grass or part.Material == Enum.Material.LeafyGrass then
+		return true
+	end
+	local r, g, b = part.Color.R, part.Color.G, part.Color.B
+	if g > 0.35 and g > r * 1.25 and g > b * 1.25 then
+		return true
+	end
+	local lower = string.lower(part.Name)
+	return (string.find(lower, "grass") ~= nil or string.find(lower, "leaf") ~= nil or string.find(lower, "leaves") ~= nil or string.find(lower, "bush") ~= nil)
+end
+
+-- module-level state
+local SavedSeasonParts = {}
+
+local function isInsideAncestor(inst, ancestor)
+	if not inst or not ancestor then
+		return false
+	end
+	local cur = inst.Parent
+	while cur do
+		if cur == ancestor then
+			return true
+		end
+		cur = cur.Parent
+	end
+	return false
+end
+
+local function applySeasonMapPaint(season)
+	local mapFolder = Workspace:FindFirstChild("Map")
+	if not mapFolder or not season or season == "Off" or (not State.SeasonsEnabled and not State.AutoSeasonCycle) then
+		restorePartCache(SavedSeasonParts)
+		return
+	end
+
+	local tweened = mapFolder:FindFirstChild("AlwaysHereTweenedObjects")
+	local oceanFolder = tweened and tweened:FindFirstChild("Ocean")
+	local holeFolder = mapFolder:FindFirstChild("Hole")
+
+	for _, part in ipairs(mapFolder:GetDescendants()) do
+		if not part:IsA("BasePart") or string.find(part.Name, "^_Endoris_") then
+			continue
+		end
+		if isInsideAncestor(part, oceanFolder) or isInsideAncestor(part, holeFolder) then
+			continue
+		end
+		local lower = string.lower(part.Name)
+		if string.find(lower, "water") or string.find(lower, "ocean") or string.find(lower, "poison") then
+			continue
+		end
+
+		local isFoliage = isGrassOrLeafPart(part)
+		local isLeafOnly = (string.find(lower, "leaf") ~= nil or string.find(lower, "leaves") ~= nil or string.find(lower, "bush") ~= nil or part.Material == Enum.Material.LeafyGrass)
+		local isConcrete = (part.Material == Enum.Material.Concrete or part.Material == Enum.Material.Asphalt or part.Material == Enum.Material.Cobblestone or string.find(lower, "road") ~= nil or string.find(lower, "path") ~= nil or string.find(lower, "sidewalk") ~= nil)
+
+		if not isFoliage and not isConcrete then
+			continue
+		end
+
+		if season == "Winter" then
+			if isFoliage then
+				backupAndSetPart(SavedSeasonParts, part, Color3.new(1, 1, 1), Enum.Material.Snow)
+			elseif isConcrete then
+				backupAndSetPart(SavedSeasonParts, part, Color3.fromRGB(226, 234, 246), nil)
+			end
+		elseif season == "Autumn" then
+			if isFoliage then
+				local autumnCol = isLeafOnly and Color3.fromRGB(232, 148, 48) or Color3.fromRGB(218, 122, 46)
+				local origMat = SavedSeasonParts[part] and SavedSeasonParts[part].Material or part.Material
+				backupAndSetPart(SavedSeasonParts, part, autumnCol, origMat)
+			elseif isConcrete then
+				backupAndSetPart(SavedSeasonParts, part, Color3.fromRGB(98, 88, 80), nil)
+			end
+		elseif season == "Spring" then
+			if isFoliage then
+				local springCol = isLeafOnly and Color3.fromRGB(255, 174, 210) or Color3.fromRGB(136, 220, 128)
+				local origMat = SavedSeasonParts[part] and SavedSeasonParts[part].Material or part.Material
+				backupAndSetPart(SavedSeasonParts, part, springCol, origMat)
+			elseif isConcrete then
+				backupAndSetPart(SavedSeasonParts, part, Color3.fromRGB(150, 148, 158), nil)
+			end
+		elseif season == "Summer" then
+			if isFoliage then
+				local origMat = SavedSeasonParts[part] and SavedSeasonParts[part].Material or part.Material
+				backupAndSetPart(SavedSeasonParts, part, Color3.fromRGB(64, 178, 76), origMat)
+			elseif isConcrete then
+				backupAndSetPart(SavedSeasonParts, part, Color3.fromRGB(140, 142, 146), nil)
+			end
+		end
+	end
+end
+
+-- Ключевые точки 24-часового живого цикла (Ночь -> Утро -> День -> Закат -> Ночь)
+local TIME_CYCLE_KEYFRAMES = {
+	{
+		Hour = 0.0,
+		Brightness = 0.85,
+		Ambient = Color3.fromRGB(34, 40, 68),
+		OutdoorAmbient = Color3.fromRGB(52, 62, 102),
+		ColorShift_Top = Color3.fromRGB(65, 90, 165),
+		ColorShift_Bottom = Color3.fromRGB(24, 28, 52),
+	},
+	{
+		Hour = 6.5,
+		Brightness = 1.85,
+		Ambient = Color3.fromRGB(118, 102, 112),
+		OutdoorAmbient = Color3.fromRGB(168, 142, 148),
+		ColorShift_Top = Color3.fromRGB(255, 182, 138),
+		ColorShift_Bottom = Color3.fromRGB(130, 110, 135),
+	},
+	{
+		Hour = 13.0,
+		Brightness = 2.65,
+		Ambient = Color3.fromRGB(122, 130, 145),
+		OutdoorAmbient = Color3.fromRGB(168, 178, 196),
+		ColorShift_Top = Color3.fromRGB(255, 246, 232),
+		ColorShift_Bottom = Color3.fromRGB(145, 162, 185),
+	},
+	{
+		Hour = 18.2,
+		Brightness = 1.95,
+		Ambient = Color3.fromRGB(115, 76, 88),
+		OutdoorAmbient = Color3.fromRGB(164, 104, 102),
+		ColorShift_Top = Color3.fromRGB(255, 134, 82),
+		ColorShift_Bottom = Color3.fromRGB(112, 66, 96),
+	},
+	{
+		Hour = 24.0,
+		Brightness = 0.85,
+		Ambient = Color3.fromRGB(34, 40, 68),
+		OutdoorAmbient = Color3.fromRGB(52, 62, 102),
+		ColorShift_Top = Color3.fromRGB(65, 90, 165),
+		ColorShift_Bottom = Color3.fromRGB(24, 28, 52),
+	},
+}
+
+local function sampleTimeCycleLighting(clockHour)
+	local ct = clockHour % 24
+	local k1 = TIME_CYCLE_KEYFRAMES[1]
+	local k2 = TIME_CYCLE_KEYFRAMES[#TIME_CYCLE_KEYFRAMES]
+	for i = 1, #TIME_CYCLE_KEYFRAMES - 1 do
+		local a = TIME_CYCLE_KEYFRAMES[i]
+		local b = TIME_CYCLE_KEYFRAMES[i + 1]
+		if ct >= a.Hour and ct <= b.Hour then
+			k1 = a
+			k2 = b
+			break
+		end
+	end
+	local span = math.max(0.001, k2.Hour - k1.Hour)
+	local rawT = math.clamp((ct - k1.Hour) / span, 0, 1)
+	local smoothT = rawT * rawT * (3 - 2 * rawT)
+	return {
+		Brightness = lerpNum(k1.Brightness, k2.Brightness, smoothT),
+		Ambient = k1.Ambient:Lerp(k2.Ambient, smoothT),
+		OutdoorAmbient = k1.OutdoorAmbient:Lerp(k2.OutdoorAmbient, smoothT),
+		ColorShift_Top = k1.ColorShift_Top:Lerp(k2.ColorShift_Top, smoothT),
+		ColorShift_Bottom = k1.ColorShift_Bottom:Lerp(k2.ColorShift_Bottom, smoothT),
+	}
+end
+
+local SEASON_ORDER = { "Spring", "Summer", "Autumn", "Winter" }
+local CurrentRainDim = 0
+local SeasonTimerAccum = 0
+local LowCloudRateSyncAccum = 0
+
+local function syncSeasonAutoWeather()
+	if not State.AutoWeather then
+		return
+	end
+	local s = State.CurrentSeason
+	if s == "Winter" then
+		State.WeatherEnabled = true
+		if State.WeatherType ~= "Снегопад (Snow)" and State.WeatherType ~= "Метель (Blizzard)" then
+			State.WeatherType = "Снегопад (Snow)"
+		end
+	elseif s == "Autumn" then
+		State.WeatherEnabled = true
+		if State.WeatherType ~= "Дождь (Rain)" and State.WeatherType ~= "Туманная морось (Fog)" then
+			State.WeatherType = "Дождь (Rain)"
+		end
+	elseif s == "Spring" then
+		State.WeatherEnabled = true
+		State.WeatherType = "Лепестки сакуры (Sakura)"
+	elseif s == "Summer" then
+		local ct = Lighting.ClockTime
+		if ct >= 20 or ct <= 4.8 then
+			State.WeatherEnabled = true
+			State.WeatherType = "Светлячки (Fireflies)"
+		else
+			State.WeatherEnabled = false
+		end
+	end
+	syncWeatherEngine()
+	pushLiveUIValue("WeatherEnabled", State.WeatherEnabled)
+	pushLiveUIValue("WeatherType", State.WeatherType)
+end
+
+-- ============================================================================
+-- 7B. МОДУЛЬ PALLET CUSTOMIZER V2 (PNG / JPG / GIF ДЕКОДЕРЫ И КАСТОМИЗАЦИЯ ПАЛЛЕТ)
+-- ============================================================================
+local SetPalletImage, SetPalletText, SetPalletColor, TogglePalletEnabled, PalletCustomizerAPI
+do
+	local ContentProvider = cloneref(game:GetService("ContentProvider"))
+
+	local DEFAULT_PALLET_COLOR = Color3.fromRGB(234, 215, 198)
+	local GUI_NAME_TOP = "PlayerEdgeGui_Top"
+	local GUI_NAME_BOTTOM = "PlayerEdgeGui_Bottom"
+	local GUI_NAME_FRAME_FRONT = "PlayerEdgeGui_Front"
+	local GUI_NAME_FRAME_BACK = "PlayerEdgeGui_Back"
+	local GUI_NAME_FRAME_LEFT = "PlayerEdgeGui_Left"
+	local GUI_NAME_FRAME_RIGHT = "PlayerEdgeGui_Right"
+	local PALLET_GUI_NAMES = {
+		GUI_NAME_TOP,
+		GUI_NAME_BOTTOM,
+		GUI_NAME_FRAME_FRONT,
+		GUI_NAME_FRAME_BACK,
+		GUI_NAME_FRAME_LEFT,
+		GUI_NAME_FRAME_RIGHT,
+	}
+	local IMAGE_NAME = "CustomImageLabel"
+	local EDGE_FRAME_NAME = "EdgeFrame"
+
+	local IMAGE_FOLDER = "PalletImages"
+	local CACHE_FOLDER = IMAGE_FOLDER .. "/_cache"
+	local IMAGE_SCALE_TYPE = Enum.ScaleType.Stretch
+
+	local GIF_MAX_SIZE = 256
+	local GIF_MAX_FRAMES = 100
+	local CACHE_VERSION = 1
+
+	local TEXT_POSITIONS = {
+		Top = { Position = UDim2.new(0.5, 0, 0.15, 0), Rotation = 0 },
+		Bottom = { Position = UDim2.new(0.5, 0, 0.85, 0), Rotation = 180 },
+		Left = { Position = UDim2.new(0.15, 0, 0.5, 0), Rotation = -90 },
+		Right = { Position = UDim2.new(0.85, 0, 0.5, 0), Rotation = 90 },
+	}
+
+	-- Внутреннее состояние модуля паллет
+	local palletUnloaded = false
+	local palletConnections = {}
+	local currentContainer = nil
+	local connectToken = 0
+	local imageToken = 0
+	local originals = {}
+	local pendingModels = {}
+
+	local resolvedImageId = ""
+	local computedEdgeColor = Color3.fromRGB(255, 255, 255)
+	local hasCustomImage = false
+	local currentRawImage = { data = nil, ext = nil, id = nil }
+	local statusCallback = nil
+	local lastStatusText = "Готов к работе"
+
+	local sideFrames = setmetatable({}, { __mode = "k" })
+	local animLabels = setmetatable({}, { __mode = "k" })
+	local animConn = nil
+	local animTask = nil
+
+	local function emitPalletStatus(text, isError)
+		lastStatusText = tostring(text or "")
+		if type(statusCallback) == "function" then
+			pcall(statusCallback, lastStatusText, isError == true)
+		end
+	end
+
+	-- Безопасные проверки возможностей экзекутора (writefile / getcustomasset / http)
+	local httpRequest = nil
+	pcall(function()
+		if type(syn) == "table" and type(syn.request) == "function" then
+			httpRequest = syn.request
+		elseif type(http) == "table" and type(http.request) == "function" then
+			httpRequest = http.request
+		elseif type(http_request) == "function" then
+			httpRequest = http_request
+		elseif type(request) == "function" then
+			httpRequest = request
+		end
+	end)
+
+	local getAsset = nil
+	pcall(function()
+		if type(getcustomasset) == "function" then
+			getAsset = getcustomasset
+		elseif type(getsynasset) == "function" then
+			getAsset = getsynasset
+		end
+	end)
+
+	local function canWriteFiles()
+		return type(writefile) == "function"
+	end
+	local function canReadFiles()
+		return type(readfile) == "function" and type(isfile) == "function"
+	end
+	local function canCustomAsset()
+		return canWriteFiles() and type(getAsset) == "function"
+	end
+
+	-- ------------------------------------------------------------------------
+	-- 1. Поиск моделей паллет
+	-- ------------------------------------------------------------------------
+	local function isPalletModel(obj)
+		if not obj or not obj:IsA("Model") then
+			return false
+		end
+		local name = obj.Name:lower()
+		return name:find("pallet", 1, true) ~= nil or name:find("palette", 1, true) ~= nil
+	end
+
+	local function getPalletRoot(obj, container)
+		local root = nil
+		local cur = obj
+		while cur and cur ~= container do
+			if isPalletModel(cur) then
+				root = cur
+			end
+			cur = cur.Parent
+		end
+		return root
+	end
+
+	-- ------------------------------------------------------------------------
+	-- 2. Локальные декодеры: PNG (inflate), JPEG (DC-коэффициенты), GIF (LZW + PNG encoder)
+	-- ------------------------------------------------------------------------
+	local okDecoders, Decoders = pcall(function()
+		assert(type(bit32) == "table" and type(buffer) == "table", "bit32/buffer unavailable")
+		local band, bor, bxor, lshift, rshift = bit32.band, bit32.bor, bit32.bxor, bit32.lshift, bit32.rshift
+		local rbyte, wbyte = buffer.readu8, buffer.writeu8
+
+		local D = {}
+
+		function D.dominantFromSamples(samples)
+			local bins = {}
+			local n = #samples
+			for i = 1, n, 3 do
+				local r, g, b = samples[i], samples[i + 1], samples[i + 2]
+				local key = rshift(r, 4) * 256 + rshift(g, 4) * 16 + rshift(b, 4)
+				local bin = bins[key]
+				if not bin then
+					bin = { 0, 0, 0, 0 }
+					bins[key] = bin
+				end
+				bin[1] = bin[1] + 1
+				bin[2] = bin[2] + r
+				bin[3] = bin[3] + g
+				bin[4] = bin[4] + b
+			end
+
+			local best, bestScore = nil, -1
+			for _, bin in pairs(bins) do
+				local c = bin[1]
+				local r, g, b = bin[2] / c, bin[3] / c, bin[4] / c
+				local mx = math.max(r, g, b)
+				local mn = math.min(r, g, b)
+				local sat = (mx > 0) and ((mx - mn) / mx) or 0
+				local score = c * (0.4 + sat)
+				if score > bestScore then
+					bestScore = score
+					best = { r, g, b }
+				end
+			end
+			if not best then
+				return nil
+			end
+			return math.floor(best[1] + 0.5), math.floor(best[2] + 0.5), math.floor(best[3] + 0.5)
+		end
+
+		function D.samplesFromRGBA(buf, w, h, grid)
+			grid = grid or 24
+			local samples = {}
+			local stepX = math.max(1, math.floor(w / grid))
+			local stepY = math.max(1, math.floor(h / grid))
+			local cnt = 0
+			for y = 0, h - 1, stepY do
+				for x = 0, w - 1, stepX do
+					local o = (y * w + x) * 4
+					if rbyte(buf, o + 3) >= 128 then
+						samples[cnt + 1] = rbyte(buf, o)
+						samples[cnt + 2] = rbyte(buf, o + 1)
+						samples[cnt + 3] = rbyte(buf, o + 2)
+						cnt = cnt + 3
+					end
+				end
+			end
+			return samples
+		end
+
+		-- INFLATE
+		local LBASE = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 }
+		local LEXT = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 }
+		local DBASE = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 }
+		local DEXT = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 }
+		local CLORDER = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 }
+
+		local function huffConstruct(lengths, start, n)
+			local count = {}
+			for i = 0, 15 do
+				count[i] = 0
+			end
+			for s = 0, n - 1 do
+				local l = lengths[start + s]
+				count[l] = count[l] + 1
+			end
+			local offs = { [1] = 0 }
+			for l = 1, 14 do
+				offs[l + 1] = offs[l] + count[l]
+			end
+			local symbol = {}
+			for s = 0, n - 1 do
+				local l = lengths[start + s]
+				if l ~= 0 then
+					symbol[offs[l]] = s
+					offs[l] = offs[l] + 1
+				end
+			end
+			return { count = count, symbol = symbol }
+		end
+
+		local fixedLit, fixedDist
+		local function getFixed()
+			if not fixedLit then
+				local l = {}
+				for s = 0, 143 do
+					l[s] = 8
+				end
+				for s = 144, 255 do
+					l[s] = 9
+				end
+				for s = 256, 279 do
+					l[s] = 7
+				end
+				for s = 280, 287 do
+					l[s] = 8
+				end
+				fixedLit = huffConstruct(l, 0, 288)
+				local d = {}
+				for s = 0, 29 do
+					d[s] = 5
+				end
+				fixedDist = huffConstruct(d, 0, 30)
+			end
+			return fixedLit, fixedDist
+		end
+
+		function D.inflate(inBuf, inStart, inEnd, outBuf, outLimit, yieldFn)
+			local inPos = inStart
+			local bitBuf, bitCnt = 0, 0
+			local outPos = 0
+			local lastYield = 0
+
+			local function bits(need)
+				local val = bitBuf
+				while bitCnt < need do
+					if inPos >= inEnd then
+						error("inflate: неожиданный конец данных")
+					end
+					val = bor(val, lshift(rbyte(inBuf, inPos), bitCnt))
+					inPos = inPos + 1
+					bitCnt = bitCnt + 8
+				end
+				bitBuf = rshift(val, need)
+				bitCnt = bitCnt - need
+				return band(val, lshift(1, need) - 1)
+			end
+
+			local function decode(h)
+				local count, symbol = h.count, h.symbol
+				local code, first, index = 0, 0, 0
+				for len = 1, 15 do
+					if bitCnt == 0 then
+						if inPos >= inEnd then
+							error("inflate: неожиданный конец данных")
+						end
+						bitBuf = rbyte(inBuf, inPos)
+						inPos = inPos + 1
+						bitCnt = 8
+					end
+					code = bor(code, band(bitBuf, 1))
+					bitBuf = rshift(bitBuf, 1)
+					bitCnt = bitCnt - 1
+					local c = count[len]
+					if code - c < first then
+						return symbol[index + (code - first)]
+					end
+					index = index + c
+					first = (first + c) * 2
+					code = code * 2
+				end
+				error("inflate: неверный код")
+			end
+
+			local function codes(lit, dist)
+				while true do
+					local sym = decode(lit)
+					if sym < 256 then
+						if outPos >= outLimit then
+							return true
+						end
+						wbyte(outBuf, outPos, sym)
+						outPos = outPos + 1
+					elseif sym == 256 then
+						return false
+					else
+						sym = sym - 256
+						local len = LBASE[sym] + bits(LEXT[sym])
+						local dsym = decode(dist) + 1
+						local d = DBASE[dsym] + bits(DEXT[dsym])
+						if d > outPos then
+							error("inflate: расстояние за пределами")
+						end
+						if outPos + len > outLimit then
+							len = outLimit - outPos
+						end
+						for _ = 1, len do
+							wbyte(outBuf, outPos, rbyte(outBuf, outPos - d))
+							outPos = outPos + 1
+						end
+						if outPos >= outLimit then
+							return true
+						end
+					end
+					if yieldFn and outPos - lastYield > 200000 then
+						lastYield = outPos
+						yieldFn()
+					end
+				end
+			end
+
+			local final
+			repeat
+				final = bits(1)
+				local btype = bits(2)
+				local stop = false
+				if btype == 0 then
+					bitBuf, bitCnt = 0, 0
+					if inPos + 4 > inEnd then
+						error("inflate: короткий блок")
+					end
+					local len = rbyte(inBuf, inPos) + rbyte(inBuf, inPos + 1) * 256
+					inPos = inPos + 4
+					if outPos + len > outLimit then
+						len = outLimit - outPos
+						stop = true
+					end
+					if len > 0 then
+						buffer.copy(outBuf, outPos, inBuf, inPos, len)
+					end
+					inPos = inPos + len
+					outPos = outPos + len
+					if stop then
+						return outPos
+					end
+				elseif btype == 1 then
+					local lit, dist = getFixed()
+					if codes(lit, dist) then
+						return outPos
+					end
+				elseif btype == 2 then
+					local nlen = bits(5) + 257
+					local ndist = bits(5) + 1
+					local ncode = bits(4) + 4
+					local lengths = {}
+					for i = 0, 18 do
+						lengths[i] = 0
+					end
+					for i = 1, ncode do
+						lengths[CLORDER[i]] = bits(3)
+					end
+					local lencode = huffConstruct(lengths, 0, 19)
+					local idx = 0
+					local lens = {}
+					while idx < nlen + ndist do
+						local sym = decode(lencode)
+						if sym < 16 then
+							lens[idx] = sym
+							idx = idx + 1
+						else
+							local prev, rep = 0, 0
+							if sym == 16 then
+								if idx == 0 then
+									error("inflate: нет предыдущей длины")
+								end
+								prev = lens[idx - 1]
+								rep = 3 + bits(2)
+							elseif sym == 17 then
+								rep = 3 + bits(3)
+							else
+								rep = 11 + bits(7)
+							end
+							for _ = 1, rep do
+								lens[idx] = prev
+								idx = idx + 1
+							end
+						end
+					end
+					local lit = huffConstruct(lens, 0, nlen)
+					local dist = huffConstruct(lens, nlen, ndist)
+					if codes(lit, dist) then
+						return outPos
+					end
+				else
+					error("inflate: неверный тип блока")
+				end
+			until final == 1
+			return outPos
+		end
+
+		-- PNG
+		local function u32be(s, i)
+			local a, b, c, d = s:byte(i, i + 3)
+			return ((a * 256 + b) * 256 + c) * 256 + d
+		end
+
+		local function paeth(a, b, c)
+			local p = a + b - c
+			local pa, pb, pc = math.abs(p - a), math.abs(p - b), math.abs(p - c)
+			if pa <= pb and pa <= pc then
+				return a
+			end
+			if pb <= pc then
+				return b
+			end
+			return c
+		end
+
+		local MAX_RAW = 8000000
+
+		function D.pngSamples(data, yieldFn)
+			if data:sub(1, 8) ~= "\137PNG\r\n\26\n" then
+				return nil, "не PNG"
+			end
+
+			local pos = 9
+			local width, height, bitDepth, colorType, interlace
+			local idat = {}
+			local plte, trns
+			while pos + 8 <= #data do
+				local len = u32be(data, pos)
+				local ctype = data:sub(pos + 4, pos + 7)
+				local bodyStart = pos + 8
+				if ctype == "IHDR" then
+					width = u32be(data, bodyStart)
+					height = u32be(data, bodyStart + 4)
+					bitDepth = data:byte(bodyStart + 8)
+					colorType = data:byte(bodyStart + 9)
+					interlace = data:byte(bodyStart + 12)
+				elseif ctype == "PLTE" then
+					plte = data:sub(bodyStart, bodyStart + len - 1)
+				elseif ctype == "tRNS" then
+					trns = data:sub(bodyStart, bodyStart + len - 1)
+				elseif ctype == "IDAT" then
+					idat[#idat + 1] = data:sub(bodyStart, bodyStart + len - 1)
+				elseif ctype == "IEND" then
+					break
+				end
+				pos = bodyStart + len + 4
+			end
+			if not width or width == 0 or height == 0 then
+				return nil, "битый PNG"
+			end
+			if interlace ~= 0 then
+				return nil, "interlaced PNG не поддерживается"
+			end
+
+			local channelsByType = { [0] = 1, [2] = 3, [3] = 1, [4] = 2, [6] = 4 }
+			local channels = channelsByType[colorType]
+			if not channels then
+				return nil, "неизвестный тип PNG"
+			end
+			if colorType == 3 and not plte then
+				return nil, "нет палитры"
+			end
+
+			local z = table.concat(idat)
+			if #z < 3 then
+				return nil, "пустой PNG"
+			end
+			local cmf = z:byte(1)
+			if band(cmf, 15) ~= 8 then
+				return nil, "неизвестное сжатие PNG"
+			end
+
+			local stride = math.ceil(width * channels * bitDepth / 8)
+			local rowSize = stride + 1
+			local rows = height
+			if rowSize * rows > MAX_RAW then
+				rows = math.max(1, math.floor(MAX_RAW / rowSize))
+			end
+
+			local raw = buffer.create(rowSize * rows)
+			local zbuf = buffer.fromstring(z)
+			local produced = D.inflate(zbuf, 2, #z, raw, rowSize * rows, yieldFn)
+			rows = math.min(rows, math.floor(produced / rowSize))
+			if rows < 1 then
+				return nil, "PNG не распаковался"
+			end
+
+			local bpp = math.max(1, math.floor(channels * bitDepth / 8))
+			for y = 0, rows - 1 do
+				local base = y * rowSize
+				local f = rbyte(raw, base)
+				local rs = base + 1
+				local ps = rs - rowSize
+				if f == 1 then
+					for i = bpp, stride - 1 do
+						wbyte(raw, rs + i, (rbyte(raw, rs + i) + rbyte(raw, rs + i - bpp)) % 256)
+					end
+				elseif f == 2 then
+					if y > 0 then
+						for i = 0, stride - 1 do
+							wbyte(raw, rs + i, (rbyte(raw, rs + i) + rbyte(raw, ps + i)) % 256)
+						end
+					end
+				elseif f == 3 then
+					for i = 0, stride - 1 do
+						local left = (i >= bpp) and rbyte(raw, rs + i - bpp) or 0
+						local up = (y > 0) and rbyte(raw, ps + i) or 0
+						wbyte(raw, rs + i, (rbyte(raw, rs + i) + math.floor((left + up) / 2)) % 256)
+					end
+				elseif f == 4 then
+					for i = 0, stride - 1 do
+						local left = (i >= bpp) and rbyte(raw, rs + i - bpp) or 0
+						local up = (y > 0) and rbyte(raw, ps + i) or 0
+						local ul = (i >= bpp and y > 0) and rbyte(raw, ps + i - bpp) or 0
+						wbyte(raw, rs + i, (rbyte(raw, rs + i) + paeth(left, up, ul)) % 256)
+					end
+				elseif f ~= 0 then
+					return nil, "неверный фильтр PNG"
+				end
+				if yieldFn and y % 256 == 255 then
+					yieldFn()
+				end
+			end
+
+			local samples = {}
+			local cnt = 0
+			local stepX = math.max(1, math.floor(width / 32))
+			local stepY = math.max(1, math.floor(rows / 32))
+			local maxv = lshift(1, bitDepth) - 1
+
+			for y = 0, rows - 1, stepY do
+				local rs = y * rowSize + 1
+				for x = 0, width - 1, stepX do
+					local r, g, b, a = 0, 0, 0, 255
+					if colorType == 2 then
+						if bitDepth == 8 then
+							local o = rs + x * 3
+							r, g, b = rbyte(raw, o), rbyte(raw, o + 1), rbyte(raw, o + 2)
+						else
+							local o = rs + x * 6
+							r, g, b = rbyte(raw, o), rbyte(raw, o + 2), rbyte(raw, o + 4)
+						end
+					elseif colorType == 6 then
+						if bitDepth == 8 then
+							local o = rs + x * 4
+							r, g, b, a = rbyte(raw, o), rbyte(raw, o + 1), rbyte(raw, o + 2), rbyte(raw, o + 3)
+						else
+							local o = rs + x * 8
+							r, g, b, a = rbyte(raw, o), rbyte(raw, o + 2), rbyte(raw, o + 4), rbyte(raw, o + 6)
+						end
+					elseif colorType == 4 then
+						local v, o
+						if bitDepth == 8 then
+							o = rs + x * 2
+							v, a = rbyte(raw, o), rbyte(raw, o + 1)
+						else
+							o = rs + x * 4
+							v, a = rbyte(raw, o), rbyte(raw, o + 2)
+						end
+						r, g, b = v, v, v
+					else
+						local v
+						if bitDepth == 8 then
+							v = rbyte(raw, rs + x)
+						elseif bitDepth == 16 then
+							v = rbyte(raw, rs + x * 2)
+						else
+							local bitPos = x * bitDepth
+							local byte = rbyte(raw, rs + rshift(bitPos, 3))
+							local shift = 8 - bitDepth - (bitPos % 8)
+							v = band(rshift(byte, shift), maxv)
+						end
+						if colorType == 0 then
+							if bitDepth < 8 then
+								v = math.floor(v * 255 / maxv)
+							end
+							r, g, b = v, v, v
+						else
+							local po = v * 3 + 1
+							r, g, b = plte:byte(po, po + 2)
+							if not r then
+								r, g, b = 0, 0, 0
+							end
+							if trns then
+								a = trns:byte(v + 1) or 255
+							end
+						end
+					end
+					if a >= 128 then
+						samples[cnt + 1] = r
+						samples[cnt + 2] = g
+						samples[cnt + 3] = b
+						cnt = cnt + 3
+					end
+				end
+			end
+			return samples
+		end
+
+		-- JPEG
+		local function buildJpegHuff(counts, symbols)
+			local maxcode, valptr, mincode = {}, {}, {}
+			local code, k = 0, 0
+			for l = 1, 16 do
+				valptr[l] = k
+				mincode[l] = code
+				code = code + counts[l]
+				k = k + counts[l]
+				maxcode[l] = (counts[l] > 0) and (code - 1) or -1
+				code = code * 2
+			end
+			return { maxcode = maxcode, valptr = valptr, mincode = mincode, symbols = symbols }
+		end
+
+		function D.jpegSamples(data, yieldFn)
+			local len = #data
+			if data:byte(1) ~= 0xFF or data:byte(2) ~= 0xD8 then
+				return nil, "не JPEG"
+			end
+
+			local function u16(p)
+				local a, b = data:byte(p, p + 1)
+				return a * 256 + b
+			end
+
+			local pos = 3
+			local qt, hts = {}, {}
+			local comps, W, H, progressive
+			local maxH, maxV, mcusX, mcusY
+			local restartInterval = 0
+			local adobeTransform = nil
+			local decoded = {}
+			local doneAll = false
+
+			local function findMarker(from)
+				local p = from
+				while true do
+					local f = data:find("\255", p, true)
+					if not f then
+						return len + 1
+					end
+					local nb = data:byte(f + 1)
+					if nb and nb ~= 0 and nb ~= 0xFF and not (nb >= 0xD0 and nb <= 0xD7) then
+						return f
+					end
+					p = f + 1
+				end
+			end
+
+			local function decodeScan(start, scanComps, _Ss, _Se, _Ah, Al)
+				local bpos = start
+				local bbuf, bcnt = 0, 0
+
+				local function fillByte()
+					local b = data:byte(bpos)
+					if b == nil then
+						return 0
+					end
+					if b == 0xFF then
+						local b2 = data:byte(bpos + 1)
+						if b2 == 0 then
+							bpos = bpos + 2
+							return 0xFF
+						end
+						return 0
+					end
+					bpos = bpos + 1
+					return b
+				end
+				local function getBit()
+					if bcnt == 0 then
+						bbuf = fillByte()
+						bcnt = 8
+					end
+					bcnt = bcnt - 1
+					return band(rshift(bbuf, bcnt), 1)
+				end
+				local function receive(n)
+					local v = 0
+					for _ = 1, n do
+						v = v * 2 + getBit()
+					end
+					return v
+				end
+				local function decodeHuff(h)
+					local code = 0
+					for l = 1, 16 do
+						code = code * 2 + getBit()
+						local mc = h.maxcode[l]
+						if mc ~= -1 and code <= mc then
+							return h.symbols[h.valptr[l] + code - h.mincode[l]]
+						end
+					end
+					return 0
+				end
+
+				local isDCOnlyScan = progressive
+				local preds = {}
+				for i = 1, #scanComps do
+					preds[i] = 0
+				end
+
+				local mcuCount = 0
+				local function restartCheck()
+					if restartInterval > 0 and mcuCount > 0 and mcuCount % restartInterval == 0 then
+						bcnt, bbuf = 0, 0
+						while bpos < len do
+							local b, b2 = data:byte(bpos, bpos + 1)
+							if b == 0xFF and b2 and b2 >= 0xD0 and b2 <= 0xD7 then
+								bpos = bpos + 2
+								break
+							end
+							bpos = bpos + 1
+						end
+						for i = 1, #preds do
+							preds[i] = 0
+						end
+					end
+					mcuCount = mcuCount + 1
+				end
+
+				local function decodeBlock(sc, si, bx, by)
+					local comp = sc.comp
+					local t = decodeHuff(hts[sc.dc])
+					local diff = 0
+					if t > 0 then
+						diff = receive(t)
+						if diff < lshift(1, t - 1) then
+							diff = diff - lshift(1, t) + 1
+						end
+					end
+					preds[si] = preds[si] + diff
+					local q0 = qt[comp.tq] or 1
+					local dcv = preds[si] * (isDCOnlyScan and (2 ^ Al) or 1) * q0
+					comp.plane[by * comp.stride + bx] = dcv
+					if not isDCOnlyScan then
+						local ac = hts[sc.ac]
+						local k = 1
+						while k < 64 do
+							local rs = decodeHuff(ac)
+							local s = band(rs, 15)
+							local r = rshift(rs, 4)
+							if s == 0 then
+								if r < 15 then
+									break
+								end
+								k = k + 16
+							else
+								k = k + r
+								for _ = 1, s do
+									getBit()
+								end
+								k = k + 1
+							end
+						end
+					end
+				end
+
+				if #scanComps == 1 then
+					local sc = scanComps[1]
+					local comp = sc.comp
+					local bw = math.ceil(math.ceil(W * comp.h / maxH) / 8)
+					local bh = math.ceil(math.ceil(H * comp.v / maxV) / 8)
+					for by = 0, bh - 1 do
+						for bx = 0, bw - 1 do
+							restartCheck()
+							decodeBlock(sc, 1, bx, by)
+						end
+						if yieldFn and by % 32 == 31 then
+							yieldFn()
+						end
+					end
+				else
+					for my = 0, mcusY - 1 do
+						for mx = 0, mcusX - 1 do
+							restartCheck()
+							for si, sc in ipairs(scanComps) do
+								local comp = sc.comp
+								for by = 0, comp.v - 1 do
+									for bx = 0, comp.h - 1 do
+										decodeBlock(sc, si, mx * comp.h + bx, my * comp.v + by)
+									end
+								end
+							end
+						end
+						if yieldFn and my % 8 == 7 then
+							yieldFn()
+						end
+					end
+				end
+			end
+
+			while pos < len and not doneAll do
+				if data:byte(pos) ~= 0xFF then
+					pos = pos + 1
+				else
+					local m = data:byte(pos + 1)
+					while m == 0xFF do
+						pos = pos + 1
+						m = data:byte(pos + 1)
+					end
+					if not m then
+						break
+					end
+					pos = pos + 2
+					if m == 0xD8 or m == 0x01 or m == 0 or (m >= 0xD0 and m <= 0xD7) then
+						-- маркеры без длины
+					elseif m == 0xD9 then
+						break
+					else
+						local segLen = u16(pos)
+						local segStart = pos + 2
+						local segEnd = pos + segLen
+						local nextPos = segEnd
+
+						if m == 0xDB then
+							local p = segStart
+							while p < segEnd do
+								local pq = data:byte(p)
+								local prec, id = rshift(pq, 4), band(pq, 15)
+								p = p + 1
+								if prec == 0 then
+									qt[id] = data:byte(p)
+									p = p + 64
+								else
+									qt[id] = u16(p)
+									p = p + 128
+								end
+							end
+						elseif m == 0xC4 then
+							local p = segStart
+							while p < segEnd do
+								local tc = data:byte(p)
+								local cls, id = rshift(tc, 4), band(tc, 15)
+								p = p + 1
+								local counts, total = {}, 0
+								for i = 1, 16 do
+									counts[i] = data:byte(p + i - 1)
+									total = total + counts[i]
+								end
+								p = p + 16
+								local symbols = {}
+								for i = 1, total do
+									symbols[i - 1] = data:byte(p + i - 1)
+								end
+								p = p + total
+								hts[cls * 4 + id] = buildJpegHuff(counts, symbols)
+							end
+						elseif m == 0xC0 or m == 0xC1 or m == 0xC2 then
+							progressive = (m == 0xC2)
+							H = u16(segStart + 1)
+							W = u16(segStart + 3)
+							local nc = data:byte(segStart + 5)
+							if data:byte(segStart) ~= 8 then
+								return nil, "JPEG не 8 бит"
+							end
+							if nc ~= 1 and nc ~= 3 then
+								return nil, "JPEG (CMYK) не поддерживается"
+							end
+							comps = {}
+							maxH, maxV = 1, 1
+							for i = 1, nc do
+								local o = segStart + 6 + (i - 1) * 3
+								local hv = data:byte(o + 1)
+								comps[i] = { id = data:byte(o), h = rshift(hv, 4), v = band(hv, 15), tq = data:byte(o + 2) }
+								maxH = math.max(maxH, comps[i].h)
+								maxV = math.max(maxV, comps[i].v)
+							end
+							mcusX = math.ceil(W / (8 * maxH))
+							mcusY = math.ceil(H / (8 * maxV))
+							for _, c in ipairs(comps) do
+								c.stride = mcusX * c.h
+								c.plane = {}
+							end
+						elseif (m >= 0xC3 and m <= 0xCF) and m ~= 0xC4 and m ~= 0xC8 and m ~= 0xCC then
+							return nil, "тип JPEG не поддерживается"
+						elseif m == 0xDD then
+							restartInterval = u16(segStart)
+						elseif m == 0xEE then
+							if data:sub(segStart, segStart + 4) == "Adobe" then
+								adobeTransform = data:byte(segStart + 11)
+							end
+						elseif m == 0xDA then
+							if not comps then
+								return nil, "битый JPEG"
+							end
+							local ns = data:byte(segStart)
+							local scanComps = {}
+							for i = 1, ns do
+								local o = segStart + 1 + (i - 1) * 2
+								local cid = data:byte(o)
+								local tt = data:byte(o + 1)
+								for ci, c in ipairs(comps) do
+									if c.id == cid then
+										scanComps[#scanComps + 1] = { comp = c, ci = ci, dc = rshift(tt, 4), ac = 4 + band(tt, 15) }
+									end
+								end
+							end
+							local o = segStart + 1 + ns * 2
+							local Ss, Se = data:byte(o), data:byte(o + 1)
+							local ahal = data:byte(o + 2)
+							local Ah, Al = rshift(ahal, 4), band(ahal, 15)
+
+							local useScan = true
+							if progressive and not (Ss == 0 and Ah == 0) then
+								useScan = false
+							end
+							if useScan then
+								for _, sc in ipairs(scanComps) do
+									if not hts[sc.dc] or (not progressive and not hts[sc.ac]) then
+										return nil, "нет таблиц Хаффмана"
+									end
+								end
+								decodeScan(segEnd, scanComps, Ss, Se, Ah, Al)
+								for _, sc in ipairs(scanComps) do
+									decoded[sc.ci] = true
+								end
+								local all = true
+								for ci = 1, #comps do
+									if not decoded[ci] then
+										all = false
+									end
+								end
+								if all then
+									doneAll = true
+								end
+							end
+							nextPos = findMarker(segEnd)
+						end
+						pos = nextPos
+					end
+				end
+			end
+
+			if not doneAll or not comps then
+				return nil, "JPEG не декодирован"
+			end
+
+			local samples = {}
+			local cnt = 0
+			local stepX = math.max(1, math.floor(W / 32))
+			local stepY = math.max(1, math.floor(H / 32))
+			local function dcAt(comp, x, y)
+				local cx = math.floor(x * comp.h / maxH)
+				local cy = math.floor(y * comp.v / maxV)
+				local v = comp.plane[math.floor(cy / 8) * comp.stride + math.floor(cx / 8)]
+				return (v or 0) / 8 + 128
+			end
+			local function clampByte(v)
+				if v < 0 then
+					return 0
+				end
+				if v > 255 then
+					return 255
+				end
+				return math.floor(v + 0.5)
+			end
+			for y = 0, H - 1, stepY do
+				for x = 0, W - 1, stepX do
+					local r, g, b
+					if #comps == 1 then
+						local v = clampByte(dcAt(comps[1], x, y))
+						r, g, b = v, v, v
+					else
+						local Y = dcAt(comps[1], x, y)
+						local cb = dcAt(comps[2], x, y)
+						local cr = dcAt(comps[3], x, y)
+						if adobeTransform == 0 then
+							r, g, b = clampByte(Y), clampByte(cb), clampByte(cr)
+						else
+							r = clampByte(Y + 1.402 * (cr - 128))
+							g = clampByte(Y - 0.344136 * (cb - 128) - 0.714136 * (cr - 128))
+							b = clampByte(Y + 1.772 * (cb - 128))
+						end
+					end
+					samples[cnt + 1] = r
+					samples[cnt + 2] = g
+					samples[cnt + 3] = b
+					cnt = cnt + 3
+				end
+			end
+			return samples
+		end
+
+		-- GIF + LZW + PNG encoder
+		local function readSubBlocks(data, pos)
+			local parts = {}
+			while true do
+				local sz = data:byte(pos)
+				pos = pos + 1
+				if not sz or sz == 0 then
+					break
+				end
+				parts[#parts + 1] = data:sub(pos, pos + sz - 1)
+				pos = pos + sz
+			end
+			return table.concat(parts), pos
+		end
+
+		function D.parseGif(data)
+			if data:sub(1, 3) ~= "GIF" then
+				return nil, "не GIF"
+			end
+			local function u16(p)
+				local a, b = data:byte(p, p + 1)
+				return a + b * 256
+			end
+			local W, H = u16(7), u16(9)
+			local packed = data:byte(11)
+			local pos = 14
+			local gct = nil
+			if band(packed, 0x80) ~= 0 then
+				local n = lshift(2, band(packed, 7))
+				gct = data:sub(pos, pos + n * 3 - 1)
+				pos = pos + n * 3
+			end
+
+			local frames = {}
+			local gce = nil
+
+			while pos <= #data do
+				local b = data:byte(pos)
+				pos = pos + 1
+				if b == 0x21 then
+					local label = data:byte(pos)
+					pos = pos + 1
+					local blob
+					blob, pos = readSubBlocks(data, pos)
+					if label == 0xF9 and #blob >= 4 then
+						local pk = blob:byte(1)
+						gce = {
+							disposal = band(rshift(pk, 2), 7),
+							hasTrans = band(pk, 1) == 1,
+							delay = blob:byte(2) + blob:byte(3) * 256,
+							trans = blob:byte(4),
+						}
+					end
+				elseif b == 0x2C then
+					local f = { x = u16(pos), y = u16(pos + 2), w = u16(pos + 4), h = u16(pos + 6) }
+					local pk = data:byte(pos + 8)
+					pos = pos + 9
+					f.palette = gct
+					if band(pk, 0x80) ~= 0 then
+						local n = lshift(2, band(pk, 7))
+						f.palette = data:sub(pos, pos + n * 3 - 1)
+						pos = pos + n * 3
+					end
+					f.interlace = band(pk, 0x40) ~= 0
+					f.minCode = data:byte(pos)
+					pos = pos + 1
+					f.lzw, pos = readSubBlocks(data, pos)
+					f.disposal = gce and gce.disposal or 0
+					f.trans = (gce and gce.hasTrans) and gce.trans or nil
+					f.delay = gce and gce.delay or 10
+					gce = nil
+					frames[#frames + 1] = f
+				elseif b == 0x3B then
+					break
+				end
+			end
+			if #frames == 0 then
+				return nil, "в GIF нет кадров"
+			end
+			return { width = W, height = H, frames = frames }
+		end
+
+		local function lzwDecode(minCode, lzw, count)
+			local out = buffer.create(count)
+			if minCode < 1 or minCode > 11 then
+				return out
+			end
+			local clear = lshift(1, minCode)
+			local eoi = clear + 1
+			local codeSize = minCode + 1
+			local nextCode = eoi + 1
+			local prefix, suffix = {}, {}
+			local stack = {}
+			local bitBuf, bitCnt, pos = 0, 0, 1
+			local prev = -1
+			local firstChar = 0
+			local outPos = 0
+			local lzwLen = #lzw
+
+			while outPos < count do
+				while bitCnt < codeSize do
+					if pos > lzwLen then
+						break
+					end
+					bitBuf = bor(bitBuf, lshift(lzw:byte(pos), bitCnt))
+					pos = pos + 1
+					bitCnt = bitCnt + 8
+				end
+				if bitCnt < codeSize then
+					break
+				end
+				local code = band(bitBuf, lshift(1, codeSize) - 1)
+				bitBuf = rshift(bitBuf, codeSize)
+				bitCnt = bitCnt - codeSize
+
+				if code == clear then
+					codeSize = minCode + 1
+					nextCode = eoi + 1
+					prev = -1
+				elseif code == eoi then
+					break
+				else
+					if prev == -1 then
+						if code < clear then
+							wbyte(out, outPos, code)
+							outPos = outPos + 1
+							firstChar = code
+						end
+						prev = code
+					else
+						local sp = 0
+						local c = code
+						if code >= nextCode then
+							sp = 1
+							stack[1] = firstChar
+							c = prev
+						end
+						while c >= clear do
+							sp = sp + 1
+							stack[sp] = suffix[c]
+							c = prefix[c]
+						end
+						sp = sp + 1
+						stack[sp] = c
+						firstChar = c
+						for i = sp, 1, -1 do
+							if outPos < count then
+								wbyte(out, outPos, stack[i])
+								outPos = outPos + 1
+							end
+						end
+						if nextCode < 4096 then
+							prefix[nextCode] = prev
+							suffix[nextCode] = firstChar
+							nextCode = nextCode + 1
+							if nextCode == lshift(1, codeSize) and codeSize < 12 then
+								codeSize = codeSize + 1
+							end
+						end
+						prev = code
+					end
+				end
+			end
+			return out
+		end
+
+		function D.renderGif(gif, maxSize, step, onFrame, yieldFn)
+			local W, H = gif.width, gif.height
+			if W == 0 or H == 0 then
+				return nil, "пустой GIF"
+			end
+			local frames = gif.frames
+			local n = #frames
+			local canvasSize = W * H * 4
+			local canvas = buffer.create(canvasSize)
+
+			local scale = math.min(1, maxSize / math.max(W, H))
+			local nW = math.max(1, math.floor(W * scale + 0.5))
+			local nH = math.max(1, math.floor(H * scale + 0.5))
+			local xmap, ymap = {}, {}
+			for ox = 0, nW - 1 do
+				xmap[ox] = math.floor(ox * W / nW)
+			end
+			for oy = 0, nH - 1 do
+				ymap[oy] = math.floor(oy * H / nH)
+			end
+
+			local dur = {}
+			for i = 1, n do
+				local d = frames[i].delay
+				if d <= 1 then
+					d = 10
+				end
+				dur[i] = d
+			end
+
+			local prevFrame, prevSnap = nil, nil
+			local kept = 0
+			for i = 1, n do
+				local f = frames[i]
+
+				if prevFrame then
+					if prevFrame.disposal == 2 then
+						for y = prevFrame.y, math.min(H, prevFrame.y + prevFrame.h) - 1 do
+							for x = prevFrame.x, math.min(W, prevFrame.x + prevFrame.w) - 1 do
+								buffer.writeu32(canvas, (y * W + x) * 4, 0)
+							end
+						end
+					elseif prevFrame.disposal == 3 and prevSnap then
+						buffer.copy(canvas, 0, prevSnap, 0, canvasSize)
+					end
+				end
+
+				local snap = nil
+				if f.disposal == 3 then
+					snap = buffer.create(canvasSize)
+					buffer.copy(snap, 0, canvas, 0, canvasSize)
+				end
+
+				local pal = f.palette
+				if pal and f.w > 0 and f.h > 0 then
+					local idx = lzwDecode(f.minCode, f.lzw, f.w * f.h)
+
+					local pr, pg, pb = {}, {}, {}
+					for c = 0, math.floor(#pal / 3) - 1 do
+						pr[c], pg[c], pb[c] = pal:byte(c * 3 + 1, c * 3 + 3)
+					end
+
+					local rowOf = nil
+					if f.interlace then
+						rowOf = {}
+						local k = 0
+						for _, p in ipairs({ { 0, 8 }, { 4, 8 }, { 2, 4 }, { 1, 2 } }) do
+							for y = p[1], f.h - 1, p[2] do
+								rowOf[k] = y
+								k = k + 1
+							end
+						end
+					end
+
+					local trans = f.trans
+					for k = 0, f.h - 1 do
+						local y = rowOf and rowOf[k] or k
+						local cy = f.y + y
+						if cy < H then
+							local rowBase = k * f.w
+							for col = 0, f.w - 1 do
+								local cx = f.x + col
+								if cx < W then
+									local ci = rbyte(idx, rowBase + col)
+									if ci ~= trans and pr[ci] then
+										local o = (cy * W + cx) * 4
+										wbyte(canvas, o, pr[ci])
+										wbyte(canvas, o + 1, pg[ci])
+										wbyte(canvas, o + 2, pb[ci])
+										wbyte(canvas, o + 3, 255)
+									end
+								end
+							end
+						end
+					end
+				end
+
+				if (i - 1) % step == 0 then
+					local out = buffer.create(nW * nH * 4)
+					for oy = 0, nH - 1 do
+						local sy = ymap[oy]
+						for ox = 0, nW - 1 do
+							buffer.writeu32(out, (oy * nW + ox) * 4, buffer.readu32(canvas, (sy * W + xmap[ox]) * 4))
+						end
+					end
+					local d = 0
+					for j = i, math.min(n, i + step - 1) do
+						d = d + dur[j]
+					end
+					kept = kept + 1
+					onFrame(kept, out, nW, nH, d)
+				end
+
+				prevFrame, prevSnap = f, snap
+				if yieldFn then
+					yieldFn(i, n)
+				end
+			end
+			return kept
+		end
+
+		local crcTable = nil
+		local function crc32(buf, from, to)
+			if not crcTable then
+				crcTable = {}
+				for nn = 0, 255 do
+					local c = nn
+					for _ = 1, 8 do
+						if band(c, 1) == 1 then
+							c = bxor(0xEDB88320, rshift(c, 1))
+						else
+							c = rshift(c, 1)
+						end
+					end
+					crcTable[nn] = c
+				end
+			end
+			local c = 0xFFFFFFFF
+			for i = from, to - 1 do
+				c = bxor(crcTable[band(bxor(c, rbyte(buf, i)), 255)], rshift(c, 8))
+			end
+			return bxor(c, 0xFFFFFFFF)
+		end
+
+		local function writeBE32(buf, o, v)
+			wbyte(buf, o, band(rshift(v, 24), 255))
+			wbyte(buf, o + 1, band(rshift(v, 16), 255))
+			wbyte(buf, o + 2, band(rshift(v, 8), 255))
+			wbyte(buf, o + 3, band(v, 255))
+		end
+
+		function D.encodePngRGBA(rgba, w, h)
+			local rowBytes = w * 4
+			local rawSize = (rowBytes + 1) * h
+			local raw = buffer.create(rawSize)
+			for y = 0, h - 1 do
+				buffer.copy(raw, y * (rowBytes + 1) + 1, rgba, y * rowBytes, rowBytes)
+			end
+
+			local a, b = 1, 0
+			local i = 0
+			while i < rawSize do
+				local e = math.min(i + 5552, rawSize)
+				for j = i, e - 1 do
+					a = a + rbyte(raw, j)
+					b = b + a
+				end
+				a = a % 65521
+				b = b % 65521
+				i = e
+			end
+			local adler = b * 65536 + a
+
+			local nBlocks = math.ceil(rawSize / 65535)
+			local idatLen = 2 + rawSize + nBlocks * 5 + 4
+			local total = 8 + 25 + (12 + idatLen) + 12
+			local out = buffer.create(total)
+
+			local sig = "\137PNG\r\n\26\n"
+			for k = 1, 8 do
+				wbyte(out, k - 1, sig:byte(k))
+			end
+
+			local function chunkHeader(o, len, ctype)
+				writeBE32(out, o, len)
+				for k = 1, 4 do
+					wbyte(out, o + 3 + k, ctype:byte(k))
+				end
+			end
+
+			local o = 8
+			chunkHeader(o, 13, "IHDR")
+			writeBE32(out, o + 8, w)
+			writeBE32(out, o + 12, h)
+			wbyte(out, o + 16, 8)
+			wbyte(out, o + 17, 6)
+			writeBE32(out, o + 21, crc32(out, o + 4, o + 21))
+			o = o + 25
+
+			chunkHeader(o, idatLen, "IDAT")
+			local p = o + 8
+			wbyte(out, p, 0x78)
+			wbyte(out, p + 1, 0x01)
+			p = p + 2
+			local src = 0
+			while src < rawSize do
+				local n = math.min(65535, rawSize - src)
+				wbyte(out, p, (src + n >= rawSize) and 1 or 0)
+				wbyte(out, p + 1, band(n, 255))
+				wbyte(out, p + 2, rshift(n, 8))
+				wbyte(out, p + 3, band(bxor(n, 0xFFFF), 255))
+				wbyte(out, p + 4, rshift(bxor(n, 0xFFFF), 8))
+				buffer.copy(out, p + 5, raw, src, n)
+				p = p + 5 + n
+				src = src + n
+			end
+			writeBE32(out, p, adler)
+			p = p + 4
+			writeBE32(out, p, crc32(out, o + 4, p))
+			p = p + 4
+
+			chunkHeader(p, 0, "IEND")
+			writeBE32(out, p + 8, crc32(out, p + 4, p + 8))
+
+			return buffer.tostring(out)
+		end
+
+		return D
+	end)
+
+	if not okDecoders then
+		Decoders = nil
+	end
+
+	-- ------------------------------------------------------------------------
+	-- 3. Загрузка изображений, кэширование и подготовка PNG / JPG / GIF
+	-- ------------------------------------------------------------------------
+	local function parseInput(input)
+		input = tostring(input or ""):match("^%s*(.-)%s*$")
+		if input == "" then
+			return nil
+		end
+
+		local id = input:match("^rbxassetid://(%d+)")
+		if id then
+			return "id", id
+		end
+
+		if input:match("^rbxasset://") or input:match("^rbxthumb://") or input:match("^rbxcustomasset://") then
+			return "content", input
+		end
+
+		if input:match("^%d+$") then
+			return "id", input
+		end
+
+		if input:match("^https?://") then
+			local host = input:match("^https?://([^/]+)") or ""
+			if host:lower():find("roblox%.com") then
+				id = input:match("[?&]id=(%d+)")
+					or input:match("/library/(%d+)")
+					or input:match("/catalog/(%d+)")
+					or input:match("/asset/(%d+)")
+				if id then
+					return "id", id
+				end
+			end
+			return "url", input
+		end
+
+		return nil
+	end
+
+	local function detectExt(data)
+		if data:sub(1, 8) == "\137PNG\r\n\26\n" then
+			return "png"
+		end
+		if data:sub(1, 3) == "\255\216\255" then
+			return "jpg"
+		end
+		if data:sub(1, 3) == "GIF" then
+			return "gif"
+		end
+		if data:sub(1, 4) == "RIFF" and data:sub(9, 12) == "WEBP" then
+			return nil, "WebP не поддерживается, нужен PNG/JPG/GIF"
+		end
+		return nil, "по ссылке не PNG/JPG/GIF"
+	end
+
+	local function hashString(s)
+		local h = 5381
+		for i = 1, #s do
+			h = (h * 33 + s:byte(i)) % 4294967296
+		end
+		return string.format("%08x", h)
+	end
+
+	local function fetchBytes(url)
+		local ok, data = pcall(function()
+			if httpRequest then
+				local res = httpRequest({ Url = url, Method = "GET" })
+				if res and res.Body and (res.StatusCode == nil or res.StatusCode == 200) then
+					return res.Body
+				end
+				error("HTTP " .. tostring(res and res.StatusCode))
+			end
+			return game:HttpGet(url)
+		end)
+		if not ok or type(data) ~= "string" or #data == 0 then
+			return nil, "не скачалось: " .. tostring(data)
+		end
+		return data
+	end
+
+	local function ensureFolder(path)
+		if not (type(isfolder) == "function" and type(makefolder) == "function") then
+			return false
+		end
+		local okCheck, exists = pcall(isfolder, path)
+		if not okCheck or not exists then
+			pcall(makefolder, path)
+		end
+		local okAfter, existsAfter = pcall(isfolder, path)
+		return okAfter and existsAfter == true
+	end
+
+	local function cachePrefix()
+		if ensureFolder(IMAGE_FOLDER) and ensureFolder(CACHE_FOLDER) then
+			return CACHE_FOLDER .. "/"
+		end
+		return ""
+	end
+
+	local function getAssetSafe(path)
+		if not getAsset then
+			return nil
+		end
+		local ok, asset = pcall(getAsset, path)
+		if ok and asset and asset ~= "" then
+			return asset
+		end
+		return nil
+	end
+
+	local function toAsset(data, ext, key)
+		if not canCustomAsset() then
+			return nil, "экзекутор не поддерживает writefile/getcustomasset"
+		end
+
+		local path = cachePrefix() .. "img_" .. key .. "." .. ext
+		local alreadyExists = false
+		if type(isfile) == "function" then
+			local okF, ex = pcall(isfile, path)
+			alreadyExists = okF and ex == true
+		end
+		if not alreadyExists then
+			local ok, err = pcall(writefile, path, data)
+			if not ok then
+				return nil, "writefile: " .. tostring(err)
+			end
+		end
+
+		local asset = getAssetSafe(path)
+		if not asset then
+			return nil, "getcustomasset не сработал"
+		end
+		return asset
+	end
+
+	local function testLoad(content)
+		local probe = Instance.new("ImageLabel")
+		probe.Image = content
+		local status = nil
+		local ok = pcall(function()
+			ContentProvider:PreloadAsync({ probe }, function(_, s)
+				status = s
+			end)
+		end)
+		probe:Destroy()
+		if not ok then
+			return true
+		end
+		return status == nil or status == Enum.AssetFetchStatus.Success
+	end
+
+	local function adjustBrightness(color)
+		local lum = 0.299 * color.R + 0.587 * color.G + 0.114 * color.B
+		if lum < 0.15 then
+			return color:Lerp(Color3.new(1, 1, 1), 0.45)
+		elseif lum < 0.25 then
+			return color:Lerp(Color3.new(1, 1, 1), 0.25)
+		end
+		return color
+	end
+
+	local function dominantColor(data, ext, ctx)
+		if not Decoders then
+			return nil, "декодеры недоступны"
+		end
+		local ok, samples, err = pcall(function()
+			if ext == "png" then
+				return Decoders.pngSamples(data, ctx.yield)
+			elseif ext == "jpg" then
+				return Decoders.jpegSamples(data, ctx.yield)
+			end
+			return nil, "формат не поддерживается"
+		end)
+		if not ok then
+			if tostring(samples):find("__cancel", 1, true) then
+				error("__cancel", 0)
+			end
+			return nil, tostring(samples)
+		end
+		if not samples then
+			return nil, err
+		end
+		if #samples == 0 then
+			return nil, "картинка прозрачная"
+		end
+
+		local r, g, b = Decoders.dominantFromSamples(samples)
+		if not r then
+			return nil, "нет пикселей"
+		end
+		return adjustBrightness(Color3.fromRGB(r, g, b))
+	end
+
+	local function prepareGif(data, key, ctx)
+		if not Decoders then
+			return nil, "декодеры недоступны (нет buffer/bit32)"
+		end
+		if not canCustomAsset() then
+			return nil, "экзекутор без writefile/getcustomasset"
+		end
+
+		local prefix = cachePrefix()
+		local metaPath = prefix .. "gif_" .. key .. ".json"
+		local function framePath(i)
+			return prefix .. "gif_" .. key .. "_" .. i .. ".png"
+		end
+
+		local frames, delays, colors = {}, {}, {}
+
+		-- 1) Попытка загрузки готовых кадров GIF из кэша
+		if canReadFiles() then
+			local okEx, ex = pcall(isfile, metaPath)
+			if okEx and ex then
+				local okMeta, meta = pcall(function()
+					return HttpService:JSONDecode(readfile(metaPath))
+				end)
+				if okMeta and type(meta) == "table" and meta.v == CACHE_VERSION and meta.n and meta.n >= 1 then
+					local complete = true
+					for i = 1, meta.n do
+						local okF, fExists = pcall(isfile, framePath(i))
+						local asset = (okF and fExists) and getAssetSafe(framePath(i)) or nil
+						local c = meta.colors and meta.colors[i]
+						if not asset or not c or not (meta.delays and meta.delays[i]) then
+							complete = false
+							break
+						end
+						frames[i] = asset
+						delays[i] = meta.delays[i]
+						colors[i] = adjustBrightness(Color3.fromRGB(c[1], c[2], c[3]))
+					end
+					if not complete then
+						frames, delays, colors = {}, {}, {}
+					end
+				end
+			end
+		end
+
+		-- 2) Декодирование GIF с нуля и запись PNG-кадров
+		if #frames == 0 then
+			local gif, err = Decoders.parseGif(data)
+			if not gif then
+				return nil, err
+			end
+
+			local n = #gif.frames
+			local step = math.max(1, math.ceil(n / GIF_MAX_FRAMES))
+			local rawColors = {}
+			local lastRaw = { 150, 150, 150 }
+
+			local ok, kept = pcall(
+				Decoders.renderGif,
+				gif,
+				GIF_MAX_SIZE,
+				step,
+				function(i, buf, w, h, cs)
+					local png = Decoders.encodePngRGBA(buf, w, h)
+					local path = framePath(i)
+					local okW, errW = pcall(writefile, path, png)
+					if not okW then
+						error("writefile: " .. tostring(errW), 0)
+					end
+					local asset = getAssetSafe(path)
+					if not asset then
+						error("getcustomasset не сработал", 0)
+					end
+
+					local r, g, b = Decoders.dominantFromSamples(Decoders.samplesFromRGBA(buf, w, h, 24))
+					if r then
+						lastRaw = { r, g, b }
+					end
+
+					frames[i] = asset
+					delays[i] = cs / 100
+					rawColors[i] = lastRaw
+					colors[i] = adjustBrightness(Color3.fromRGB(lastRaw[1], lastRaw[2], lastRaw[3]))
+				end,
+				function(i, total)
+					ctx.progress("GIF: кадр " .. i .. "/" .. total)
+					ctx.yield()
+				end
+			)
+			if not ok then
+				if tostring(kept):find("__cancel", 1, true) then
+					error("__cancel", 0)
+				end
+				return nil, "GIF: " .. tostring(kept)
+			end
+			if #frames == 0 then
+				return nil, "в GIF нет кадров"
+			end
+
+			pcall(writefile, metaPath, HttpService:JSONEncode({
+				v = CACHE_VERSION,
+				n = #frames,
+				delays = delays,
+				colors = rawColors,
+			}))
+		end
+
+		-- 3) Предзагрузка кадров через ContentProvider без мерцания
+		ctx.progress("GIF: предзагрузка кадров...")
+		local probes = {}
+		for i, asset in ipairs(frames) do
+			local p = Instance.new("ImageLabel")
+			p.Image = asset
+			probes[i] = p
+		end
+		pcall(function()
+			ContentProvider:PreloadAsync(probes)
+		end)
+		for _, p in ipairs(probes) do
+			p:Destroy()
+		end
+
+		return { frames = frames, delays = delays, colors = colors, index = 1 }
+	end
+
+	local function prepareFromBytes(data, ext, key, ctx)
+		if ext == "gif" then
+			local anim, err = prepareGif(data, key, ctx)
+			if not anim then
+				return nil, err
+			end
+			return { asset = anim.frames[1], anim = anim, color = anim.colors[1] }
+		end
+
+		local asset, err = toAsset(data, ext, key)
+		if not asset then
+			return nil, err
+		end
+
+		ctx.progress("Анализ доминирующего цвета...")
+		local color, note = dominantColor(data, ext, ctx)
+		return { asset = asset, color = color, note = note }
+	end
+
+	-- Локальная папка PalletImages (опциональное сохранение/загрузка файлов)
+	local function sanitizeName(name)
+		name = tostring(name or ""):gsub('[\\/:*?"<>|%c]', "")
+		name = name:match("^%s*(.-)%s*$") or ""
+		local low = name:lower()
+		if low:match("%.png$") or low:match("%.jpe?g$") or low:match("%.gif$") then
+			name = name:gsub("%.%w+$", "")
+		end
+		name = name:gsub("^%.+", "")
+		return name:sub(1, 64)
+	end
+
+	local function listImages()
+		local result = {}
+		if not (type(listfiles) == "function" and type(isfolder) == "function") then
+			return result
+		end
+		local okDir, hasDir = pcall(isfolder, IMAGE_FOLDER)
+		if not okDir or not hasDir then
+			return result
+		end
+		local ok, files = pcall(listfiles, IMAGE_FOLDER)
+		if not ok or type(files) ~= "table" then
+			return result
+		end
+		for _, path in ipairs(files) do
+			local name = tostring(path):match("([^/\\]+)$")
+			if name then
+				local low = name:lower()
+				if low:match("%.png$") or low:match("%.jpe?g$") or low:match("%.gif$") then
+					table.insert(result, name)
+				end
+			end
+		end
+		table.sort(result, function(a, b)
+			return a:lower() < b:lower()
+		end)
+		return result
+	end
+
+	local function saveImageToDisk(rawName)
+		if not (canWriteFiles() and ensureFolder(IMAGE_FOLDER)) then
+			return nil, "Экзекутор не поддерживает writefile/makefolder"
+		end
+
+		local data, ext = currentRawImage.data, currentRawImage.ext
+		if not data and currentRawImage.id then
+			local bytes = fetchBytes("https://assetdelivery.roblox.com/v1/asset/?id=" .. currentRawImage.id)
+			if bytes then
+				local e = detectExt(bytes)
+				if e then
+					data, ext = bytes, e
+					currentRawImage.data, currentRawImage.ext = bytes, e
+				end
+			end
+			if not data then
+				return nil, "По ID скачать не удалось, укажите прямую ссылку"
+			end
+		end
+		if not data or not ext then
+			return nil, "Сначала загрузите изображение по ссылке или ID"
+		end
+
+		local name = sanitizeName(rawName)
+		if name == "" then
+			name = "pallet_" .. os.date("%Y%m%d_%H%M%S")
+		end
+
+		local fileName = name .. "." .. ext
+		local ok, err = pcall(writefile, IMAGE_FOLDER .. "/" .. fileName, data)
+		if not ok then
+			return nil, "writefile: " .. tostring(err)
+		end
+		return fileName
+	end
+
+	-- ------------------------------------------------------------------------
+	-- 4. Применение 6 граней SurfaceGui, сохранение/возврат оригинала и GIF-анимация
+	-- ------------------------------------------------------------------------
+	local function currentEdgeColor()
+		local a = State.PalletAnim
+		if a and a.colors and a.colors[a.index] then
+			return a.colors[a.index]
+		end
+		if hasCustomImage and computedEdgeColor then
+			return computedEdgeColor
+		end
+		return State.PalletColor
+	end
+
+	local function shouldShowBorders()
+		return State.PalletBorders and (hasCustomImage or State.PalletText ~= "")
+	end
+
+	local function createSurfaceGui(face, guiName, isFrameOnly)
+		local surfaceGui = Instance.new("SurfaceGui")
+		surfaceGui.Name = guiName
+		surfaceGui.Face = face
+		surfaceGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		surfaceGui.PixelsPerStud = 70
+
+		if isFrameOnly then
+			local frame = Instance.new("Frame")
+			frame.Name = EDGE_FRAME_NAME
+			frame.Size = UDim2.new(1, 0, 1, 0)
+			frame.BackgroundColor3 = currentEdgeColor()
+			frame.BackgroundTransparency = shouldShowBorders() and 0 or 1
+			frame.BorderSizePixel = 0
+			frame.Parent = surfaceGui
+		else
+			local imageLabel = Instance.new("ImageLabel")
+			imageLabel.Name = IMAGE_NAME
+			imageLabel.Size = UDim2.new(1, 0, 1, 0)
+			imageLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+			imageLabel.Position = UDim2.new(0.5, 0, 0.5, 0)
+			imageLabel.BackgroundTransparency = 1
+			imageLabel.ImageTransparency = 0
+			imageLabel.ScaleType = IMAGE_SCALE_TYPE
+			imageLabel.Image = ""
+			imageLabel.Visible = false
+			imageLabel.Parent = surfaceGui
+
+			for _, posConfig in pairs(TEXT_POSITIONS) do
+				local f = Instance.new("Frame")
+				f.Size = UDim2.new(1, 0, 0.4, 0)
+				f.AnchorPoint = Vector2.new(0.5, 0.5)
+				f.Position = posConfig.Position
+				f.BackgroundTransparency = 1
+				f.Rotation = posConfig.Rotation
+				f.Parent = surfaceGui
+
+				local textLabel = Instance.new("TextLabel")
+				textLabel.Name = "CustomTextLabel"
+				textLabel.Size = UDim2.new(1, 0, 1, 0)
+				textLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+				textLabel.Position = UDim2.new(0.5, 0, 0.5, 0)
+				textLabel.BackgroundTransparency = 1
+				textLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+				textLabel.TextSize = 55
+				textLabel.Font = Enum.Font.GothamBold
+				textLabel.Parent = f
+			end
+		end
+
+		return surfaceGui
+	end
+
+	local function snapshotOriginal(model)
+		if originals[model] then
+			return
+		end
+		local snap = { parts = {} }
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") and not string.find(d.Name, "^_Endoris_") then
+				snap.parts[d] = { Color = d.Color, Transparency = d.Transparency }
+			end
+		end
+		originals[model] = snap
+	end
+
+	local function revertModel(model)
+		local snap = originals[model]
+		if not snap then
+			return
+		end
+
+		for part, orig in pairs(snap.parts) do
+			if part and part.Parent then
+				pcall(function()
+					part.Color = orig.Color
+					part.Transparency = orig.Transparency
+				end)
+			end
+		end
+
+		if model and model.Parent then
+			for _, d in ipairs(model:GetDescendants()) do
+				if d:IsA("SurfaceGui") and table.find(PALLET_GUI_NAMES, d.Name) then
+					for _, child in ipairs(d:GetDescendants()) do
+						if child:IsA("ImageLabel") then
+							animLabels[child] = nil
+						elseif child:IsA("Frame") and child.Name == EDGE_FRAME_NAME then
+							sideFrames[child] = nil
+						end
+					end
+					d:Destroy()
+				end
+			end
+		end
+
+		originals[model] = nil
+	end
+
+	local function revertAll()
+		for model in pairs(originals) do
+			revertModel(model)
+		end
+		table.clear(originals)
+	end
+
+	local function applyToModel(model)
+		if not State.PalletCustomEnabled or palletUnloaded or not model or not model.Parent then
+			return
+		end
+
+		snapshotOriginal(model)
+		local snap = originals[model]
+
+		local hide = State.PalletTransparent and resolvedImageId ~= ""
+
+		local mainPart = nil
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") and not string.find(d.Name, "^_Endoris_") then
+				local orig = snap.parts[d]
+				if not orig then
+					orig = { Color = d.Color, Transparency = d.Transparency }
+					snap.parts[d] = orig
+				end
+				d.Color = State.PalletColor
+				d.Transparency = hide and 1 or orig.Transparency
+				if not mainPart or d.Size.Magnitude > mainPart.Size.Magnitude then
+					mainPart = d
+				end
+			end
+		end
+		if not mainPart then
+			return
+		end
+
+		local guis = {
+			[GUI_NAME_TOP] = { face = Enum.NormalId.Top, frameOnly = false, obj = mainPart:FindFirstChild(GUI_NAME_TOP) },
+			[GUI_NAME_BOTTOM] = { face = Enum.NormalId.Bottom, frameOnly = false, obj = mainPart:FindFirstChild(GUI_NAME_BOTTOM) },
+			[GUI_NAME_FRAME_FRONT] = { face = Enum.NormalId.Front, frameOnly = true, obj = mainPart:FindFirstChild(GUI_NAME_FRAME_FRONT) },
+			[GUI_NAME_FRAME_BACK] = { face = Enum.NormalId.Back, frameOnly = true, obj = mainPart:FindFirstChild(GUI_NAME_FRAME_BACK) },
+			[GUI_NAME_FRAME_LEFT] = { face = Enum.NormalId.Left, frameOnly = true, obj = mainPart:FindFirstChild(GUI_NAME_FRAME_LEFT) },
+			[GUI_NAME_FRAME_RIGHT] = { face = Enum.NormalId.Right, frameOnly = true, obj = mainPart:FindFirstChild(GUI_NAME_FRAME_RIGHT) },
+		}
+
+		local anim = State.PalletAnim
+		local shownImage = (anim and anim.frames and anim.frames[anim.index]) or resolvedImageId
+		local bordersVisible = shouldShowBorders()
+
+		for name, data in pairs(guis) do
+			for _, d in ipairs(model:GetDescendants()) do
+				if d.Name == name and d:IsA("SurfaceGui") and d ~= data.obj then
+					d:Destroy()
+				end
+			end
+
+			if not data.obj or not data.obj.Parent then
+				data.obj = createSurfaceGui(data.face, name, data.frameOnly)
+				data.obj.Parent = mainPart
+			end
+
+			if data.frameOnly then
+				local frame = data.obj:FindFirstChild(EDGE_FRAME_NAME)
+				if not frame then
+					frame = Instance.new("Frame")
+					frame.Name = EDGE_FRAME_NAME
+					frame.Size = UDim2.new(1, 0, 1, 0)
+					frame.BorderSizePixel = 0
+					frame.Parent = data.obj
+				end
+				frame.BackgroundColor3 = currentEdgeColor()
+				frame.BackgroundTransparency = bordersVisible and 0 or 1
+				sideFrames[frame] = true
+			else
+				for _, d in ipairs(data.obj:GetDescendants()) do
+					if d.Name == "CustomTextLabel" and d:IsA("TextLabel") then
+						d.Text = State.PalletText
+					elseif d.Name == IMAGE_NAME and d:IsA("ImageLabel") then
+						if resolvedImageId ~= "" then
+							d.Image = shownImage
+							d.Visible = true
+							if anim then
+								animLabels[d] = true
+							else
+								animLabels[d] = nil
+							end
+						else
+							d.Image = ""
+							d.Visible = false
+							animLabels[d] = nil
+						end
+					end
+				end
+			end
+		end
+	end
+
+	local function stopAnim()
+		if animConn then
+			pcall(function()
+				animConn:Disconnect()
+			end)
+			animConn = nil
+		end
+		if animTask then
+			local running = coroutine.running()
+			local t = animTask
+			animTask = nil
+			if t ~= running then
+				pcall(task.cancel, t)
+			end
+		end
+		table.clear(animLabels)
+		table.clear(sideFrames)
+	end
+
+	local function collectAnimTargets()
+		table.clear(animLabels)
+		table.clear(sideFrames)
+		if not currentContainer or not State.PalletAnim or not State.PalletCustomEnabled then
+			return
+		end
+
+		for _, obj in ipairs(currentContainer:GetDescendants()) do
+			if obj:IsA("ImageLabel") and obj.Name == IMAGE_NAME and resolvedImageId ~= "" then
+				animLabels[obj] = true
+			elseif obj:IsA("Frame") and obj.Name == EDGE_FRAME_NAME then
+				sideFrames[obj] = true
+			end
+		end
+	end
+
+	local function setAnimFrame(i)
+		local a = State.PalletAnim
+		if not a or palletUnloaded or not State.PalletCustomEnabled then
+			return
+		end
+
+		local count = #a.frames
+		if count == 0 then
+			return
+		end
+		i = ((i - 1) % count) + 1
+		a.index = i
+
+		local hasLiveLabel = false
+		for label in pairs(animLabels) do
+			if label.Parent then
+				hasLiveLabel = true
+				break
+			else
+				animLabels[label] = nil
+			end
+		end
+
+		if not hasLiveLabel and resolvedImageId ~= "" then
+			collectAnimTargets()
+		end
+
+		local img = a.frames[i]
+		local col = (a.colors and a.colors[i]) or computedEdgeColor
+		local bordersOn = shouldShowBorders()
+
+		for label in pairs(animLabels) do
+			if label.Parent then
+				label.Image = img
+			else
+				animLabels[label] = nil
+			end
+		end
+
+		for frame in pairs(sideFrames) do
+			if frame.Parent then
+				if bordersOn then
+					frame.BackgroundColor3 = col
+				end
+			else
+				sideFrames[frame] = nil
+			end
+		end
+	end
+
+	local function startAnim()
+		local a = State.PalletAnim
+		if not a or #a.frames < 2 or not State.PalletCustomEnabled or palletUnloaded then
+			stopAnim()
+			return
+		end
+
+		stopAnim()
+		collectAnimTargets()
+
+		local token = a
+		animTask = task.spawn(function()
+			while not palletUnloaded and State.PalletCustomEnabled and State.PalletAnim == token do
+				local cur = State.PalletAnim
+				if not cur or #cur.frames < 2 then
+					break
+				end
+
+				local nextIdx = (cur.index % #cur.frames) + 1
+				local delaySec = math.max(0.03, cur.delays[cur.index] or 0.1)
+				task.wait(delaySec)
+
+				if palletUnloaded or not State.PalletCustomEnabled or State.PalletAnim ~= token then
+					break
+				end
+				setAnimFrame(nextIdx)
+			end
+			animTask = nil
+		end)
+	end
+
+	local function scheduleModel(model)
+		if pendingModels[model] then
+			return
+		end
+		pendingModels[model] = true
+		task.defer(function()
+			pendingModels[model] = nil
+			if not palletUnloaded and State.PalletCustomEnabled and model and model.Parent then
+				applyToModel(model)
+			end
+		end)
+	end
+
+	local function refreshAllPallets()
+		if not State.PalletCustomEnabled or palletUnloaded or not currentContainer then
+			return
+		end
+		for _, obj in ipairs(currentContainer:GetDescendants()) do
+			if isPalletModel(obj) and getPalletRoot(obj, currentContainer) == obj then
+				applyToModel(obj)
+			end
+		end
+		if State.PalletAnim and #State.PalletAnim.frames >= 2 and not animTask and not palletUnloaded then
+			startAnim()
+		end
+	end
+
+	local function disconnectPalletConnections()
+		for _, conn in ipairs(palletConnections) do
+			pcall(function()
+				conn:Disconnect()
+			end)
+		end
+		table.clear(palletConnections)
+	end
+
+	local function bindActiveContainer(container)
+		currentContainer = container
+		refreshAllPallets()
+
+		if container.DescendantAdded then
+			table.insert(
+				palletConnections,
+				container.DescendantAdded:Connect(function(obj)
+					if not State.PalletCustomEnabled or palletUnloaded then
+						return
+					end
+					if obj:IsA("Model") or obj:IsA("BasePart") then
+						local root = getPalletRoot(obj, container)
+						if root then
+							scheduleModel(root)
+						end
+					end
+				end)
+			)
+		end
+
+		if container.DescendantRemoving then
+			table.insert(
+				palletConnections,
+				container.DescendantRemoving:Connect(function(obj)
+					if originals[obj] then
+						originals[obj] = nil
+					end
+				end)
+			)
+		end
+	end
+
+	local function connectContainer()
+		connectToken += 1
+		local myToken = connectToken
+
+		disconnectPalletConnections()
+		revertAll()
+		currentContainer = nil
+
+		if palletUnloaded or not State.PalletCustomEnabled then
+			return
+		end
+
+		if State.PalletOnlyMine then
+			local folderName = LocalPlayer.Name .. "SpawnedInToys"
+			local existing = Workspace:FindFirstChild(folderName)
+			if existing then
+				bindActiveContainer(existing)
+			end
+			if Workspace.ChildAdded then
+				table.insert(
+					palletConnections,
+					Workspace.ChildAdded:Connect(function(child)
+						if palletUnloaded or not State.PalletCustomEnabled or myToken ~= connectToken then
+							return
+						end
+						if child and child.Name == folderName then
+							connectContainer()
+						end
+					end)
+				)
+			end
+			if not existing then
+				task.spawn(function()
+					local waited = Workspace:WaitForChild(folderName, 5)
+					if waited and not palletUnloaded and State.PalletCustomEnabled and myToken == connectToken and currentContainer == nil then
+						bindActiveContainer(waited)
+					end
+				end)
+			end
+		else
+			bindActiveContainer(Workspace)
+		end
+	end
+
+	-- ------------------------------------------------------------------------
+	-- 5. Асинхронная подготовка изображений и обёртки для WindUI
+	-- ------------------------------------------------------------------------
+	local function makeCtx(token)
+		local ctx = {}
+		local lastYield = os.clock()
+		ctx.yield = function()
+			if os.clock() - lastYield < 0.02 then
+				return
+			end
+			task.wait()
+			lastYield = os.clock()
+			if palletUnloaded or token ~= imageToken then
+				error("__cancel", 0)
+			end
+		end
+		ctx.progress = function(text)
+			if token == imageToken then
+				emitPalletStatus(text, false)
+			end
+		end
+		return ctx
+	end
+
+	local function guarded(fn, ...)
+		local ok, a, b, c, d, e = pcall(fn, ...)
+		if not ok then
+			if tostring(a):find("__cancel", 1, true) then
+				return "cancel"
+			end
+			return nil, tostring(a)
+		end
+		return a, b, c, d, e
+	end
+
+	local function clearPalletImageState()
+		resolvedImageId = ""
+		State.PalletAnim = nil
+		hasCustomImage = false
+		computedEdgeColor = Color3.fromRGB(255, 255, 255)
+		stopAnim()
+		currentRawImage.data, currentRawImage.ext, currentRawImage.id = nil, nil, nil
+	end
+
+	local function applyImageResult(res)
+		stopAnim()
+		resolvedImageId = res.asset or ""
+		hasCustomImage = (resolvedImageId ~= "")
+		State.PalletAnim = res.anim
+		if res.anim then
+			res.anim.index = 1
+		end
+		computedEdgeColor = res.color or Color3.fromRGB(150, 150, 150)
+		if State.PalletCustomEnabled then
+			refreshAllPallets()
+			if res.anim and #res.anim.frames >= 2 then
+				startAnim()
+			end
+		end
+	end
+
+	local function describeResult(res)
+		if res.anim then
+			return string.format("GIF · %d кадров · авто-цвет рамок", #res.anim.frames)
+		end
+		if res.color then
+			return string.format(
+				"OK · доминирующий цвет: %d, %d, %d",
+				math.floor(res.color.R * 255 + 0.5),
+				math.floor(res.color.G * 255 + 0.5),
+				math.floor(res.color.B * 255 + 0.5)
+			)
+		end
+		return "OK (" .. tostring(res.note or "без авто-цвета") .. ")"
+	end
+
+	SetPalletImage = function(url)
+		local rawInput = tostring(url or "")
+		State.PalletImageUrl = rawInput
+
+		imageToken += 1
+		local myToken = imageToken
+		local ctx = makeCtx(myToken)
+
+		local kind, value = parseInput(rawInput)
+		if not kind then
+			clearPalletImageState()
+			if State.PalletCustomEnabled then
+				refreshAllPallets()
+			end
+			if rawInput:match("%S") then
+				emitPalletStatus("Не распознано: укажите ссылку PNG/JPG/GIF или Asset ID", true)
+			else
+				emitPalletStatus("Картинка очищена", false)
+			end
+			return
+		end
+
+		emitPalletStatus("Загрузка изображения...", false)
+
+		task.spawn(function()
+			local res, err, newData, newExt, newId = guarded(function()
+				if kind == "content" then
+					return { asset = value, note = "прямой контент Roblox" }
+				elseif kind == "url" then
+					ctx.progress("Скачивание по ссылке...")
+					local data, e1 = fetchBytes(value)
+					if not data then
+						return nil, e1
+					end
+					local ext, why = detectExt(data)
+					if not ext then
+						return nil, why
+					end
+					local r, e2 = prepareFromBytes(data, ext, hashString(value), ctx)
+					if not r then
+						return nil, e2
+					end
+					return r, nil, data, ext, nil
+				else
+					local content = nil
+					for _, candidate in ipairs({
+						"rbxassetid://" .. value,
+						"rbxthumb://type=Asset&id=" .. value .. "&w=420&h=420",
+					}) do
+						if testLoad(candidate) then
+							content = candidate
+							break
+						end
+					end
+					if not content then
+						return nil, "Ассет не загрузился (неверный ID или модерация)"
+					end
+
+					local r = { asset = content }
+					ctx.progress("Анализ цвета ассета...")
+					local bytes = fetchBytes("https://assetdelivery.roblox.com/v1/asset/?id=" .. value)
+					local ext = bytes and detectExt(bytes) or nil
+					if bytes and ext and ext ~= "gif" then
+						r.color, r.note = dominantColor(bytes, ext, ctx)
+						return r, nil, bytes, ext, value
+					end
+					r.note = "применён Roblox Asset ID"
+					return r, nil, nil, nil, value
+				end
+			end)
+
+			if res == "cancel" or palletUnloaded or myToken ~= imageToken then
+				return
+			end
+
+			if res then
+				currentRawImage.data, currentRawImage.ext, currentRawImage.id = newData, newExt, newId
+				applyImageResult(res)
+				emitPalletStatus(describeResult(res), false)
+			else
+				clearPalletImageState()
+				if State.PalletCustomEnabled then
+					refreshAllPallets()
+				end
+				emitPalletStatus(err or "Ошибка загрузки изображения", true)
+			end
+		end)
+	end
+
+	SetPalletText = function(text)
+		State.PalletText = tostring(text or "")
+		if State.PalletCustomEnabled then
+			refreshAllPallets()
+		end
+	end
+
+	SetPalletColor = function(color)
+		if color ~= nil then
+			State.PalletColor = color
+		end
+		if State.PalletCustomEnabled then
+			refreshAllPallets()
+		end
+	end
+
+	TogglePalletEnabled = function(bool)
+		local enabled = (bool == true)
+		State.PalletCustomEnabled = enabled
+
+		if enabled then
+			palletUnloaded = false
+			connectContainer()
+			if State.PalletImageUrl ~= "" and resolvedImageId == "" then
+				SetPalletImage(State.PalletImageUrl)
+			elseif State.PalletAnim and #State.PalletAnim.frames >= 2 then
+				startAnim()
+			end
+		else
+			connectToken += 1
+			stopAnim()
+			disconnectPalletConnections()
+			currentContainer = nil
+			revertAll()
+		end
+	end
+
+	local function loadSavedFile(fileName)
+		if not fileName or fileName == "" then
+			return false, "Выберите файл из списка"
+		end
+		if not canReadFiles() then
+			return false, "Экзекутор не поддерживает readfile/isfile"
+		end
+
+		imageToken += 1
+		local myToken = imageToken
+		local ctx = makeCtx(myToken)
+		emitPalletStatus("Чтение " .. fileName .. "...", false)
+
+		task.spawn(function()
+			local path = IMAGE_FOLDER .. "/" .. fileName
+			local okEx, exists = pcall(isfile, path)
+			if not okEx or not exists then
+				emitPalletStatus("Файл не найден: " .. fileName, true)
+				return
+			end
+			local okRd, data = pcall(readfile, path)
+			if not okRd or type(data) ~= "string" then
+				emitPalletStatus("Не удалось прочитать файл", true)
+				return
+			end
+			local ext, why = detectExt(data)
+			if not ext then
+				emitPalletStatus(why or "Неподдерживаемый файл", true)
+				return
+			end
+			local res, err = guarded(prepareFromBytes, data, ext, hashString(data) .. "_" .. #data, ctx)
+			if res == "cancel" or palletUnloaded or myToken ~= imageToken then
+				return
+			end
+			if not res then
+				emitPalletStatus(err or "Ошибка декодирования файла", true)
+				return
+			end
+			currentRawImage.data, currentRawImage.ext, currentRawImage.id = data, ext, nil
+			applyImageResult(res)
+			emitPalletStatus("Загружено: " .. fileName .. " · " .. describeResult(res), false)
+		end)
+		return true
+	end
+
+	local function resetPalletDefaults()
+		imageToken += 1
+		State.PalletImageUrl = ""
+		State.PalletText = ""
+		State.PalletColor = DEFAULT_PALLET_COLOR
+		State.PalletTransparent = true
+		State.PalletBorders = true
+		clearPalletImageState()
+		if State.PalletCustomEnabled then
+			refreshAllPallets()
+		end
+		emitPalletStatus("Сброшено к стандартным параметрам", false)
+	end
+
+	local function unloadPalletModule()
+		palletUnloaded = true
+		imageToken += 1
+		connectToken += 1
+		State.PalletCustomEnabled = false
+		stopAnim()
+		disconnectPalletConnections()
+		currentContainer = nil
+		pcall(revertAll)
+	end
+
+	PalletCustomizerAPI = {
+		RefreshAll = refreshAllPallets,
+		RevertAll = revertAll,
+		ConnectContainer = connectContainer,
+		SaveImage = saveImageToDisk,
+		LoadFile = loadSavedFile,
+		ListImages = listImages,
+		ResetDefaults = resetPalletDefaults,
+		Unload = unloadPalletModule,
+		CanCustomAsset = canCustomAsset,
+		IsModelCustomized = function(model)
+			return originals[model] ~= nil
+		end,
+		SetStatusListener = function(fn)
+			statusCallback = fn
+		end,
+		GetLastStatus = function()
+			return lastStatusText
+		end,
+	}
+end
+
+local function applyFTAPMapTheme()
+	local mapFolder = Workspace:FindFirstChild("Map")
+	if State.MapTheme == "Оригинал (Стандарт)" or not mapFolder then
+		restorePartCache(SavedMapParts)
+		return
+	end
+
+	local themes = {
+		["Зимняя сказка (Snow)"] = {
+			GrassColor = Color3.fromRGB(242, 248, 255),
+			GrassMat = Enum.Material.Sand,
+			GroundColor = Color3.fromRGB(195, 212, 232),
+		},
+		["Сакура (Cherry Blossom)"] = {
+			GrassColor = Color3.fromRGB(255, 172, 208),
+			GrassMat = Enum.Material.SmoothPlastic,
+			GroundColor = Color3.fromRGB(238, 224, 232),
+		},
+		["Неоновый Киберпанк (Cyber Dark)"] = {
+			GrassColor = Color3.fromRGB(26, 22, 48),
+			GrassMat = Enum.Material.SmoothPlastic,
+			GroundColor = Color3.fromRGB(16, 18, 28),
+		},
+		["Золотая Осень (Autumn)"] = {
+			GrassColor = Color3.fromRGB(218, 122, 46),
+			GrassMat = Enum.Material.LeafyGrass,
+			GroundColor = Color3.fromRGB(98, 76, 58),
+		},
+		["Свой цвет карты (Custom)"] = {
+			GrassColor = State.MapGrassColor,
+			GrassMat = nil,
+			GroundColor = State.MapGroundColor,
+		},
+	}
+
+	local cfg = themes[State.MapTheme]
+	if not cfg then
+		return
+	end
+
+	for _, desc in ipairs(mapFolder:GetDescendants()) do
+		if desc:IsA("BasePart") and desc.Transparency < 0.95 then
+			local pathLower = string.lower(desc:GetFullName())
+			local isOceanOrHole = string.find(pathLower, "ocean") ~= nil or string.find(pathLower, "poison") ~= nil
+			if not isOceanOrHole then
+				if isGrassOrLeafPart(desc) then
+					backupAndSetPart(SavedMapParts, desc, cfg.GrassColor, cfg.GrassMat)
+				elseif desc.Material == Enum.Material.Concrete or desc.Material == Enum.Material.Slate or desc.Material == Enum.Material.Cobblestone or desc.Material == Enum.Material.Asphalt then
+					backupAndSetPart(SavedMapParts, desc, cfg.GroundColor, nil)
+				end
+			end
+		end
+	end
+end
+
+local function updateOceanVisuals(overrideColor)
+	local mapFolder = Workspace:FindFirstChild("Map")
+	if not State.OceanCustom or not mapFolder then
+		restorePartCache(SavedOceanParts)
+		return
+	end
+
+	local col = overrideColor or State.OceanColor
+	local mat = Enum.Material[State.OceanMaterial] or Enum.Material.Glass
+
+	pcall(function()
+		local tweened = mapFolder:FindFirstChild("AlwaysHereTweenedObjects")
+		local ocean = tweened and tweened:FindFirstChild("Ocean")
+		local targetRoot = (ocean and ocean:FindFirstChild("Object") and ocean.Object:FindFirstChild("ObjectModel")) or ocean
+		if targetRoot then
+			for _, obj in ipairs(targetRoot:GetDescendants()) do
+				if obj:IsA("BasePart") then
+					backupAndSetPart(SavedOceanParts, obj, col, mat)
+				end
+			end
+		end
+	end)
+end
+
+local function updatePoisonVisuals()
+	local mapFolder = Workspace:FindFirstChild("Map")
+	if not State.PoisonCustom or not mapFolder then
+		restorePartCache(SavedPoisonParts)
+		return
+	end
+
+	pcall(function()
+		local hole = mapFolder:FindFirstChild("Hole")
+		if hole then
+			for _, obj in ipairs(hole:GetDescendants()) do
+				if obj:IsA("BasePart") and (string.find(string.lower(obj.Name), "poison") or obj.Material == Enum.Material.Neon) then
+					backupAndSetPart(SavedPoisonParts, obj, State.PoisonColor, Enum.Material.Neon)
+				end
+			end
+		end
+		local factory = mapFolder:FindFirstChild("FactoryIsland")
+		if factory then
+			for _, obj in ipairs(factory:GetDescendants()) do
+				if obj:IsA("BasePart") and string.find(string.lower(obj.Name), "poison") then
+					backupAndSetPart(SavedPoisonParts, obj, State.PoisonColor, Enum.Material.Neon)
+				end
+			end
+		end
+	end)
+end
+
+local function updateMapNeonAccents()
+	local mapFolder = Workspace:FindFirstChild("Map")
+	if not State.MapNeonAccents or not mapFolder then
+		restorePartCache(NeonAccentParts)
+		return
+	end
+
+	for _, obj in ipairs(mapFolder:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			local n = string.lower(obj.Name)
+			if n == "border" or string.find(n, "neon") or string.find(n, "trim") or string.find(n, "lamp") or string.find(n, "light") then
+				backupAndSetPart(NeonAccentParts, obj, State.CosmeticColor1, Enum.Material.Neon)
+			end
+		end
+	end
+end
+
+-- Эффект мокрой карты после дождя / RTX-глянец (Wet / Glossy Map Reflections)
+local SavedWetParts = {}
+local function applyWetMapShader()
+	local mapFolder = Workspace:FindFirstChild("Map")
+	if not State.WetMapEnabled or not mapFolder then
+		for part, orig in pairs(SavedWetParts) do
+			if part and part.Parent then
+				pcall(function()
+					part.Reflectance = orig.Reflectance
+					part.Material = orig.Material
+				end)
+			end
+		end
+		SavedWetParts = {}
+		return
+	end
+
+	for _, desc in ipairs(mapFolder:GetDescendants()) do
+		if desc:IsA("BasePart") and desc.Transparency < 0.9 and desc.Material ~= Enum.Material.Neon then
+			if not SavedWetParts[desc] then
+				SavedWetParts[desc] = {
+					Reflectance = desc.Reflectance,
+					Material = desc.Material,
+				}
+			end
+			pcall(function()
+				if desc.Material == Enum.Material.Concrete or desc.Material == Enum.Material.Asphalt or desc.Material == Enum.Material.Slate or desc.Material == Enum.Material.Plastic then
+					desc.Material = Enum.Material.SmoothPlastic
+				end
+				desc.Reflectance = State.WetMapReflectance
+			end)
+		end
+	end
+end
+
+-- Реалистичная живая 3D-вода Океана FTAP и Хождение по воде
+-- module-level state
+local SavedOceanCollide = {}
+
+local function applyNonSwimmableWater()
+	local mapFolder = Workspace:FindFirstChild("Map")
+	local tweened = mapFolder and mapFolder:FindFirstChild("AlwaysHereTweenedObjects")
+	local ocean = tweened and tweened:FindFirstChild("Ocean")
+
+	if not State.NonSwimmableWater or not ocean then
+		for part, origCollide in pairs(SavedOceanCollide) do
+			if part and part.Parent then
+				pcall(function()
+					part.CanCollide = origCollide
+				end)
+			end
+		end
+		table.clear(SavedOceanCollide)
+		return
+	end
+
+	for _, desc in ipairs(ocean:GetDescendants()) do
+		if not desc:IsA("BasePart") or string.find(desc.Name, "^_Endoris_") then
+			continue
+		end
+		if SavedOceanCollide[desc] == nil then
+			SavedOceanCollide[desc] = desc.CanCollide
+		end
+		pcall(function()
+			desc.CanCollide = true
+		end)
+	end
+end
+
+local function syncTerrainWaterProps()
+	local tr = Workspace:FindFirstChildOfClass("Terrain")
+	if not tr then
+		return
+	end
+	if State.DynamicWaterEnabled then
+		pcall(function()
+			tr.WaterWaveSize = State.WaterWaveSize
+			tr.WaterWaveSpeed = State.WaterWaveSpeed
+			tr.WaterTransparency = State.WaterTransparency
+			tr.WaterColor = State.WaterColor
+			tr.WaterReflectance = 1
+		end)
+	else
+		pcall(function()
+			tr.WaterWaveSize = OriginalTerrainWater.WaterWaveSize
+			tr.WaterWaveSpeed = OriginalTerrainWater.WaterWaveSpeed
+			tr.WaterTransparency = OriginalTerrainWater.WaterTransparency
+			tr.WaterColor = OriginalTerrainWater.WaterColor
+			tr.WaterReflectance = OriginalTerrainWater.WaterReflectance
+		end)
+	end
+end
+
+-- module-level state
+local DynamicWaterBeams = {}
+
+local function applyDynamicTerrainWater()
+	if not State.DynamicWaterEnabled then
+		for i = 1, #DynamicWaterBeams do
+			local entry = DynamicWaterBeams[i]
+			if entry then
+				safeDestroy(entry.Beam)
+				safeDestroy(entry.Att0)
+				safeDestroy(entry.Att1)
+			end
+		end
+		table.clear(DynamicWaterBeams)
+		syncTerrainWaterProps()
+		return
+	end
+
+	local colorSeq = ColorSequence.new(State.WaterColor)
+	local baseTrans = math.clamp(State.WaterTransparency, 0, 1)
+	local midTrans = math.clamp(baseTrans - 0.15, 0, 1)
+	local transSeq = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, baseTrans),
+		NumberSequenceKeypoint.new(0.5, midTrans),
+		NumberSequenceKeypoint.new(1, baseTrans),
+	})
+	local texSpeed = math.clamp(State.WaterWaveSpeed * 0.15, 0.2, 3)
+
+	if #DynamicWaterBeams > 0 then
+		local aliveCount = 0
+		for i = 1, #DynamicWaterBeams do
+			local entry = DynamicWaterBeams[i]
+			if not entry or not entry.Beam or not entry.Beam.Parent then
+				continue
+			end
+			entry.Beam.Color = colorSeq
+			entry.Beam.Transparency = transSeq
+			entry.Beam.TextureSpeed = texSpeed
+			aliveCount += 1
+		end
+		if aliveCount > 0 then
+			syncTerrainWaterProps()
+			return
+		end
+		table.clear(DynamicWaterBeams)
+	end
+
+	local mapFolder = Workspace:FindFirstChild("Map")
+	local tweened = mapFolder and mapFolder:FindFirstChild("AlwaysHereTweenedObjects")
+	local ocean = tweened and tweened:FindFirstChild("Ocean")
+	local objFolder = ocean and ocean:FindFirstChild("Object")
+	local model = objFolder and objFolder:FindFirstChild("ObjectModel")
+	if not model then
+		syncTerrainWaterProps()
+		return
+	end
+
+	local beamCount = 0
+	for _, part in ipairs(model:GetDescendants()) do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		if beamCount >= 24 then
+			break
+		end
+
+		local halfY = part.Size.Y * 0.5
+		local halfZ = part.Size.Z * 0.5
+
+		local att0 = Instance.new("Attachment")
+		att0.Name = "_Endoris_WaterWaveAtt0"
+		att0.Position = Vector3.new(0, halfY + 0.08, -halfZ)
+		att0.Parent = part
+
+		local att1 = Instance.new("Attachment")
+		att1.Name = "_Endoris_WaterWaveAtt1"
+		att1.Position = Vector3.new(0, halfY + 0.08, halfZ)
+		att1.Parent = part
+
+		local beam = Instance.new("Beam")
+		beam.Name = "_Endoris_WaterWaveBeam"
+		beam.Attachment0 = att0
+		beam.Attachment1 = att1
+		beam.Width0 = math.clamp(part.Size.X, 2, 60)
+		beam.Width1 = math.clamp(part.Size.X, 2, 60)
+		beam.Texture = "rbxassetid://243660364"
+		beam.TextureSpeed = texSpeed
+		beam.TextureLength = 4
+		beam.LightEmission = 0.6
+		beam.FaceCamera = true
+		beam.Color = colorSeq
+		beam.Transparency = transSeq
+		beam.Parent = part
+
+		beamCount += 1
+		DynamicWaterBeams[beamCount] = {
+			Beam = trackInst(beam),
+			Att0 = trackInst(att0),
+			Att1 = trackInst(att1),
+		}
+	end
+
+	syncTerrainWaterProps()
+end
+
+-- ============================================================================
+-- 8. МОДУЛЬ КАСТОМИЗАЦИИ ЛУЧА ГРАБА FTAP (GRAB BEAM SUITE)
+-- ============================================================================
+local GRAB_SKIN_TEXTURES = {
+	["Default"] = "rbxassetid://103833941356941",
+	["Gamepass"] = "rbxassetid://90641888604848",
+	["Wave"] = "rbxassetid://133861607819149",
+	["Fire"] = "rbxassetid://91741727165537",
+	["Chain"] = "rbxassetid://81358145120405",
+	["Pyramid"] = "rbxassetid://135934660517255",
+	["Dots"] = "rbxassetid://9169659357",
+	["Audio Visualizer"] = "rbxassetid://81588563590679",
+	["No Texture (Чистый неон)"] = "",
+}
+
+local ActiveGrabFX = {
+	Model = nil,
+	Beam = nil,
+	OrigBeamProps = nil,
+	GrabPart = nil,
+	DragPart = nil,
+	Orb = nil,
+	Light = nil,
+	SparkEmitter = nil,
+	TargetHL = nil,
+	LinksFolder = nil,
+	Links = {},
+	SnapConn = nil,
+	WasGrabActive = false,
+	LastSnapPos = nil,
+}
+
+local function spawnGrabSnapBurst(burstPos)
+	if not State.GrabSnapBurst or not burstPos then
+		return
+	end
+
+	local burstCol = State.GrabRainbow and Color3.fromHSV((tick() * 0.25 * State.GrabRainbowSpeed) % 1, 0.88, 1) or State.GrabColor1
+
+	local sphere = Instance.new("Part")
+	sphere.Name = "_Endoris_GrabSnapSphere"
+	sphere.Shape = Enum.PartType.Ball
+	sphere.Material = Enum.Material.Neon
+	sphere.Color = burstCol
+	sphere.Anchored = true
+	sphere.CanCollide = false
+	sphere.CanTouch = false
+	sphere.CanQuery = false
+	sphere.Massless = true
+	sphere.CastShadow = false
+	sphere.Transparency = 0.05
+	sphere.Size = Vector3.new(0.5, 0.5, 0.5)
+	sphere.CFrame = CFrame.new(burstPos)
+	sphere.Parent = Workspace
+
+	TweenService:Create(sphere, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(2.5, 2.5, 2.5),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(sphere, 0.25)
+
+	local emitterHost = Instance.new("Part")
+	emitterHost.Name = "_Endoris_GrabSnapHost"
+	emitterHost.Anchored = true
+	emitterHost.CanCollide = false
+	emitterHost.CanTouch = false
+	emitterHost.CanQuery = false
+	emitterHost.Massless = true
+	emitterHost.CastShadow = false
+	emitterHost.Transparency = 1
+	emitterHost.Size = Vector3.new(0.2, 0.2, 0.2)
+	emitterHost.CFrame = CFrame.new(burstPos)
+	emitterHost.Parent = Workspace
+
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "_Endoris_GrabSnapSparks"
+	emitter.Texture = "rbxassetid://243098098"
+	emitter.Rate = 0
+	emitter.Color = ColorSequence.new(burstCol, State.GrabColor2)
+	emitter.LightEmission = 1
+	emitter.Lifetime = NumberRange.new(0.28, 0.6)
+	emitter.Speed = NumberRange.new(12, 26)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Drag = 4
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.34),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Parent = emitterHost
+
+	pcall(function()
+		emitter:Emit(20)
+	end)
+	Debris:AddItem(emitter.Parent, 1)
+end
+
+local function clearGrabFX(restoreBeam, suppressBurst)
+	if not suppressBurst and ActiveGrabFX.WasGrabActive and ActiveGrabFX.LastSnapPos then
+		local snapPos = ActiveGrabFX.LastSnapPos
+		ActiveGrabFX.WasGrabActive = false
+		ActiveGrabFX.LastSnapPos = nil
+		spawnGrabSnapBurst(snapPos)
+	else
+		ActiveGrabFX.WasGrabActive = false
+		ActiveGrabFX.LastSnapPos = nil
+	end
+
+	if ActiveGrabFX.SnapConn then
+		pcall(function()
+			ActiveGrabFX.SnapConn:Disconnect()
+		end)
+		ActiveGrabFX.SnapConn = nil
+	end
+
+	if restoreBeam and ActiveGrabFX.Beam and ActiveGrabFX.Beam.Parent and ActiveGrabFX.OrigBeamProps then
+		local orig = ActiveGrabFX.OrigBeamProps
+		pcall(function()
+			ActiveGrabFX.Beam.Color = orig.Color
+			ActiveGrabFX.Beam.Width0 = orig.Width0
+			ActiveGrabFX.Beam.Width1 = orig.Width1
+			ActiveGrabFX.Beam.Texture = orig.Texture
+			ActiveGrabFX.Beam.TextureSpeed = orig.TextureSpeed
+			ActiveGrabFX.Beam.CurveSize0 = orig.CurveSize0
+			ActiveGrabFX.Beam.CurveSize1 = orig.CurveSize1
+			ActiveGrabFX.Beam.LightEmission = orig.LightEmission
+			ActiveGrabFX.Beam.Transparency = orig.Transparency
+			if orig.Attachment0 then
+				ActiveGrabFX.Beam.Attachment0 = orig.Attachment0
+			end
+		end)
+	end
+	safeDestroy(ActiveGrabFX.Orb)
+	safeDestroy(ActiveGrabFX.Light)
+	safeDestroy(ActiveGrabFX.SparkEmitter)
+	safeDestroy(ActiveGrabFX.TargetHL)
+	safeDestroy(ActiveGrabFX.LinksFolder)
+	ActiveGrabFX.Orb = nil
+	ActiveGrabFX.Light = nil
+	ActiveGrabFX.SparkEmitter = nil
+	ActiveGrabFX.TargetHL = nil
+	ActiveGrabFX.LinksFolder = nil
+	ActiveGrabFX.Links = {}
+end
+
+local function pushServerLineGradient(c1, c2)
+	if not State.GrabSyncServer then
+		return
+	end
+	pcall(function()
+		local dataEvents = ReplicatedStorage:FindFirstChild("DataEvents")
+		local ev = dataEvents and dataEvents:FindFirstChild("UpdateLineColorsEvent")
+		if ev and ev:IsA("RemoteEvent") then
+			local kps = {}
+			for i = 0, 8 do
+				local t = i / 8
+				table.insert(kps, ColorSequenceKeypoint.new(t, c1:Lerp(c2, t)))
+			end
+			ev:FireServer(ColorSequence.new(kps))
+		end
+	end)
+end
+
+local function getHandAttachment(char)
+	if not char then
+		return nil
+	end
+	local wantLeft = (State.GrabHandSide == "Левая рука")
+	local limb = nil
+	if wantLeft then
+		limb = char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm")
+	else
+		limb = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	end
+	if not limb or not limb:IsA("BasePart") then
+		return nil
+	end
+	local att = limb:FindFirstChild("_Endoris_HandBeamAtt")
+	if not att then
+		att = Instance.new("Attachment")
+		att.Name = "_Endoris_HandBeamAtt"
+		att.Position = Vector3.new(0, -0.85, 0)
+		att.Parent = limb
+		trackInst(att)
+	end
+	return att
+end
+
+local function bindGrabPartsModel(model)
+	if not model or model.Name ~= "GrabParts" then
+		return
+	end
+	clearGrabFX(false, true)
+
+	task.spawn(function()
+		local beamPart = model:WaitForChild("BeamPart", 3)
+		local grabPart = model:WaitForChild("GrabPart", 3)
+		local dragPart = model:FindFirstChild("DragPart")
+		local grabBeam = beamPart and (beamPart:FindFirstChild("GrabBeam") or beamPart:FindFirstChildWhichIsA("Beam"))
+
+		ActiveGrabFX.Model = model
+		ActiveGrabFX.Beam = grabBeam
+		ActiveGrabFX.GrabPart = grabPart
+		ActiveGrabFX.DragPart = dragPart
+		ActiveGrabFX.WasGrabActive = (grabBeam ~= nil or grabPart ~= nil)
+		if grabBeam and grabBeam.Attachment1 then
+			pcall(function()
+				ActiveGrabFX.LastSnapPos = grabBeam.Attachment1.WorldPosition
+			end)
+		elseif grabPart then
+			ActiveGrabFX.LastSnapPos = grabPart.Position
+		end
+
+		if grabBeam then
+			pcall(function()
+				ActiveGrabFX.OrigBeamProps = {
+					Color = grabBeam.Color,
+					Width0 = grabBeam.Width0,
+					Width1 = grabBeam.Width1,
+					Texture = grabBeam.Texture,
+					TextureSpeed = grabBeam.TextureSpeed,
+					CurveSize0 = grabBeam.CurveSize0,
+					CurveSize1 = grabBeam.CurveSize1,
+					LightEmission = grabBeam.LightEmission,
+					Transparency = grabBeam.Transparency,
+					Attachment0 = grabBeam.Attachment0,
+				}
+			end)
+
+			pcall(function()
+				local sig = grabBeam:GetPropertyChangedSignal("Attachment1")
+				if sig then
+					ActiveGrabFX.SnapConn = trackConn(sig:Connect(function()
+						if grabBeam.Attachment1 ~= nil then
+							ActiveGrabFX.WasGrabActive = true
+							pcall(function()
+								ActiveGrabFX.LastSnapPos = grabBeam.Attachment1.WorldPosition
+							end)
+						elseif ActiveGrabFX.WasGrabActive and ActiveGrabFX.LastSnapPos then
+							local snapPos = ActiveGrabFX.LastSnapPos
+							ActiveGrabFX.WasGrabActive = false
+							ActiveGrabFX.LastSnapPos = nil
+							spawnGrabSnapBurst(snapPos)
+						end
+					end))
+				end
+			end)
+		end
+
+		if not State.GrabEnabled then
+			return
+		end
+
+		if State.GrabSyncServer then
+			pushServerLineGradient(State.GrabColor1, State.GrabColor2)
+		end
+
+		-- Звуки граба
+		if grabPart then
+			pcall(function()
+				local attachSnd = grabPart:FindFirstChild("AttachSound")
+				local beamSnd = grabPart:FindFirstChild("BeamSound")
+				local attachSnd1 = grabPart:FindFirstChild("AttachSound1")
+				local beamSnd1 = grabPart:FindFirstChild("BeamSound1")
+				if State.GrabSoundMode == "Без звука" then
+					if attachSnd and attachSnd:IsA("Sound") then attachSnd.Volume = 0 end
+					if beamSnd and beamSnd:IsA("Sound") then beamSnd.Volume = 0 end
+				elseif State.GrabSoundMode == "Старый (Old FTAP)" then
+					if attachSnd and attachSnd1 then
+						attachSnd.Name = "AttachSound2"
+						attachSnd1.Name = "AttachSound"
+					end
+					if beamSnd and beamSnd1 then
+						beamSnd.Name = "BeamSound2"
+						beamSnd1.Name = "BeamSound"
+					end
+				end
+			end)
+		end
+
+		-- Привязка луча к руке
+		if State.GrabHandView and grabBeam then
+			local handAtt = getHandAttachment(LocalPlayer.Character)
+			if handAtt then
+				pcall(function()
+					grabBeam.Attachment0 = handAtt
+				end)
+			end
+		end
+
+		-- Сфера и свет в точке захвата
+		if grabPart and State.GrabOrb then
+			local orb = Instance.new("Part")
+			orb.Name = "_Endoris_GrabOrb"
+			orb.Shape = Enum.PartType.Ball
+			orb.Material = Enum.Material.Neon
+			orb.Size = Vector3.new(State.GrabOrbSize, State.GrabOrbSize, State.GrabOrbSize)
+			orb.Color = State.GrabColor1
+			orb.Transparency = 0.25
+			orb.Anchored = true
+			orb.CanCollide = false
+			orb.CanTouch = false
+			orb.CanQuery = false
+			orb.Massless = true
+			orb.CastShadow = false
+			orb.CFrame = grabPart.CFrame
+			orb.Parent = Workspace
+			ActiveGrabFX.Orb = trackInst(orb)
+
+			if State.GrabPointLight then
+				local pl = Instance.new("PointLight")
+				pl.Name = "_Endoris_GrabLight"
+				pl.Color = State.GrabColor1
+				pl.Brightness = 2.2
+				pl.Range = 14
+				pl.Shadows = false
+				pl.Parent = orb
+				ActiveGrabFX.Light = pl
+			end
+		end
+
+		if grabPart and State.GrabSparks then
+			local pe = Instance.new("ParticleEmitter")
+			pe.Name = "_Endoris_GrabSparks"
+			pe.Texture = "rbxassetid://243098098"
+			pe.Rate = 32
+			pe.Speed = NumberRange.new(3, 8)
+			pe.Lifetime = NumberRange.new(0.35, 0.75)
+			pe.SpreadAngle = Vector2.new(180, 180)
+			pe.LightEmission = 1
+			pe.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.26),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			pe.Color = ColorSequence.new(State.GrabColor1, State.GrabColor2)
+			pe.Parent = grabPart
+			ActiveGrabFX.SparkEmitter = trackInst(pe)
+		end
+
+		if State.Grab3DEffect then
+			local folder = Instance.new("Folder")
+			folder.Name = "_Endoris_GrabLinks"
+			folder.Parent = Workspace
+			ActiveGrabFX.LinksFolder = trackInst(folder)
+			for i = 1, 10 do
+				local link = Instance.new("Part")
+				link.Name = "_Endoris_Link" .. i
+				link.Anchored = true
+				link.CanCollide = false
+				link.CanTouch = false
+				link.CanQuery = false
+				link.Massless = true
+				link.CastShadow = false
+				link.Material = Enum.Material.Neon
+				link.Transparency = 0.2
+				link.Size = Vector3.new(0.18, 0.85, 0.85)
+				local mesh = Instance.new("SpecialMesh")
+				mesh.MeshType = Enum.MeshType.Sphere
+				mesh.Scale = Vector3.new(0.28, 1, 1)
+				mesh.Parent = link
+				link.Parent = folder
+				table.insert(ActiveGrabFX.Links, link)
+			end
+		end
+	end)
+end
+
+trackConn(Workspace.ChildAdded:Connect(function(child)
+	if child.Name == "GrabParts" then
+		bindGrabPartsModel(child)
+	end
+end))
+
+trackConn(Workspace.ChildRemoved:Connect(function(child)
+	if child == ActiveGrabFX.Model or child.Name == "GrabParts" then
+		clearGrabFX()
+		ActiveGrabFX.Model = nil
+		ActiveGrabFX.Beam = nil
+		ActiveGrabFX.GrabPart = nil
+		ActiveGrabFX.DragPart = nil
+	end
+end))
+
+if Workspace:FindFirstChild("GrabParts") then
+	bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
+end
+
+local function stepGrabVisuals(now)
+	if ActiveGrabFX.Beam and ActiveGrabFX.Beam.Parent and ActiveGrabFX.Beam.Attachment1 then
+		pcall(function()
+			ActiveGrabFX.LastSnapPos = ActiveGrabFX.Beam.Attachment1.WorldPosition
+			ActiveGrabFX.WasGrabActive = true
+		end)
+	elseif ActiveGrabFX.GrabPart and ActiveGrabFX.GrabPart.Parent then
+		ActiveGrabFX.LastSnapPos = ActiveGrabFX.GrabPart.Position
+		ActiveGrabFX.WasGrabActive = true
+	end
+
+	if not State.GrabEnabled then
+		return
+	end
+	local model = ActiveGrabFX.Model
+	if not model or not model.Parent then
+		local existing = Workspace:FindFirstChild("GrabParts")
+		if existing then
+			bindGrabPartsModel(existing)
+		end
+		return
+	end
+
+	local c1 = State.GrabColor1
+	local c2 = State.GrabColor2
+	if State.GrabRainbow then
+		local h1 = (now * 0.25 * State.GrabRainbowSpeed) % 1
+		local h2 = (h1 + 0.18) % 1
+		c1 = Color3.fromHSV(h1, 0.88, 1)
+		c2 = Color3.fromHSV(h2, 0.88, 1)
+	end
+
+	local beam = ActiveGrabFX.Beam
+	if beam and beam.Parent then
+		pcall(function()
+			beam.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, c1),
+				ColorSequenceKeypoint.new(1, c2),
+			})
+			beam.Width0 = State.GrabWidth
+			beam.Width1 = State.GrabWidth * 0.85
+			beam.Texture = GRAB_SKIN_TEXTURES[State.GrabSkin] or GRAB_SKIN_TEXTURES["Default"]
+			beam.TextureSpeed = State.GrabTextureSpeed
+			beam.CurveSize0 = State.GrabCurve
+			beam.CurveSize1 = -State.GrabCurve
+			beam.LightEmission = State.GrabLightEmission
+			beam.Transparency = NumberSequence.new(State.GrabTransparency)
+			beam.FaceCamera = true
+		end)
+	end
+
+	local gp = ActiveGrabFX.GrabPart
+	if gp and gp.Parent then
+		if ActiveGrabFX.Orb and ActiveGrabFX.Orb.Parent then
+			local pulse = 1 + math.sin(now * 5) * 0.12
+			local sz = State.GrabOrbSize * pulse
+			ActiveGrabFX.Orb.Size = Vector3.new(sz, sz, sz)
+			ActiveGrabFX.Orb.CFrame = gp.CFrame
+			ActiveGrabFX.Orb.Color = c1
+			if ActiveGrabFX.Light then
+				ActiveGrabFX.Light.Color = c1
+			end
+		end
+		if ActiveGrabFX.SparkEmitter then
+			ActiveGrabFX.SparkEmitter.Color = ColorSequence.new(c1, c2)
+		end
+
+		if State.GrabTargetHighlight then
+			local targetAdornee = nil
+			pcall(function()
+				local weld = gp:FindFirstChildWhichIsA("WeldConstraint") or gp:FindFirstChildWhichIsA("JointInstance")
+				local hitPart = weld and ((weld.Part0 == gp and weld.Part1) or weld.Part0) or nil
+				if hitPart and hitPart.Parent and hitPart.Parent ~= Workspace and hitPart.Parent.Name ~= "Map" then
+					targetAdornee = hitPart.Parent:IsA("Model") and hitPart.Parent or hitPart
+				elseif hitPart then
+					targetAdornee = hitPart
+				end
+			end)
+			if targetAdornee then
+				if not ActiveGrabFX.TargetHL or not ActiveGrabFX.TargetHL.Parent then
+					local hl = Instance.new("Highlight")
+					hl.Name = "_Endoris_GrabTargetHL"
+					hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+					hl.Parent = AdornFolder
+					ActiveGrabFX.TargetHL = trackInst(hl)
+				end
+				ActiveGrabFX.TargetHL.Adornee = targetAdornee
+				ActiveGrabFX.TargetHL.FillColor = c1
+				ActiveGrabFX.TargetHL.OutlineColor = c2
+				ActiveGrabFX.TargetHL.FillTransparency = 0.62
+				ActiveGrabFX.TargetHL.OutlineTransparency = 0.05
+			end
+		elseif ActiveGrabFX.TargetHL then
+			safeDestroy(ActiveGrabFX.TargetHL)
+			ActiveGrabFX.TargetHL = nil
+		end
+	end
+
+	if State.Grab3DEffect and #ActiveGrabFX.Links > 0 and beam and beam.Attachment0 and beam.Attachment1 then
+		local p0 = beam.Attachment0.WorldPosition
+		local p1 = beam.Attachment1.WorldPosition
+		local delta = p1 - p0
+		local dist = delta.Magnitude
+		if dist > 0.2 then
+			local dir = delta.Unit
+			local baseCF = CFrame.lookAt(p0, p1)
+			local count = #ActiveGrabFX.Links
+			for i, link in ipairs(ActiveGrabFX.Links) do
+				local t = (i - 0.5) / count
+				local pos = p0:Lerp(p1, t)
+				local col = c1:Lerp(c2, t)
+				link.Color = col
+
+				if State.Grab3DStyle == "Цепь (3D Chain)" then
+					local r = math.clamp(State.GrabWidth * 1.4, 0.3, 1.4)
+					link.Size = Vector3.new(r * 0.35, r * 2, r * 2)
+					local look = CFrame.lookAt(pos, pos + dir)
+					if i % 2 == 0 then
+						link.CFrame = look * CFrame.Angles(0, 0, math.rad(90))
+					else
+						link.CFrame = look * CFrame.Angles(math.rad(90), 0, 0)
+					end
+				elseif State.Grab3DStyle == "Двойная спираль (DNA Helix)" then
+					local angle = now * 5 + t * math.pi * 4
+					local side = (i % 2 == 0) and 1 or -1
+					local radius = math.clamp(State.GrabWidth * 1.6, 0.35, 1.5)
+					local offset = (baseCF.RightVector * math.cos(angle) + baseCF.UpVector * math.sin(angle)) * (radius * side)
+					link.Size = Vector3.new(0.26, 0.26, 0.26)
+					link.CFrame = CFrame.new(pos + offset)
+				else
+					-- Энергетические кольца
+					local wave = 0.75 + 0.35 * math.sin(now * 6 - i * 0.7)
+					local r = math.clamp(State.GrabWidth * 2.1, 0.45, 2.0) * wave
+					link.Size = Vector3.new(0.12, r, r)
+					link.CFrame = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, math.rad(90), 0)
+				end
+			end
+		end
+	end
+end
+
+-- ============================================================================
+-- 9. МОДУЛЬ КОСМЕТИКИ ПЕРСОНАЖА (WINGS, HALO, HAT, ORBS, AURA, TRAILS, CHAMS)
+-- ============================================================================
+local CosmeticObjects = {
+	Folder = nil,
+	WingsLeft = {},
+	WingsRight = {},
+	HaloParts = {},
+	ChinaHat = nil,
+	Orbs = {},
+	AuraEmitter = nil,
+	Trails = {},
+	SavedSelfParts = {},
+	JumpConn = nil,
+}
+
+local function makeCosmeticPart(name, parent)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.Massless = true
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+local function restoreSelfChams()
+	for part, orig in pairs(CosmeticObjects.SavedSelfParts) do
+		if part and part.Parent then
+			pcall(function()
+				part.Material = orig.Material
+				part.Color = orig.Color
+				part.Transparency = orig.Transparency
+			end)
+		end
+	end
+	CosmeticObjects.SavedSelfParts = {}
+end
+
+local function applySelfChams()
+	local char = LocalPlayer.Character
+	if not State.SelfChamsEnabled or not char then
+		restoreSelfChams()
+		return
+	end
+
+	local mat = Enum.Material[State.SelfChamsMaterial] or Enum.Material.ForceField
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and not string.find(d.Name, "^_Endoris_") then
+			if not CosmeticObjects.SavedSelfParts[d] then
+				CosmeticObjects.SavedSelfParts[d] = {
+					Material = d.Material,
+					Color = d.Color,
+					Transparency = d.Transparency,
+				}
+			end
+			if d.Transparency < 0.98 then
+				d.Material = mat
+				d.Color = State.CosmeticColor1
+				d.Transparency = State.SelfChamsTransparency
+			end
+		end
+	end
+end
+
+local function rebuildCosmetics()
+	safeDestroy(CosmeticObjects.Folder)
+	safeDestroy(CosmeticObjects.AuraEmitter)
+	for _, t in ipairs(CosmeticObjects.Trails) do
+		safeDestroy(t)
+	end
+	CosmeticObjects.Folder = nil
+	CosmeticObjects.WingsLeft = {}
+	CosmeticObjects.WingsRight = {}
+	CosmeticObjects.HaloParts = {}
+	CosmeticObjects.ChinaHat = nil
+	CosmeticObjects.Orbs = {}
+	CosmeticObjects.AuraEmitter = nil
+	CosmeticObjects.Trails = {}
+
+	local char = LocalPlayer.Character
+	if not char then
+		return
+	end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	local head = char:FindFirstChild("Head")
+	if not hrp then
+		return
+	end
+
+	local needFolder = State.WingsEnabled or State.HaloEnabled or State.ChinaHatEnabled or State.OrbsEnabled
+	if needFolder then
+		local folder = Instance.new("Folder")
+		folder.Name = "_Endoris_Cosmetics"
+		folder.Parent = Workspace
+		CosmeticObjects.Folder = trackInst(folder)
+
+		-- Крылья
+		if State.WingsEnabled then
+			local feathers = 6
+			for side = -1, 1, 2 do
+				local list = (side == -1) and CosmeticObjects.WingsLeft or CosmeticObjects.WingsRight
+				for i = 1, feathers do
+					local f = makeCosmeticPart("_Endoris_WingFeather", folder)
+					f.Transparency = 0.12 + i * 0.04
+					local mesh = Instance.new("SpecialMesh")
+					if State.WingsStyle == "Бабочка (Butterfly)" then
+						mesh.MeshType = Enum.MeshType.Sphere
+					else
+						mesh.MeshType = Enum.MeshType.Brick
+					end
+					mesh.Parent = f
+					table.insert(list, f)
+				end
+			end
+		end
+
+		-- Нимб
+		if State.HaloEnabled then
+			local segments = 16
+			for i = 1, segments do
+				local seg = makeCosmeticPart("_Endoris_HaloSeg", folder)
+				seg.Size = Vector3.new(0.12, 0.12, 0.34)
+				seg.Transparency = 0.1
+				table.insert(CosmeticObjects.HaloParts, seg)
+			end
+			if State.HaloStyle == "Двойной нимб" or State.HaloStyle == "Звёздная корона" then
+				for i = 1, 8 do
+					local gem = makeCosmeticPart("_Endoris_HaloGem", folder)
+					gem.Size = Vector3.new(0.18, 0.32, 0.18)
+					gem.Transparency = 0.05
+					table.insert(CosmeticObjects.HaloParts, gem)
+				end
+			end
+		end
+
+		-- China Hat
+		if State.ChinaHatEnabled and head then
+			local hat = makeCosmeticPart("_Endoris_ChinaHat", folder)
+			hat.Size = Vector3.new(1, 1, 1)
+			hat.Transparency = State.ChinaHatTransparency
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshId = "rbxassetid://1033714"
+			mesh.Scale = Vector3.new(2.4, 1.55, 2.4) * State.ChinaHatSize
+			mesh.Parent = hat
+			CosmeticObjects.ChinaHat = hat
+		end
+
+		-- Орбитальные сферы
+		if State.OrbsEnabled then
+			for i = 1, State.OrbsCount do
+				local orb = makeCosmeticPart("_Endoris_Orb", folder)
+				orb.Shape = Enum.PartType.Ball
+				orb.Size = Vector3.new(0.42, 0.42, 0.42)
+				orb.Transparency = 0.1
+
+				local a0 = Instance.new("Attachment")
+				a0.Position = Vector3.new(0, 0.18, 0)
+				a0.Parent = orb
+				local a1 = Instance.new("Attachment")
+				a1.Position = Vector3.new(0, -0.18, 0)
+				a1.Parent = orb
+				local tr = Instance.new("Trail")
+				tr.Attachment0 = a0
+				tr.Attachment1 = a1
+				tr.Lifetime = 0.45
+				tr.LightEmission = 1
+				tr.FaceCamera = true
+				tr.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.15),
+					NumberSequenceKeypoint.new(1, 1),
+				})
+				tr.Parent = orb
+				table.insert(CosmeticObjects.Orbs, { Part = orb, Trail = tr })
+			end
+		end
+	end
+
+	-- Аура частиц на персонаже
+	if State.AuraEnabled then
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "_Endoris_CharAura"
+		local auraTextures = {
+			["Космические искры"] = "rbxassetid://243098098",
+			["Лепестки сакуры"] = "rbxassetid://6060542021",
+			["Теневое пламя"] = "rbxassetid://241876428",
+			["Электричество"] = "rbxassetid://243098098",
+			["Сердечки"] = "rbxassetid://6060542021",
+		}
+		pe.Texture = auraTextures[State.AuraStyle] or "rbxassetid://243098098"
+		pe.Rate = 28
+		pe.Lifetime = NumberRange.new(1.1, 2.0)
+		pe.Speed = NumberRange.new(2, 5)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.LightEmission = (State.AuraStyle == "Теневое пламя") and 0.15 or 1
+		pe.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(0.4, 0.45),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		pe.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.2),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		pe.Acceleration = Vector3.new(0, 3.5, 0)
+		pe.Color = ColorSequence.new(State.CosmeticColor1, State.CosmeticColor2)
+		pe.Parent = hrp
+		CosmeticObjects.AuraEmitter = trackInst(pe)
+	end
+
+	-- Неоновые шлейфы (Trails)
+	if State.TrailsEnabled then
+		local limbs = {
+			char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm"),
+			char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm"),
+			hrp,
+		}
+		for _, limb in ipairs(limbs) do
+			if limb and limb:IsA("BasePart") then
+				local a0 = Instance.new("Attachment")
+				a0.Name = "_Endoris_TrailA0"
+				a0.Position = Vector3.new(0, 0.45, 0)
+				a0.Parent = limb
+				local a1 = Instance.new("Attachment")
+				a1.Name = "_Endoris_TrailA1"
+				a1.Position = Vector3.new(0, -0.45, 0)
+				a1.Parent = limb
+				local tr = Instance.new("Trail")
+				tr.Name = "_Endoris_BodyTrail"
+				tr.Attachment0 = a0
+				tr.Attachment1 = a1
+				tr.Lifetime = State.TrailLifetime
+				tr.LightEmission = 1
+				tr.FaceCamera = true
+				tr.Color = ColorSequence.new(State.CosmeticColor1, State.CosmeticColor2)
+				tr.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.15),
+					NumberSequenceKeypoint.new(1, 1),
+				})
+				tr.Parent = limb
+				table.insert(CosmeticObjects.Trails, a0)
+				table.insert(CosmeticObjects.Trails, a1)
+				table.insert(CosmeticObjects.Trails, tr)
+			end
+		end
+	end
+
+	applySelfChams()
+end
+
+local function spawnJumpShockwave(position, color)
+	if not State.JumpWaveEnabled then
+		return
+	end
+	local ring = makeCosmeticPart("_Endoris_JumpWave", Workspace)
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Color = color
+	ring.Size = Vector3.new(0.12, 1.2, 1.2)
+	ring.Transparency = 0.15
+	ring.CFrame = CFrame.new(position - Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, 0, math.rad(90))
+
+	local tw = TweenService:Create(ring, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.05, 12, 12),
+		Transparency = 1,
+	})
+	tw:Play()
+	Debris:AddItem(ring, 0.7)
+end
+
+-- module-level state (VisualEffects: Jump Rings & Ghost Trail)
+local LastJumpRingAt = 0
+local GhostSpawnAccum = 0
+local ActiveGhosts = {}
+
+local function spawnJumpRing(position)
+	if not State.JumpRingsEnabled then
+		return
+	end
+	local now = tick()
+	if now - LastJumpRingAt < 0.08 then
+		return
+	end
+	LastJumpRingAt = now
+
+	local col = State.CosmeticRainbow and Color3.fromHSV((now * 0.25) % 1, 0.85, 1) or State.RingColor
+	local thick = math.clamp(State.RingThickness, 0.02, 0.6)
+	local radius = math.clamp(State.RingRadius, 1.0, 20.0)
+
+	local ring = Instance.new("Part")
+	ring.Name = "_Endoris_JumpRing"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanTouch = false
+	ring.CanQuery = false
+	ring.Massless = true
+	ring.CastShadow = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = col
+	ring.Transparency = 0.08
+	ring.Size = Vector3.new(thick, 0.5, 0.5)
+	ring.CFrame = CFrame.new(position - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Parent = Workspace
+
+	TweenService:Create(ring, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(thick, radius, radius),
+		Transparency = 1,
+	}):Play()
+
+	Debris:AddItem(ring, 0.35)
+end
+
+local function stepGhostTrail(dt, now)
+	for i = #ActiveGhosts, 1, -1 do
+		local g = ActiveGhosts[i]
+		if not g or not g.Parent then
+			table.remove(ActiveGhosts, i)
+		end
+	end
+
+	if not State.GhostTrailEnabled then
+		GhostSpawnAccum = 0
+		return
+	end
+
+	GhostSpawnAccum += dt
+	if GhostSpawnAccum < 0.08 then
+		return
+	end
+
+	if #ActiveGhosts >= 5 then
+		return
+	end
+
+	local char = LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		return
+	end
+
+	local vel = Vector3.zero
+	pcall(function()
+		vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
+	end)
+	if vel.Magnitude <= 20 then
+		return
+	end
+	GhostSpawnAccum = 0
+
+	local ghost = Instance.new("Part")
+	ghost.Name = "_Endoris_GhostTrail"
+	ghost.Anchored = true
+	ghost.CanCollide = false
+	ghost.CanTouch = false
+	ghost.CanQuery = false
+	ghost.Massless = true
+	ghost.CastShadow = false
+	ghost.Material = Enum.Material.ForceField
+	ghost.Color = State.CosmeticRainbow and Color3.fromHSV(((now or tick()) * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
+	ghost.Transparency = 0.7
+	ghost.Size = hrp.Size
+	ghost.CFrame = hrp.CFrame
+	ghost.Parent = Workspace
+
+	table.insert(ActiveGhosts, ghost)
+
+	TweenService:Create(ghost, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Transparency = 1,
+	}):Play()
+
+	Debris:AddItem(ghost, 0.35)
+end
+
+local function bindCharacterEvents(char)
+	if not char then
+		return
+	end
+	if CosmeticObjects.JumpConn then
+		pcall(function()
+			CosmeticObjects.JumpConn:Disconnect()
+		end)
+		CosmeticObjects.JumpConn = nil
+	end
+	if CosmeticObjects.JumpingSignalConn then
+		pcall(function()
+			CosmeticObjects.JumpingSignalConn:Disconnect()
+		end)
+		CosmeticObjects.JumpingSignalConn = nil
+	end
+	if CosmeticObjects.LandedSignalConn then
+		pcall(function()
+			CosmeticObjects.LandedSignalConn:Disconnect()
+		end)
+		CosmeticObjects.LandedSignalConn = nil
+	end
+	task.spawn(function()
+		local hum = char:WaitForChild("Humanoid", 6)
+		local hrp = char:WaitForChild("HumanoidRootPart", 6)
+		if hum and hrp then
+			CosmeticObjects.JumpConn = trackConn(hum.StateChanged:Connect(function(_, newState)
+				if newState == Enum.HumanoidStateType.Jumping or newState == Enum.HumanoidStateType.Landed then
+					local col = State.CosmeticRainbow and Color3.fromHSV((tick() * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
+					spawnJumpShockwave(hrp.Position, col)
+					spawnJumpRing(hrp.Position)
+				end
+			end))
+			pcall(function()
+				if hum.Jumping then
+					CosmeticObjects.JumpingSignalConn = trackConn(hum.Jumping:Connect(function(isActive)
+						if isActive and hrp.Parent then
+							spawnJumpRing(hrp.Position)
+						end
+					end))
+				end
+			end)
+			pcall(function()
+				if hum.Landed then
+					CosmeticObjects.LandedSignalConn = trackConn(hum.Landed:Connect(function()
+						if hrp.Parent then
+							spawnJumpRing(hrp.Position)
+						end
+					end))
+				end
+			end)
+		end
+		task.wait(0.25)
+		rebuildCosmetics()
+	end)
+end
+
+trackConn(LocalPlayer.CharacterAdded:Connect(bindCharacterEvents))
+if LocalPlayer.Character then
+	bindCharacterEvents(LocalPlayer.Character)
+end
+
+local function stepCosmetics(now)
+	local char = LocalPlayer.Character
+	if not char then
+		return
+	end
+	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") or char:FindFirstChild("HumanoidRootPart")
+	local head = char:FindFirstChild("Head") or torso
+	if not torso then
+		return
+	end
+
+	local c1 = State.CosmeticColor1
+	local c2 = State.CosmeticColor2
+	if State.CosmeticRainbow then
+		local h = (now * 0.22) % 1
+		c1 = Color3.fromHSV(h, 0.85, 1)
+		c2 = Color3.fromHSV((h + 0.22) % 1, 0.85, 1)
+	end
+
+	-- Крылья
+	if State.WingsEnabled and #CosmeticObjects.WingsLeft > 0 then
+		local flap = math.sin(now * State.WingsSpeed * 2.2) * 24
+		local sc = State.WingsScale
+		for sideIdx = 1, 2 do
+			local s = (sideIdx == 1) and -1 or 1
+			local list = (sideIdx == 1) and CosmeticObjects.WingsLeft or CosmeticObjects.WingsRight
+			local count = #list
+			for i, feather in ipairs(list) do
+				if feather and feather.Parent then
+					local t = (i - 1) / math.max(1, count - 1)
+					local len = (2.2 - t * 0.85) * sc
+					local wid = ((State.WingsStyle == "Кибер-неон (Cyber)") and 0.14 or 0.28) * sc
+					feather.Size = Vector3.new(wid, len, 0.08 * sc)
+					if State.WingsStyle == "Демонические (Demon)" then
+						feather.Color = Color3.fromRGB(220, 35, 65):Lerp(Color3.fromRGB(45, 10, 25), t)
+					else
+						feather.Color = c1:Lerp(c2, t)
+					end
+					local spreadDeg = 18 + t * 52
+					local rootCF = torso.CFrame
+						* CFrame.new(s * 0.45 * sc, 0.55 - t * 0.35, 0.55)
+						* CFrame.Angles(0, math.rad(-s * (25 + flap)), math.rad(-s * spreadDeg))
+						* CFrame.new(s * (len * 0.45), 0, 0)
+					feather.CFrame = rootCF
+				end
+			end
+		end
+	end
+
+	-- Нимб
+	if State.HaloEnabled and head and #CosmeticObjects.HaloParts > 0 then
+		local hoverY = 1.65 + math.sin(now * 2.5) * 0.14
+		local centerCF = CFrame.new(head.Position + Vector3.new(0, hoverY, 0))
+			* CFrame.Angles(math.rad(8), now * 1.4, math.rad(6))
+		local radius = 1.05
+		for i = 1, math.min(16, #CosmeticObjects.HaloParts) do
+			local seg = CosmeticObjects.HaloParts[i]
+			if seg and seg.Parent then
+				local ang = ((i - 1) / 16) * math.pi * 2
+				local pos = centerCF * CFrame.new(math.cos(ang) * radius, 0, math.sin(ang) * radius)
+				seg.CFrame = CFrame.lookAt(pos.Position, (centerCF * CFrame.new(math.cos(ang + 0.2) * radius, 0, math.sin(ang + 0.2) * radius)).Position)
+				seg.Color = c1:Lerp(c2, (i - 1) / 16)
+			end
+		end
+		if #CosmeticObjects.HaloParts > 16 then
+			for idx = 17, #CosmeticObjects.HaloParts do
+				local gem = CosmeticObjects.HaloParts[idx]
+				if gem and gem.Parent then
+					local j = idx - 16
+					local ang = ((j - 1) / 8) * math.pi * 2 - now * 1.8
+					local r2 = (State.HaloStyle == "Двойной нимб") and 0.68 or 1.15
+					local yOff = (State.HaloStyle == "Звёздная корона") and 0.24 or 0
+					gem.CFrame = CFrame.new(head.Position + Vector3.new(math.cos(ang) * r2, hoverY + yOff, math.sin(ang) * r2))
+						* CFrame.Angles(0, -ang, math.rad(45))
+					gem.Color = c2
+				end
+			end
+		end
+	end
+
+	-- China Hat
+	if State.ChinaHatEnabled and head and CosmeticObjects.ChinaHat and CosmeticObjects.ChinaHat.Parent then
+		local hat = CosmeticObjects.ChinaHat
+		hat.CFrame = head.CFrame * CFrame.new(0, 1.08 * State.ChinaHatSize, 0)
+		hat.Color = c1
+		hat.Transparency = State.ChinaHatTransparency
+		local m = hat:FindFirstChildOfClass("SpecialMesh")
+		if m then
+			m.Scale = Vector3.new(2.4, 1.55, 2.4) * State.ChinaHatSize
+		end
+	end
+
+	-- Орбиты
+	if State.OrbsEnabled and #CosmeticObjects.Orbs > 0 then
+		local total = #CosmeticObjects.Orbs
+		for i, entry in ipairs(CosmeticObjects.Orbs) do
+			local orb = entry.Part
+			if orb and orb.Parent then
+				local ang = now * State.OrbsSpeed * 2.0 + ((i - 1) / total) * math.pi * 2
+				local r = 3.2
+				local yWave = math.sin(now * 2.8 + i * 1.3) * 1.4
+				orb.CFrame = CFrame.new(torso.Position + Vector3.new(math.cos(ang) * r, yWave, math.sin(ang) * r))
+				local col = c1:Lerp(c2, (i - 1) / math.max(1, total - 1))
+				orb.Color = col
+				if entry.Trail then
+					entry.Trail.Color = ColorSequence.new(col, c2)
+				end
+			end
+		end
+	end
+
+	-- Радужный цвет на ауре/трейлах/SelfChams
+	if State.CosmeticRainbow then
+		if CosmeticObjects.AuraEmitter then
+			CosmeticObjects.AuraEmitter.Color = ColorSequence.new(c1, c2)
+		end
+		for _, obj in ipairs(CosmeticObjects.Trails) do
+			if obj:IsA("Trail") then
+				obj.Color = ColorSequence.new(c1, c2)
+			end
+		end
+		if State.SelfChamsEnabled then
+			for part in pairs(CosmeticObjects.SavedSelfParts) do
+				if part and part.Parent and part.Transparency < 0.98 then
+					part.Color = c1
+				end
+			end
+		end
+	end
+end
+
+-- ============================================================================
+-- 10. МОДУЛЬ ПОДСВЕТКИ ИГРОКОВ И PCLD (CHAMS, NAMETAGS, PCLD SMOOTH)
+-- ============================================================================
+local PlayerVisuals = {}
+local FriendCache = {}
+local PCLDCache = {}
+local AdornFolder = Instance.new("Folder")
+AdornFolder.Name = "_Endoris_Adornments"
+AdornFolder.Parent = SafeGuiParent
+trackInst(AdornFolder)
+
+local function isPlayerFriend(plr)
+	if FriendCache[plr.UserId] ~= nil then
+		return FriendCache[plr.UserId]
+	end
+	FriendCache[plr.UserId] = false
+	task.spawn(function()
+		local ok, res = pcall(function()
+			if plr.IsFriendsWith then
+				return plr:IsFriendsWith(LocalPlayer.UserId)
+			end
+			return LocalPlayer:IsFriendsWith(plr.UserId)
+		end)
+		if ok then
+			FriendCache[plr.UserId] = (res == true)
+		end
+	end)
+	return FriendCache[plr.UserId]
+end
+
+local function clearPlayerVisual(plr)
+	local data = PlayerVisuals[plr]
+	if data then
+		safeDestroy(data.Highlight)
+		safeDestroy(data.Billboard)
+		PlayerVisuals[plr] = nil
+	end
+end
+
+local function clearAllPCLD()
+	for part, d in pairs(PCLDCache) do
+		safeDestroy(d.SmoothPart)
+		safeDestroy(d.Box)
+		safeDestroy(d.Highlight)
+		if part and part.Parent then
+			pcall(function()
+				part.Transparency = 1
+			end)
+		end
+	end
+	PCLDCache = {}
+end
+
+local function stepPlayerAndPCLDVisuals(now)
+	local rainbowCol = Color3.fromHSV((now * 0.2) % 1, 0.85, 1)
+	local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+
+	if not State.ChamsEnabled and not State.NametagsEnabled then
+		for plr in pairs(PlayerVisuals) do
+			clearPlayerVisual(plr)
+		end
+	else
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer then
+				local char = plr.Character
+				local hrp = char and char:FindFirstChild("HumanoidRootPart")
+				local head = char and char:FindFirstChild("Head")
+				if char and hrp then
+					local entry = PlayerVisuals[plr]
+					if not entry then
+						entry = {}
+						PlayerVisuals[plr] = entry
+					end
+
+					local isFriend = State.ChamsHighlightFriends and isPlayerFriend(plr)
+					local fillCol = isFriend and State.ChamsFriendColor or (State.ChamsRainbow and rainbowCol or State.ChamsFillColor)
+					local outCol = isFriend and State.ChamsFriendColor or State.ChamsOutlineColor
+
+					if State.ChamsEnabled then
+						if not entry.Highlight or not entry.Highlight.Parent then
+							local hl = Instance.new("Highlight")
+							hl.Name = "_Endoris_PlayerHL"
+							hl.Parent = AdornFolder
+							entry.Highlight = trackInst(hl)
+						end
+						entry.Highlight.Adornee = char
+						entry.Highlight.FillColor = fillCol
+						entry.Highlight.OutlineColor = outCol
+						entry.Highlight.FillTransparency = State.ChamsFillTrans
+						entry.Highlight.OutlineTransparency = State.ChamsOutlineTrans
+						entry.Highlight.DepthMode = State.ChamsAlwaysOnTop and Enum.HighlightDepthMode.AlwaysOnTop or Enum.HighlightDepthMode.Occluded
+					elseif entry.Highlight then
+						safeDestroy(entry.Highlight)
+						entry.Highlight = nil
+					end
+
+					if State.NametagsEnabled and head then
+						if not entry.Billboard or not entry.Billboard.Parent then
+							local bb = Instance.new("BillboardGui")
+							bb.Name = "_Endoris_Nametag"
+							bb.Size = UDim2.new(0, 170, 0, 34)
+							bb.StudsOffset = Vector3.new(0, 2.8, 0)
+							bb.AlwaysOnTop = true
+							bb.MaxDistance = 800
+							bb.Parent = AdornFolder
+
+							local lbl = Instance.new("TextLabel")
+							lbl.Name = "Title"
+							lbl.Size = UDim2.new(1, 0, 1, 0)
+							lbl.BackgroundTransparency = 1
+							lbl.Font = Enum.Font.GothamBold
+							lbl.TextSize = 13
+							lbl.TextStrokeTransparency = 0.35
+							lbl.TextColor3 = Color3.fromRGB(245, 246, 255)
+							lbl.Parent = bb
+
+							entry.Billboard = trackInst(bb)
+							entry.Label = lbl
+						end
+						entry.Billboard.Adornee = head
+						local dist = myRoot and math.floor((hrp.Position - myRoot.Position).Magnitude) or 0
+						local friendTag = isPlayerFriend(plr)
+						local nameStr = plr.Name .. " | " .. tostring(dist) .. "m"
+						if friendTag then
+							nameStr = nameStr .. " ★"
+						end
+						entry.Label.Text = nameStr
+						entry.Label.TextColor3 = friendTag and State.ChamsFriendColor or Color3.fromRGB(245, 246, 255)
+					elseif entry.Billboard then
+						safeDestroy(entry.Billboard)
+						entry.Billboard = nil
+						entry.Label = nil
+					end
+				else
+					clearPlayerVisual(plr)
+				end
+			end
+		end
+	end
+
+	-- PCLD (PlayerCharacterLocationDetector в FTAP)
+	if not State.PCLDEnabled then
+		if next(PCLDCache) ~= nil then
+			clearAllPCLD()
+		end
+	else
+		for _, obj in ipairs(Workspace:GetChildren()) do
+			if obj:IsA("BasePart") and obj.Name == "PlayerCharacterLocationDetector" and not PCLDCache[obj] then
+				local sp = makeCosmeticPart("_Endoris_PCLDSmooth", Workspace)
+				sp.Transparency = 1
+				sp.Size = obj.Size
+				sp.CFrame = obj.CFrame
+
+				local box = Instance.new("BoxHandleAdornment")
+				box.Name = "_Endoris_PCLDBox"
+				box.Adornee = sp
+				box.AlwaysOnTop = true
+				box.ZIndex = 6
+				box.Transparency = 0.45
+				box.Color3 = State.PCLDColor
+				box.Size = obj.Size + Vector3.new(0.12, 0.12, 0.12)
+				box.Parent = AdornFolder
+
+				local hl = nil
+				if State.PCLDGlow then
+					hl = Instance.new("Highlight")
+					hl.Adornee = sp
+					hl.FillColor = State.PCLDColor
+					hl.OutlineColor = Color3.new(1, 1, 1)
+					hl.FillTransparency = 0.6
+					hl.OutlineTransparency = 0.15
+					hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+					hl.Parent = AdornFolder
+				end
+
+				PCLDCache[obj] = { SmoothPart = trackInst(sp), Box = trackInst(box), Highlight = trackInst(hl) }
+			end
+		end
+
+		for part, d in pairs(PCLDCache) do
+			if not part or not part.Parent then
+				safeDestroy(d.SmoothPart)
+				safeDestroy(d.Box)
+				safeDestroy(d.Highlight)
+				PCLDCache[part] = nil
+			else
+				d.SmoothPart.Size = part.Size
+				d.SmoothPart.CFrame = d.SmoothPart.CFrame:Lerp(part.CFrame, 0.22)
+				d.Box.Color3 = State.PCLDColor
+				d.Box.Size = part.Size + Vector3.new(0.12, 0.12, 0.12)
+				if d.Highlight then
+					d.Highlight.FillColor = State.PCLDColor
+					d.Highlight.Enabled = State.PCLDGlow
+				end
+			end
+		end
+	end
+end
+
+trackConn(Players.PlayerRemoving:Connect(clearPlayerVisual))
+
+-- Подсветка и шлейф паллетов в FTAP (Pallet Glow & Trail)
+local clearAllPallets, stepPalletGlowVisuals
+do
+	local PalletCache = {}
+	local PalletScanAccum = 0
+
+	local function clearPalletEntry(target)
+		local d = PalletCache[target]
+		if d then
+			safeDestroy(d.Highlight)
+			safeDestroy(d.Trail)
+			safeDestroy(d.Att0)
+			safeDestroy(d.Att1)
+			PalletCache[target] = nil
+		end
+	end
+
+	clearAllPallets = function()
+		for target in pairs(PalletCache) do
+			clearPalletEntry(target)
+		end
+		table.clear(PalletCache)
+	end
+
+	local function resolvePalletRoot(inst)
+		if not inst or not inst.Parent then
+			return nil
+		end
+		if string.find(inst.Name, "^_Endoris_") then
+			return nil
+		end
+		local lower = string.lower(inst.Name)
+		if not string.find(lower, "pallet", 1, true) then
+			return nil
+		end
+		if inst:IsA("Model") then
+			return inst
+		end
+		if inst:IsA("BasePart") then
+			local p = inst.Parent
+			if p and p:IsA("Model") and string.find(string.lower(p.Name), "pallet", 1, true) then
+				return p
+			end
+			return inst
+		end
+		return nil
+	end
+
+	local function attachPalletVisual(target)
+		if not target or PalletCache[target] then
+			return
+		end
+		local basePart = target:IsA("BasePart") and target or target:FindFirstChildWhichIsA("BasePart")
+		if not basePart then
+			return
+		end
+
+		local hl = Instance.new("Highlight")
+		hl.Name = "_Endoris_PalletHL"
+		hl.Adornee = target
+		hl.FillColor = State.CosmeticColor1
+		hl.FillTransparency = 0.9
+		hl.OutlineColor = State.CosmeticColor1
+		hl.OutlineTransparency = 0
+		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		hl.Parent = AdornFolder
+
+		local a0 = Instance.new("Attachment")
+		a0.Name = "_Endoris_PalletAtt0"
+		a0.Position = Vector3.new(0, 0, -math.max(0.8, basePart.Size.Z * 0.4))
+		a0.Parent = basePart
+
+		local a1 = Instance.new("Attachment")
+		a1.Name = "_Endoris_PalletAtt1"
+		a1.Position = Vector3.new(0, 0, math.max(0.8, basePart.Size.Z * 0.4))
+		a1.Parent = basePart
+
+		local tr = Instance.new("Trail")
+		tr.Name = "_Endoris_PalletTrail"
+		tr.Attachment0 = a0
+		tr.Attachment1 = a1
+		tr.Lifetime = 0.35
+		tr.LightEmission = 1
+		tr.FaceCamera = true
+		tr.Color = ColorSequence.new(State.CosmeticColor1, State.CosmeticColor2)
+		tr.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		tr.Parent = basePart
+
+		PalletCache[target] = {
+			Highlight = trackInst(hl),
+			Trail = trackInst(tr),
+			Att0 = trackInst(a0),
+			Att1 = trackInst(a1),
+		}
+	end
+
+	if Workspace.DescendantAdded then
+		trackConn(Workspace.DescendantAdded:Connect(function(desc)
+			if not State.PalletGlowEnabled then
+				return
+			end
+			local root = resolvePalletRoot(desc)
+			if root then
+				task.defer(function()
+					if State.PalletGlowEnabled and root.Parent then
+						attachPalletVisual(root)
+					end
+				end)
+			end
+		end))
+	end
+
+	stepPalletGlowVisuals = function(dt, now)
+		if not State.PalletGlowEnabled then
+			if next(PalletCache) ~= nil then
+				clearAllPallets()
+			end
+			return
+		end
+
+		PalletScanAccum += dt
+		if PalletScanAccum >= 1.0 then
+			PalletScanAccum = 0
+			for _, desc in ipairs(Workspace:GetDescendants()) do
+				local root = resolvePalletRoot(desc)
+				if root and not PalletCache[root] then
+					attachPalletVisual(root)
+				end
+			end
+		end
+
+		local c1 = State.CosmeticRainbow and Color3.fromHSV((now * 0.22) % 1, 0.85, 1) or State.CosmeticColor1
+		local c2 = State.CosmeticRainbow and Color3.fromHSV(((now * 0.22) + 0.22) % 1, 0.85, 1) or State.CosmeticColor2
+
+		for target, d in pairs(PalletCache) do
+			if not target or not target.Parent then
+				clearPalletEntry(target)
+			else
+			if d.Highlight and d.Highlight.Parent then
+				local customActive = State.PalletCustomEnabled and PalletCustomizerAPI and PalletCustomizerAPI.IsModelCustomized(target)
+				d.Highlight.Enabled = not customActive
+				d.Highlight.OutlineColor = c1
+				d.Highlight.FillColor = c1
+			end
+				if d.Trail and d.Trail.Parent then
+					d.Trail.Color = ColorSequence.new(c1, c2)
+				end
+			end
+		end
+	end
+end
+
+-- ============================================================================
+-- 11. МОДУЛЬ КАМЕРЫ, ПРИЦЕЛА И ENDORIS GLASS HUD (OVERLAY)
+-- ============================================================================
+local OverlayGui = Instance.new("ScreenGui")
+OverlayGui.Name = "_Endoris_OverlayGui"
+OverlayGui.IgnoreGuiInset = true
+OverlayGui.ResetOnSpawn = false
+OverlayGui.DisplayOrder = 99990
+OverlayGui.Parent = SafeGuiParent
+trackInst(OverlayGui)
+
+-- Кинематографичные полосы (Cinema Letterbox Bars)
+local TopCinemaBar = Instance.new("Frame")
+TopCinemaBar.Name = "TopCinemaBar"
+TopCinemaBar.AnchorPoint = Vector2.new(0, 0)
+TopCinemaBar.Position = UDim2.new(0, 0, 0, 0)
+TopCinemaBar.Size = UDim2.new(1, 0, 0, 0)
+TopCinemaBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+TopCinemaBar.BorderSizePixel = 0
+TopCinemaBar.ZIndex = 2
+TopCinemaBar.Parent = OverlayGui
+
+local BottomCinemaBar = Instance.new("Frame")
+BottomCinemaBar.Name = "BottomCinemaBar"
+BottomCinemaBar.AnchorPoint = Vector2.new(0, 1)
+BottomCinemaBar.Position = UDim2.new(0, 0, 1, 0)
+BottomCinemaBar.Size = UDim2.new(1, 0, 0, 0)
+BottomCinemaBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+BottomCinemaBar.BorderSizePixel = 0
+BottomCinemaBar.ZIndex = 2
+BottomCinemaBar.Parent = OverlayGui
+
+local function updateCinemaBars()
+	local targetH = State.CinemaBars and UDim2.new(1, 0, 0.11, 0) or UDim2.new(1, 0, 0, 0)
+	TweenService:Create(TopCinemaBar, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = targetH }):Play()
+	TweenService:Create(BottomCinemaBar, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = targetH }):Play()
+end
+
+-- Экранная Кино-Виньетка и Художественный Фильтр (Screen-Space Shaders)
+local ScreenFilterFrame = Instance.new("Frame")
+ScreenFilterFrame.Name = "ScreenColorFilter"
+ScreenFilterFrame.Size = UDim2.new(1, 0, 1, 0)
+ScreenFilterFrame.BackgroundColor3 = Color3.fromRGB(255, 195, 145)
+ScreenFilterFrame.BackgroundTransparency = 1
+ScreenFilterFrame.BorderSizePixel = 0
+ScreenFilterFrame.Active = false
+ScreenFilterFrame.ZIndex = 1
+ScreenFilterFrame.Parent = OverlayGui
+
+local ScreenFilterGrad = Instance.new("UIGradient")
+ScreenFilterGrad.Rotation = 35
+ScreenFilterGrad.Parent = ScreenFilterFrame
+
+local VignetteEdges = {}
+do
+	local edgeDefs = {
+		{ Pos = UDim2.new(0, 0, 0, 0), Anchor = Vector2.new(0, 0), Size = UDim2.new(1, 0, 0.24, 0), Rot = 90 },
+		{ Pos = UDim2.new(0, 0, 1, 0), Anchor = Vector2.new(0, 1), Size = UDim2.new(1, 0, 0.24, 0), Rot = 270 },
+		{ Pos = UDim2.new(0, 0, 0, 0), Anchor = Vector2.new(0, 0), Size = UDim2.new(0.18, 0, 1, 0), Rot = 0 },
+		{ Pos = UDim2.new(1, 0, 0, 0), Anchor = Vector2.new(1, 0), Size = UDim2.new(0.18, 0, 1, 0), Rot = 180 },
+	}
+	for _, d in ipairs(edgeDefs) do
+		local f = Instance.new("Frame")
+		f.Position = d.Pos
+		f.AnchorPoint = d.Anchor
+		f.Size = d.Size
+		f.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		f.BackgroundTransparency = 0.45
+		f.BorderSizePixel = 0
+		f.Active = false
+		f.Visible = false
+		f.ZIndex = 1
+		local ug = Instance.new("UIGradient")
+		ug.Rotation = d.Rot
+		ug.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		ug.Parent = f
+		f.Parent = OverlayGui
+		table.insert(VignetteEdges, f)
+	end
+end
+
+local SCREEN_FILTER_STYLES = {
+	["Warm Vintage"] = { C1 = Color3.fromRGB(255, 185, 120), C2 = Color3.fromRGB(215, 110, 145) },
+	["Cold Nord"] = { C1 = Color3.fromRGB(110, 195, 255), C2 = Color3.fromRGB(70, 95, 210) },
+	["VHS Cyber"] = { C1 = Color3.fromRGB(255, 45, 165), C2 = Color3.fromRGB(0, 235, 255) },
+	["Sakura Glow"] = { C1 = Color3.fromRGB(255, 155, 205), C2 = Color3.fromRGB(255, 220, 235) },
+	["Emerald Matrix"] = { C1 = Color3.fromRGB(40, 245, 155), C2 = Color3.fromRGB(10, 95, 75) },
+}
+
+local function updateScreenSpaceShaders()
+	local vigTrans = math.clamp(1 - State.VignetteIntensity, 0.05, 0.98)
+	for _, edge in ipairs(VignetteEdges) do
+		edge.Visible = State.VignetteEnabled
+		edge.BackgroundTransparency = vigTrans
+	end
+
+	if State.ScreenFilterEnabled then
+		local st = SCREEN_FILTER_STYLES[State.ScreenFilterStyle] or SCREEN_FILTER_STYLES["Warm Vintage"]
+		ScreenFilterFrame.Visible = true
+		ScreenFilterFrame.BackgroundColor3 = Color3.new(1, 1, 1)
+		ScreenFilterFrame.BackgroundTransparency = math.clamp(1 - State.ScreenFilterAlpha, 0.55, 0.99)
+		ScreenFilterGrad.Color = ColorSequence.new(st.C1, st.C2)
+	else
+		ScreenFilterFrame.Visible = false
+		ScreenFilterFrame.BackgroundTransparency = 1
+	end
+end
+
+-- Стеклянная Ватермарка (Endoris Glass HUD)
+local HUDFrame = Instance.new("Frame")
+HUDFrame.Name = "EndorisHUD"
+HUDFrame.AnchorPoint = Vector2.new(1, 0)
+HUDFrame.Position = UDim2.new(1, -18, 0, 16)
+HUDFrame.Size = UDim2.new(0, 420, 0, 34)
+HUDFrame.AutomaticSize = Enum.AutomaticSize.X
+HUDFrame.BackgroundColor3 = Color3.fromRGB(13, 16, 28)
+HUDFrame.BackgroundTransparency = 0.16
+HUDFrame.BorderSizePixel = 0
+HUDFrame.ZIndex = 10
+HUDFrame.Parent = OverlayGui
+
+local HUDCorner = Instance.new("UICorner")
+HUDCorner.CornerRadius = UDim.new(0, 10)
+HUDCorner.Parent = HUDFrame
+
+local HUDStroke = Instance.new("UIStroke")
+HUDStroke.Thickness = 1.4
+HUDStroke.Color = State.HUDColor
+HUDStroke.Transparency = 0.2
+HUDStroke.Parent = HUDFrame
+
+local HUDPadding = Instance.new("UIPadding")
+HUDPadding.PaddingLeft = UDim.new(0, 14)
+HUDPadding.PaddingRight = UDim.new(0, 14)
+HUDPadding.Parent = HUDFrame
+
+local HUDAccentDot = Instance.new("Frame")
+HUDAccentDot.Size = UDim2.new(0, 8, 0, 8)
+HUDAccentDot.AnchorPoint = Vector2.new(0, 0.5)
+HUDAccentDot.Position = UDim2.new(0, 0, 0.5, 0)
+HUDAccentDot.BackgroundColor3 = State.HUDColor
+HUDAccentDot.BorderSizePixel = 0
+HUDAccentDot.Parent = HUDFrame
+local DotCorner = Instance.new("UICorner")
+DotCorner.CornerRadius = UDim.new(1, 0)
+DotCorner.Parent = HUDAccentDot
+
+local HUDLabel = Instance.new("TextLabel")
+HUDLabel.Name = "InfoText"
+HUDLabel.BackgroundTransparency = 1
+HUDLabel.Position = UDim2.new(0, 16, 0, 0)
+HUDLabel.Size = UDim2.new(0, 0, 1, 0)
+HUDLabel.AutomaticSize = Enum.AutomaticSize.X
+HUDLabel.Font = Enum.Font.GothamSemibold
+HUDLabel.TextSize = 13
+HUDLabel.TextColor3 = Color3.fromRGB(240, 243, 255)
+HUDLabel.TextXAlignment = Enum.TextXAlignment.Left
+HUDLabel.Text = "Endoris Visuals  •  FTAP"
+HUDLabel.Parent = HUDFrame
+
+local function updateHUDPosition()
+	HUDFrame.Visible = State.HUDEnabled
+	if State.HUDPosition == "Сверху слева" then
+		HUDFrame.AnchorPoint = Vector2.new(0, 0)
+		HUDFrame.Position = UDim2.new(0, 18, 0, 16)
+	elseif State.HUDPosition == "Сверху по центру" then
+		HUDFrame.AnchorPoint = Vector2.new(0.5, 0)
+		HUDFrame.Position = UDim2.new(0.5, 0, 0, 14)
+	elseif State.HUDPosition == "Снизу слева" then
+		HUDFrame.AnchorPoint = Vector2.new(0, 1)
+		HUDFrame.Position = UDim2.new(0, 18, 1, -16)
+	else
+		HUDFrame.AnchorPoint = Vector2.new(1, 0)
+		HUDFrame.Position = UDim2.new(1, -18, 0, 16)
+	end
+end
+updateHUDPosition()
+
+-- Кастомный прицел (Crosshair)
+local CrosshairRoot = Instance.new("Frame")
+CrosshairRoot.Name = "CrosshairRoot"
+CrosshairRoot.AnchorPoint = Vector2.new(0.5, 0.5)
+CrosshairRoot.Position = UDim2.new(0.5, 0, 0.5, 0)
+CrosshairRoot.Size = UDim2.new(0, 80, 0, 80)
+CrosshairRoot.BackgroundTransparency = 1
+CrosshairRoot.Visible = false
+CrosshairRoot.ZIndex = 15
+CrosshairRoot.Parent = OverlayGui
+
+local CrossBars = {}
+for i = 1, 4 do
+	local bar = Instance.new("Frame")
+	bar.AnchorPoint = Vector2.new(0.5, 0.5)
+	bar.BackgroundColor3 = State.CrosshairColor
+	bar.BorderSizePixel = 0
+	local st = Instance.new("UIStroke")
+	st.Thickness = 1
+	st.Color = Color3.fromRGB(0, 0, 0)
+	st.Transparency = 0.35
+	st.Parent = bar
+	bar.Parent = CrosshairRoot
+	CrossBars[i] = bar
+end
+
+local CrossCenterDot = Instance.new("Frame")
+CrossCenterDot.AnchorPoint = Vector2.new(0.5, 0.5)
+CrossCenterDot.Position = UDim2.new(0.5, 0, 0.5, 0)
+CrossCenterDot.Size = UDim2.new(0, 4, 0, 4)
+CrossCenterDot.BackgroundColor3 = State.CrosshairColor
+CrossCenterDot.BorderSizePixel = 0
+CrossCenterDot.Parent = CrosshairRoot
+local cDotCorner = Instance.new("UICorner")
+cDotCorner.CornerRadius = UDim.new(1, 0)
+cDotCorner.Parent = CrossCenterDot
+
+local CrossCircle = Instance.new("Frame")
+CrossCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+CrossCircle.Position = UDim2.new(0.5, 0, 0.5, 0)
+CrossCircle.BackgroundTransparency = 1
+CrossCircle.Visible = false
+CrossCircle.Parent = CrosshairRoot
+local cRingCorner = Instance.new("UICorner")
+cRingCorner.CornerRadius = UDim.new(1, 0)
+cRingCorner.Parent = CrossCircle
+local CrossCircleStroke = Instance.new("UIStroke")
+CrossCircleStroke.Thickness = 2
+CrossCircleStroke.Color = State.CrosshairColor
+CrossCircleStroke.Parent = CrossCircle
+
+local function stepCrosshair(now, dt)
+	CrosshairRoot.Visible = State.CrosshairEnabled
+	if not State.CrosshairEnabled then
+		return
+	end
+
+	local mousePos = UserInputService:GetMouseLocation()
+	CrosshairRoot.Position = UDim2.fromOffset(mousePos.X, mousePos.Y)
+
+	local col = State.CrosshairRainbow and Color3.fromHSV((now * 0.3) % 1, 0.85, 1) or State.CrosshairColor
+	local sz = State.CrosshairSize
+	local th = State.CrosshairThickness
+	local gap = State.CrosshairGap
+	local style = State.CrosshairStyle
+
+	local showBars = (style == "Классический крест (Cross)" or style == "Крест с точкой (Plus + Dot)" or style == "Вращающийся сюрикен (Spin)")
+	local showDot = (style == "Точка (Dot)" or style == "Крест с точкой (Plus + Dot)")
+	local showCircle = (style == "Кольцо (Circle)")
+
+	if style == "Вращающийся сюрикен (Spin)" then
+		CrosshairRoot.Rotation = (CrosshairRoot.Rotation + dt * State.CrosshairSpinSpeed) % 360
+	else
+		CrosshairRoot.Rotation = 0
+	end
+
+	CrossCenterDot.Visible = showDot
+	CrossCenterDot.Size = UDim2.fromOffset(th + 2, th + 2)
+	CrossCenterDot.BackgroundColor3 = col
+
+	CrossCircle.Visible = showCircle
+	CrossCircle.Size = UDim2.fromOffset(sz * 2.2, sz * 2.2)
+	CrossCircleStroke.Thickness = th
+	CrossCircleStroke.Color = col
+
+	local offsets = {
+		{ 0, -(gap + sz * 0.5), th, sz },
+		{ 0, (gap + sz * 0.5), th, sz },
+		{ -(gap + sz * 0.5), 0, sz, th },
+		{ (gap + sz * 0.5), 0, sz, th },
+	}
+	for i = 1, 4 do
+		local bar = CrossBars[i]
+		bar.Visible = showBars
+		if showBars then
+			local o = offsets[i]
+			bar.Position = UDim2.new(0.5, o[1], 0.5, o[2])
+			bar.Size = UDim2.fromOffset(o[3], o[4])
+			bar.BackgroundColor3 = col
+		end
+	end
+end
+
+-- FPS Boost
+local SavedFPSParts = {}
+local function applyFPSBoost(enabled)
+	if enabled then
+		Lighting.GlobalShadows = false
+		for _, d in ipairs(Workspace:GetDescendants()) do
+			if d:IsA("BasePart") and not string.find(d.Name, "^_Endoris_") then
+				if d.Material ~= Enum.Material.SmoothPlastic and d.Material ~= Enum.Material.Neon and d.Material ~= Enum.Material.ForceField then
+					SavedFPSParts[d] = d.Material
+					d.Material = Enum.Material.SmoothPlastic
+				end
+				d.CastShadow = false
+			end
+		end
+	else
+		for part, mat in pairs(SavedFPSParts) do
+			if part and part.Parent then
+				pcall(function()
+					part.Material = mat
+					part.CastShadow = true
+				end)
+			end
+		end
+		SavedFPSParts = {}
+		Lighting.GlobalShadows = State.GlobalShadows
+	end
+end
+
+-- ============================================================================
+-- 12. МОДУЛЬ CAMERA QOL, HEARTBEAT (ENVIRONMENT) И RENDERSTEPPED
+-- ============================================================================
+-- module-level state (CameraQoL)
+local SavedRagdollBlurs = {}
+local IsOptifineZooming = false
+local CurrentSmoothFOV = OriginalCamera.FieldOfView
+
+local function restoreRagdollBlurs()
+	for blurInst, orig in pairs(SavedRagdollBlurs) do
+		if blurInst and blurInst.Parent then
+			pcall(function()
+				blurInst.Size = orig.Size
+				blurInst.Enabled = orig.Enabled
+			end)
+		end
+	end
+	table.clear(SavedRagdollBlurs)
+end
+
+local function stepRagdollBlurQoL()
+	if not State.DisableRagdollBlur then
+		if next(SavedRagdollBlurs) ~= nil then
+			restoreRagdollBlurs()
+		end
+		return
+	end
+
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local isRagdolled = false
+	if hum and hum.GetState then
+		local ok, st = pcall(function()
+			return hum:GetState()
+		end)
+		if ok and (st == Enum.HumanoidStateType.Physics or st == Enum.HumanoidStateType.Ragdoll or st == Enum.HumanoidStateType.FallingDown) then
+			isRagdolled = true
+		end
+	end
+	if not isRagdolled and char then
+		local ragFlag = char:FindFirstChild("Ragdolled")
+		if ragFlag and ragFlag:IsA("BoolValue") and ragFlag.Value == true then
+			isRagdolled = true
+		end
+	end
+
+	if isRagdolled then
+		local containers = { Lighting, Workspace.CurrentCamera }
+		for _, container in ipairs(containers) do
+			if not container then
+				continue
+			end
+			for _, child in ipairs(container:GetChildren()) do
+				if child:IsA("BlurEffect") and not string.find(child.Name, "^_Endoris_") then
+					if not SavedRagdollBlurs[child] then
+						SavedRagdollBlurs[child] = {
+							Size = child.Size,
+							Enabled = child.Enabled,
+						}
+					end
+					pcall(function()
+						child.Size = 0
+						child.Enabled = false
+					end)
+				end
+			end
+		end
+	elseif next(SavedRagdollBlurs) ~= nil then
+		restoreRagdollBlurs()
+	end
+end
+
+-- module-level state (Speed Lines & Velocity FOV)
+local SpeedLinesGui = nil
+local SpeedLinesUI = nil
+
+local function createSpeedLinesUI()
+	if SpeedLinesUI and SpeedLinesUI.Parent then
+		return SpeedLinesUI
+	end
+
+	local existingGui = SafeGuiParent and SafeGuiParent:FindFirstChild("_Endoris_SpeedLinesGui")
+	if existingGui then
+		local existingImg = existingGui:FindFirstChild("SpeedLinesImage")
+		if existingImg and existingImg:IsA("ImageLabel") then
+			SpeedLinesGui = existingGui
+			SpeedLinesUI = existingImg
+			return SpeedLinesUI
+		end
+	end
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "_Endoris_SpeedLinesGui"
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 99985
+	gui.Parent = SafeGuiParent
+	SpeedLinesGui = trackInst(gui)
+
+	local img = Instance.new("ImageLabel")
+	img.Name = "SpeedLinesImage"
+	img.Size = UDim2.fromScale(1, 1)
+	img.Position = UDim2.fromScale(0, 0)
+	img.BackgroundTransparency = 1
+	img.Image = "rbxassetid://1316045217"
+	img.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	img.ImageTransparency = 1
+	img.ScaleType = Enum.ScaleType.Stretch
+	img.Active = false
+	img.Parent = gui
+
+	SpeedLinesUI = img
+	return SpeedLinesUI
+end
+
+createSpeedLinesUI()
+
+local function handleCameraAndSpeedInputBegan(input, gameProcessedEvent)
+	if gameProcessedEvent then
+		return
+	end
+	if State.OptifineZoomEnabled and input.KeyCode == State.ZoomKey then
+		IsOptifineZooming = true
+	end
+	if input.KeyCode == State.SpeedLinesKey then
+		State.SpeedLinesActive = not State.SpeedLinesActive
+		createSpeedLinesUI()
+		pushLiveUIValue("SpeedLinesActive", State.SpeedLinesActive)
+		print("[Endoris] Speed Lines: " .. tostring(State.SpeedLinesActive))
+		pcall(function()
+			if WindUI and WindUI.Notify then
+				WindUI:Notify({
+					Title = "Speed Lines",
+					Content = State.SpeedLinesActive and "Линии скорости и Velocity FOV: ВКЛ" or "Линии скорости и Velocity FOV: ВЫКЛ",
+					Icon = "lucide:wind",
+					Duration = 2,
+				})
+			end
+		end)
+	end
+end
+
+if UserInputService.InputBegan then
+	trackConn(UserInputService.InputBegan:Connect(handleCameraAndSpeedInputBegan))
+end
+
+if UserInputService.InputEnded then
+	trackConn(UserInputService.InputEnded:Connect(function(input)
+		if input.KeyCode == State.ZoomKey then
+			IsOptifineZooming = false
+		end
+	end))
+end
+
+-- Основной цикл живого окружения и шлейфа призраков (RunService.Heartbeat)
+trackConn(RunService.Heartbeat:Connect(function(dt)
+	local now = tick()
+
+	-- 1) Следование LowCloudBox за камерой
+	if LowCloudBox and LowCloudBox.Parent and Workspace.CurrentCamera then
+		local camPos = Workspace.CurrentCamera.CFrame.Position
+		LowCloudBox.CFrame = CFrame.new(camPos.X, State.LowCloudsHeight, camPos.Z)
+		LowCloudRateSyncAccum += dt
+		if LowCloudRateSyncAccum >= 0.5 then
+			LowCloudRateSyncAccum = 0
+			syncLowCloudsLayer()
+		end
+	end
+
+	-- 2) Авто-смена сезонов (AutoSeasonCycle)
+	if State.AutoSeasonCycle then
+		SeasonTimerAccum += dt
+		if SeasonTimerAccum >= 75 then
+			SeasonTimerAccum = 0
+			local nextIdx = 1
+			for i, name in ipairs(SEASON_ORDER) do
+				if name == State.CurrentSeason then
+					nextIdx = (i % #SEASON_ORDER) + 1
+					break
+				end
+			end
+			State.CurrentSeason = SEASON_ORDER[nextIdx]
+			applySeasonMapPaint(State.CurrentSeason)
+			syncSeasonAutoWeather()
+			pushLiveUIValue("CurrentSeason", State.CurrentSeason)
+		end
+	end
+
+	-- 3) 24h Real-Time Cycle + RainDarkness интерполяция
+	local activeProf = State.WeatherEnabled and WEATHER_PROFILES[State.WeatherType] or nil
+	local targetRainDim = (activeProf and activeProf.IsRain) and math.clamp(State.RainDarkness, 0, 0.75) or 0
+	CurrentRainDim = lerpNum(CurrentRainDim, targetRainDim, math.clamp(dt * 2.5, 0, 1))
+
+	if State.TimeCycleEnabled and not State.Fullbright then
+		if State.ActivePreset ~= "Стандарт (Сброс)" and State.ActivePreset ~= "24h Live Cycle" then
+			State.ActivePreset = "24h Live Cycle"
+		end
+		local cycleSeconds = math.max(0.5, State.TimeCycleLength) * 60
+		State.ClockTime = (State.ClockTime + dt * (24 / cycleSeconds)) % 24
+		Lighting.ClockTime = State.ClockTime
+
+		local sampled = sampleTimeCycleLighting(State.ClockTime)
+		local finalBrightness = math.max(0.25, sampled.Brightness * (1 - CurrentRainDim * 0.55))
+		local finalExposure = -CurrentRainDim * 0.45
+
+		State.Brightness = finalBrightness
+		State.Exposure = finalExposure
+		State.Ambient = sampled.Ambient
+		State.OutdoorAmbient = sampled.OutdoorAmbient
+		State.ColorShiftTop = sampled.ColorShift_Top
+
+		Lighting.Brightness = finalBrightness
+		Lighting.ExposureCompensation = finalExposure
+		Lighting.Ambient = sampled.Ambient
+		Lighting.OutdoorAmbient = sampled.OutdoorAmbient
+		Lighting.ColorShift_Top = sampled.ColorShift_Top
+		Lighting.ColorShift_Bottom = sampled.ColorShift_Bottom
+
+		if State.AutoWeather and State.CurrentSeason == "Summer" then
+			local shouldFireflies = (State.ClockTime >= 20 or State.ClockTime <= 4.8)
+			if shouldFireflies ~= State.WeatherEnabled then
+				syncSeasonAutoWeather()
+			end
+		end
+	elseif CurrentRainDim > 0.004 and not State.Fullbright then
+		local baseBright = (State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)") and State.Brightness or OriginalLighting.Brightness
+		local baseExp = (State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)") and State.Exposure or OriginalLighting.ExposureCompensation
+		Lighting.Brightness = math.max(0.2, baseBright * (1 - CurrentRainDim * 0.5))
+		Lighting.ExposureCompensation = baseExp - CurrentRainDim * 0.4
+	end
+
+	-- 4) Live UI Sync для WindUI (4 раза в секунду)
+	if (State.TimeCycleEnabled or State.TimeCycle or CurrentRainDim > 0.01) and (now - LastLiveUISyncAt >= 0.25) then
+		LastLiveUISyncAt = now
+		pushLiveUIValue("ClockTime", math.floor(Lighting.ClockTime * 10 + 0.5) / 10)
+		pushLiveUIValue("Brightness", math.floor(Lighting.Brightness * 10 + 0.5) / 10)
+		pushLiveUIValue("Exposure", math.floor(Lighting.ExposureCompensation * 20 + 0.5) / 20)
+	end
+
+	-- 5) Шлейф призраков (Ghost Trail), Теги игроков (Nametags) и Подсветка Паллетов
+	stepGhostTrail(dt, now)
+	stepPlayerAndPCLDVisuals(now)
+	stepPalletGlowVisuals(dt, now)
+end))
+
+-- Эффект приближения к яме / бездне (Void Proximity Effect) и цикл RenderStepped
+local clearVoidProximityEffect
+do
+	local CachedHolePos = nil
+	local LastHoleResolveAt = 0
+	local VoidColorCorrection = nil
+	local VoidBlurEffect = nil
+
+	clearVoidProximityEffect = function()
+		if VoidColorCorrection then
+			safeDestroy(VoidColorCorrection)
+			VoidColorCorrection = nil
+		end
+		if VoidBlurEffect then
+			safeDestroy(VoidBlurEffect)
+			VoidBlurEffect = nil
+		end
+	end
+
+	local function getHolePosition()
+		local now = tick()
+		if CachedHolePos and (now - LastHoleResolveAt < 2.0) then
+			return CachedHolePos
+		end
+		LastHoleResolveAt = now
+
+		local mapFolder = Workspace:FindFirstChild("Map")
+		local hole = mapFolder and mapFolder:FindFirstChild("Hole")
+		if hole then
+			if hole:IsA("BasePart") then
+				CachedHolePos = hole.Position
+				return CachedHolePos
+			end
+			local part = hole:FindFirstChildWhichIsA("BasePart")
+			if not part then
+				for _, desc in ipairs(hole:GetDescendants()) do
+					if desc:IsA("BasePart") then
+						part = desc
+						break
+					end
+				end
+			end
+			if part then
+				CachedHolePos = part.Position
+				return CachedHolePos
+			end
+		end
+
+		CachedHolePos = Vector3.new(0, -100, 0)
+		return CachedHolePos
+	end
+
+	local function stepVoidProximityEffect(dt, cam)
+		if not State.VoidEffectEnabled or not cam then
+			if VoidColorCorrection then
+				VoidColorCorrection.Enabled = false
+				VoidColorCorrection.Saturation = 0
+				VoidColorCorrection.TintColor = Color3.new(1, 1, 1)
+			end
+			if VoidBlurEffect then
+				VoidBlurEffect.Enabled = false
+				VoidBlurEffect.Size = 0
+			end
+			return
+		end
+
+		local holePos = getHolePosition()
+		local dist = (cam.CFrame.Position - holePos).Magnitude
+		local rate = math.clamp(dt * 6, 0, 1)
+
+		if dist < 150 then
+			if not VoidColorCorrection or not VoidColorCorrection.Parent then
+				local cc = Instance.new("ColorCorrectionEffect")
+				cc.Name = "_Endoris_VoidCC"
+				cc.Saturation = 0
+				cc.TintColor = Color3.new(1, 1, 1)
+				cc.Parent = Lighting
+				VoidColorCorrection = trackInst(cc)
+			end
+			VoidColorCorrection.Enabled = true
+
+			local alpha = math.clamp(1 - (dist / 150), 0, 1)
+			local targetSat = 0.55 * alpha
+			local targetTint = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(185, 105, 255), alpha)
+			VoidColorCorrection.Saturation = math.lerp(VoidColorCorrection.Saturation, targetSat, rate)
+			VoidColorCorrection.TintColor = VoidColorCorrection.TintColor:Lerp(targetTint, rate)
+
+			if dist < 50 then
+				if not VoidBlurEffect or not VoidBlurEffect.Parent then
+					local bl = Instance.new("BlurEffect")
+					bl.Name = "_Endoris_VoidBlur"
+					bl.Size = 0
+					bl.Parent = Lighting
+					VoidBlurEffect = trackInst(bl)
+				end
+				VoidBlurEffect.Enabled = true
+				VoidBlurEffect.Size = math.lerp(VoidBlurEffect.Size, 5, rate)
+			elseif VoidBlurEffect and VoidBlurEffect.Enabled then
+				VoidBlurEffect.Size = math.lerp(VoidBlurEffect.Size, 0, rate)
+				if VoidBlurEffect.Size < 0.08 then
+					VoidBlurEffect.Size = 0
+					VoidBlurEffect.Enabled = false
+				end
+			end
+		else
+			if VoidColorCorrection and VoidColorCorrection.Enabled then
+				VoidColorCorrection.Saturation = math.lerp(VoidColorCorrection.Saturation, 0, rate)
+				VoidColorCorrection.TintColor = VoidColorCorrection.TintColor:Lerp(Color3.new(1, 1, 1), rate)
+				if VoidColorCorrection.Saturation < 0.01 then
+					VoidColorCorrection.Saturation = 0
+					VoidColorCorrection.TintColor = Color3.new(1, 1, 1)
+					VoidColorCorrection.Enabled = false
+				end
+			end
+			if VoidBlurEffect and VoidBlurEffect.Enabled then
+				VoidBlurEffect.Size = math.lerp(VoidBlurEffect.Size, 0, rate)
+				if VoidBlurEffect.Size < 0.08 then
+					VoidBlurEffect.Size = 0
+					VoidBlurEffect.Enabled = false
+				end
+			end
+		end
+	end
+
+	local LastCameraLook = nil
+	local FPSCounter = 60
+	local FPSAccum = 0
+	local FPSFrames = 0
+	local LastHUDUpdate = 0
+	local NextLightningAt = 0
+	local LastFootstepAt = 0
+
+local function isZoomKeyHeld()
+	if not State.OptifineZoomEnabled then
+		return false
+	end
+	if UserInputService.GetFocusedTextBox then
+		local okTxt, focused = pcall(function()
+			return UserInputService:GetFocusedTextBox()
+		end)
+		if okTxt and focused ~= nil then
+			return false
+		end
+	end
+	if UserInputService.IsKeyDown then
+		local okKey, down = pcall(function()
+			return UserInputService:IsKeyDown(State.ZoomKey)
+		end)
+		if okKey then
+			return down == true
+		end
+	end
+	return IsOptifineZooming
+end
+
+local function updateCameraAndVisuals(dt)
+	local now = tick()
+	local cam = Workspace.CurrentCamera
+
+	-- 1) Следование LowCloudBox за камерой (резервный плавный апдейт на каждый кадр)
+	if LowCloudBox and LowCloudBox.Parent and Workspace.CurrentCamera then
+		local camPos = Workspace.CurrentCamera.CFrame.Position
+		LowCloudBox.CFrame = CFrame.new(camPos.X, State.LowCloudsHeight, camPos.Z)
+	end
+
+	-- 2) Disable Ragdoll Blur и Void Proximity Effect
+	stepRagdollBlurQoL()
+	stepVoidProximityEffect(dt, cam)
+
+	-- Счётчик FPS и обновление текста HUD (4 раза в секунду без нагрузки)
+	FPSFrames += 1
+	FPSAccum += dt
+	if FPSAccum >= 0.35 then
+		FPSCounter = math.clamp(math.floor(FPSFrames / FPSAccum + 0.5), 1, 999)
+		FPSFrames = 0
+		FPSAccum = 0
+	end
+
+	if State.HUDEnabled then
+		local hudCol = State.HUDRainbow and Color3.fromHSV((now * 0.22) % 1, 0.85, 1) or State.HUDColor
+		HUDStroke.Color = hudCol
+		HUDAccentDot.BackgroundColor3 = hudCol
+
+		if now - LastHUDUpdate >= 0.35 then
+			LastHUDUpdate = now
+			local pingMs = 0
+			pcall(function()
+				pingMs = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue())
+			end)
+			local clockStr = os.date("%H:%M")
+			local gameTag = IsFTAP and "FTAP" or "Roblox"
+			HUDLabel.Text = string.format(
+				"Endoris Visuals  │  %s  │  %d FPS  │  %d ms  │  %s  │  %s",
+				gameTag,
+				FPSCounter,
+				pingMs,
+				clockStr,
+				State.ActivePreset
+			)
+		end
+	end
+
+	-- Живой цикл времени суток (классический быстрый режим, если не включён 24h Real-Time)
+	if State.TimeCycle and not State.TimeCycleEnabled and not State.Fullbright then
+		State.ClockTime = (State.ClockTime + dt * State.TimeCycleSpeed) % 24
+		Lighting.ClockTime = State.ClockTime
+	end
+
+	-- Позиционирование 3D-погоды над камерой
+	if State.WeatherEnabled and WeatherBox and WeatherBox.Parent and cam then
+		local prof = WEATHER_PROFILES[State.WeatherType] or WEATHER_PROFILES["Снегопад (Snow)"]
+		WeatherBox.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, prof.Height, 0))
+	end
+
+	-- Живые 3D-Тучи: радуга, авто-цвет по времени суток и грозовые молнии
+	if State.CloudsEnabled and not State.CloudsHideAll then
+		local tr = Workspace:FindFirstChildOfClass("Terrain")
+		local cl = tr and tr:FindFirstChildOfClass("Clouds")
+		if cl then
+			if State.CloudsRainbow then
+				cl.Color = Color3.fromHSV((now * 0.16 * State.CloudsRainbowSpeed) % 1, 0.78, 1)
+			elseif State.CloudsDynamicTint then
+				local ct = Lighting.ClockTime
+				local dynCol = Color3.fromRGB(250, 252, 255)
+				if ct >= 5.2 and ct < 7.8 then
+					dynCol = Color3.fromRGB(255, 165, 130)
+				elseif ct >= 17.0 and ct < 19.6 then
+					dynCol = Color3.fromRGB(255, 128, 108)
+				elseif ct >= 19.6 or ct < 5.2 then
+					dynCol = Color3.fromRGB(72, 88, 136)
+				end
+				cl.Color = cl.Color:Lerp(dynCol, 0.08)
+			end
+		end
+	end
+
+	if State.StormLightningEnabled and cam and now >= NextLightningAt then
+		local interval = math.max(1.2, 14 - State.StormLightningRate * 1.15) + math.random() * 2.5
+		NextLightningAt = now + interval
+		spawnSkyLightningBolt(cam.CFrame.Position)
+	end
+
+	-- Неоновые круги при ходьбе (Footstep Ripples)
+	if State.FootstepRipples and now - LastFootstepAt >= 0.28 and LocalPlayer.Character then
+		local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if hum and hrp and hum.MoveDirection and hum.MoveDirection.Magnitude > 0.1 and hum.FloorMaterial ~= Enum.Material.Air then
+			LastFootstepAt = now
+			local stepCol = State.CosmeticRainbow and Color3.fromHSV((now * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
+			local rip = makeCosmeticPart("_Endoris_FootstepRipple", Workspace)
+			rip.Shape = Enum.PartType.Cylinder
+			rip.Color = stepCol
+			rip.Size = Vector3.new(0.06, 0.65, 0.65)
+			rip.Transparency = 0.2
+			rip.CFrame = CFrame.new(hrp.Position - Vector3.new(0, 2.85, 0)) * CFrame.Angles(0, 0, math.rad(90))
+			TweenService:Create(rip, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = Vector3.new(0.03, 4.4, 4.4),
+				Transparency = 1,
+			}):Play()
+			Debris:AddItem(rip, 0.6)
+		end
+	end
+
+	-- Радужный океан
+	if State.OceanCustom and State.OceanRainbow then
+		updateOceanVisuals(Color3.fromHSV((now * 0.14) % 1, 0.78, 1))
+	end
+
+	-- 3) Камера: Speed Lines & Velocity FOV + Optifine Zoom + FOV Smoothness, MaxZoom, Aspect Ratio, Motion Blur
+	if cam then
+		local currentSpeed = 0
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			pcall(function()
+				local vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
+				currentSpeed = vel.Magnitude
+			end)
+		end
+
+		local speedLinesTriggered = State.SpeedLinesActive and (currentSpeed > State.SpeedThreshold)
+		local slImage = SpeedLinesUI or createSpeedLinesUI()
+		local lerpAlpha5 = math.clamp(dt * 5, 0, 1)
+
+		if slImage then
+			local targetTrans = speedLinesTriggered and 0.2 or 1
+			slImage.ImageTransparency = math.lerp(slImage.ImageTransparency, targetTrans, lerpAlpha5)
+			if not speedLinesTriggered and slImage.ImageTransparency > 0.995 then
+				slImage.ImageTransparency = 1
+			end
+		end
+
+		local zoomingNow = isZoomKeyHeld()
+		local baseFOV = State.CustomFOV and State.FOVValue or OriginalCamera.FieldOfView
+
+		if zoomingNow then
+			local targetFOV = 30
+			if State.FOVSmoothness then
+				cam.FieldOfView = math.lerp(cam.FieldOfView, targetFOV, math.clamp(dt * 10, 0, 1))
+			else
+				cam.FieldOfView = targetFOV
+			end
+			CurrentSmoothFOV = cam.FieldOfView
+		elseif speedLinesTriggered and State.SpeedFOVEnabled then
+			local velocityFOV = OriginalCamera.FieldOfView + 12
+			cam.FieldOfView = math.lerp(cam.FieldOfView, velocityFOV, lerpAlpha5)
+			CurrentSmoothFOV = cam.FieldOfView
+		elseif State.CustomFOV or math.abs(cam.FieldOfView - baseFOV) > 0.05 then
+			cam.FieldOfView = math.lerp(cam.FieldOfView, baseFOV, lerpAlpha5)
+			if math.abs(cam.FieldOfView - baseFOV) <= 0.05 then
+				cam.FieldOfView = baseFOV
+			end
+			CurrentSmoothFOV = cam.FieldOfView
+		end
+
+		if State.UnlockZoom then
+			LocalPlayer.CameraMaxZoomDistance = State.MaxZoom
+		end
+
+		if State.StretchEnabled and State.StretchRatio ~= 1 then
+			local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cam.CFrame:GetComponents()
+			cam.CFrame = CFrame.new(
+				x, y, z,
+				r00, r01 * State.StretchRatio, r02,
+				r10, r11 * State.StretchRatio, r12,
+				r20, r21 * State.StretchRatio, r22
+			)
+		end
+
+		if State.MotionBlurEnabled then
+			local mb = ensureEffect("MotionBlur", "BlurEffect")
+			mb.Enabled = true
+			local look = cam.CFrame.LookVector
+			if LastCameraLook then
+				local deltaAngle = (look - LastCameraLook).Magnitude / math.max(dt, 0.004)
+				local targetBlur = math.clamp(deltaAngle * State.MotionBlurStrength * 0.45, 0, 24)
+				mb.Size = mb.Size + (targetBlur - mb.Size) * 0.28
+			end
+			LastCameraLook = look
+		elseif EndorisEffects.MotionBlur then
+			EndorisEffects.MotionBlur.Enabled = false
+			LastCameraLook = nil
+		end
+
+		-- Real First Person (отображение рук от 1-го лица)
+		if State.RealFirstPerson and LocalPlayer.Character then
+			local head = LocalPlayer.Character:FindFirstChild("Head")
+			if head and (cam.CFrame.Position - head.Position).Magnitude < 1.8 then
+				for _, part in ipairs(LocalPlayer.Character:GetChildren()) do
+					if part:IsA("BasePart") and part.Name ~= "Head" and part.Name ~= "HumanoidRootPart" then
+						part.LocalTransparencyModifier = State.RFPArmTrans
+					end
+				end
+			end
+		end
+	end
+
+	stepGrabVisuals(now)
+	stepCosmetics(now)
+	stepCrosshair(now, dt)
+end
+
+	trackConn(RunService.RenderStepped:Connect(updateCameraAndVisuals))
+end
+
+-- ============================================================================
+-- 13. ПОСТРОЕНИЕ ОКНА И ВКЛАДОК WINDUI
+-- ============================================================================
+local Window = WindUI:CreateWindow({
+	Title = "Endoris Visuals",
+	Author = "FTAP Visual Suite • EndorisUltimate",
+	Folder = "EndorisVisuals",
+	Icon = "lucide:sparkles",
+	Theme = "Endoris Aurora",
+	Size = UDim2.fromOffset(680, 500),
+	Transparent = true,
+	Resizable = true,
+	NewElements = true,
+	HideSearchBar = false,
+	SideBarWidth = 205,
+
+	User = {
+		Enabled = true,
+		Anonymous = false,
+	},
+
+	OpenButton = {
+		Title = "Endoris Visuals",
+		Icon = "lucide:sparkles",
+		CornerRadius = UDim.new(1, 0),
+		StrokeThickness = 2,
+		Enabled = true,
+		Draggable = true,
+		OnlyMobile = false,
+		Scale = 0.85,
+		Color = ColorSequence.new(
+			Color3.fromHex("#7C3AED"),
+			Color3.fromHex("#06B6D4")
+		),
+	},
+
+	Topbar = {
+		Height = 44,
+		ButtonsType = "Mac",
+	},
+})
+
+Window:Tag({
+	Title = IsFTAP and "FTAP • Ready" or "Universal Mode",
+	Icon = "lucide:gamepad-2",
+	Color = IsFTAP and Color3.fromHex("#10B981") or Color3.fromHex("#38BDF8"),
+})
+
+Window:Tag({
+	Title = "v3.0 • Omnius Atmosphere",
+	Icon = "lucide:sparkles",
+	Color = Color3.fromHex("#7C3AED"),
+})
+
+-- Секции бокового меню
+local SecAtmosphere = Window:Section({ Title = "Атмосфера и Мир" })
+local SecFTAP = Window:Section({ Title = "FTAP и Персонаж" })
+local SecSystem = Window:Section({ Title = "Камера и Система" })
+
+local Tabs = {
+	Presets = SecAtmosphere:Tab({
+		Title = "Пресеты",
+		Icon = "lucide:wand-sparkles",
+		IconColor = Color3.fromHex("#A78BFA"),
+		IconShape = "Square",
+		Border = true,
+	}),
+	Clouds = SecAtmosphere:Tab({
+		Title = "Тучи и Облака",
+		Icon = "lucide:cloud-lightning",
+		IconColor = Color3.fromHex("#818CF8"),
+		IconShape = "Square",
+		Border = true,
+	}),
+	Shaders = SecAtmosphere:Tab({
+		Title = "Шейдеры и Небо",
+		Icon = "lucide:sun-moon",
+		IconColor = Color3.fromHex("#38BDF8"),
+		IconShape = "Square",
+		Border = true,
+	}),
+	World = SecAtmosphere:Tab({
+		Title = "Погода и Карта",
+		Icon = "lucide:cloud-snow",
+		IconColor = Color3.fromHex("#60A5FA"),
+		IconShape = "Square",
+		Border = true,
+	}),
+	Grab = SecFTAP:Tab({
+		Title = "Луч Граба",
+		Icon = "lucide:zap",
+		IconColor = Color3.fromHex("#F472B6"),
+		IconShape = "Square",
+		Border = true,
+	}),
+	Cosmetics = SecFTAP:Tab({
+		Title = "Косметика и Ауры",
+		Icon = "lucide:crown",
+		IconColor = Color3.fromHex("#FBBF24"),
+		IconShape = "Square",
+		Border = true,
+	}),
+	Players = SecFTAP:Tab({
+		Title = "Подсветка",
+		Icon = "lucide:users",
+		IconColor = Color3.fromHex("#34D399"),
+		IconShape = "Square",
+		Border = true,
+	}),
+	Pallets = SecFTAP:Tab({
+		Title = "Паллеты (GIF)",
+		Icon = "lucide:image",
+		IconColor = Color3.fromHex("#EC4899"),
+		IconShape = "Square",
+		Border = true,
+	}),
+	CameraHUD = SecSystem:Tab({
+		Title = "Камера и HUD",
+		Icon = "lucide:camera",
+		IconColor = Color3.fromHex("#22D3EE"),
+		IconShape = "Square",
+		Border = true,
+	}),
+	Settings = SecSystem:Tab({
+		Title = "Настройки",
+		Icon = "lucide:settings",
+		IconColor = Color3.fromHex("#94A3B8"),
+		IconShape = "Square",
+		Border = true,
+	}),
+}
+
+local RegisteredColorpickers = {}
+local function addColorpicker(parent, cfg)
+	local el = parent:Colorpicker(cfg)
+	if cfg.Flag then
+		RegisteredColorpickers[cfg.Flag] = { Element = el, Callback = cfg.Callback }
+	end
+	return el
+end
+
+-- ============================================================================
+-- ВКЛАДКА 1: ПРЕСЕТЫ ОСВЕЩЕНИЯ И АТМОСФЕРЫ
+-- ============================================================================
+do
+	local T = Tabs.Presets
+	T:Paragraph({
+		Title = "Коллекция атмосферных пресетов Endoris",
+		Desc = "Выберите готовый пресет освещения, неба и шейдеров в один клик. Все изменения полностью обратимы.",
+	})
+	T:Space()
+
+	local presetNames = {
+		"Стандарт (Сброс)",
+		"Endoris Aurora",
+		"RTX Realistic Midday",
+		"RTX Golden Evening",
+		"Tokyowami Shader",
+		"Pale Frost Shader",
+		"Dreamy Night Shader",
+		"Stormy Thunder",
+		"Dreamy Galaxy",
+		"Bright Day",
+		"Sunset Inari",
+		"Rainy Overcast",
+		"Desert Mirage",
+		"Sakura Blossom",
+		"Cyberpunk Night",
+		"Arctic Winter",
+		"Vaporwave 80s",
+		"Deep Nebula",
+	}
+
+	local PresetDropdown = T:Dropdown({
+		Flag = "ActivePreset",
+		Title = "Выбор пресета атмосферы",
+		Desc = "Применяет Skybox, Bloom, ColorCorrection, Atmosphere и освещение",
+		Values = presetNames,
+		Value = "Стандарт (Сброс)",
+		SearchBarEnabled = true,
+		Callback = function(selected)
+			applyPreset(selected)
+			WindUI:Notify({
+				Title = "Пресет применён",
+				Content = "Активна атмосфера: " .. tostring(selected),
+				Icon = "lucide:sparkles",
+				Duration = 3,
+			})
+		end,
+	})
+
+	T:Space()
+
+	T:Toggle({
+		Flag = "SmoothPresetTransition",
+		Title = "Плавный переход освещения (Tween)",
+		Desc = "Мягкая анимация смены яркости, времени и оттенков",
+		Value = true,
+		Callback = function(v)
+			State.SmoothPresetTransition = v
+		end,
+	})
+
+	T:Space()
+
+	local quickBox = T:Section({
+		Title = "Быстрый запуск популярных сцен",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	local quickScenes = {
+		{ Name = "Endoris Aurora", Desc = "Фирменное северное сияние и глубокие фиолетово-голубые тона", Color = "#7C3AED" },
+		{ Name = "RTX Realistic Midday", Desc = "Фотореалистичный день с объёмными облаками, бликами и боке", Color = "#0EA5E9" },
+		{ Name = "Tokyowami Shader", Desc = "Японский закатный шейдер с мягким блюром и тёплыми облаками", Color = "#EA580C" },
+		{ Name = "Pale Frost Shader", Desc = "Морозная северная атмосфера с густой дымкой и ярким свечением", Color = "#60A5FA" },
+		{ Name = "Dreamy Night Shader", Desc = "Сказочная неоновая ночь с софт-блюром и звёздным небом", Color = "#6366F1" },
+		{ Name = "Stormy Thunder", Desc = "Свинцовые грозовые тучи, мрачный контраст и молнии в небе", Color = "#475569" },
+		{ Name = "Sakura Blossom", Desc = "Весенний розовый закат в стиле цветущей сакуры", Color = "#EC4899" },
+		{ Name = "Cyberpunk Night", Desc = "Неоновая полночь с контрастными бликами", Color = "#06B6D4" },
+	}
+
+	for _, sc in ipairs(quickScenes) do
+		quickBox:Button({
+			Title = "✦  " .. sc.Name,
+			Desc = sc.Desc,
+			Color = Color3.fromHex(sc.Color),
+			Callback = function()
+				pcall(function()
+					PresetDropdown:Select(sc.Name)
+				end)
+				applyPreset(sc.Name)
+			end,
+		})
+		quickBox:Space()
+	end
+
+	T:Space()
+	T:Button({
+		Title = "Сбросить освещение к стандарту FTAP",
+		Icon = "lucide:rotate-ccw",
+		Justify = "Center",
+		Callback = function()
+			pcall(function()
+				PresetDropdown:Select("Стандарт (Сброс)")
+			end)
+			restoreOriginalLighting()
+			WindUI:Notify({
+				Title = "Освещение сброшено",
+				Content = "Восстановлены стандартные настройки карты FTAP",
+				Icon = "lucide:check",
+				Duration = 3,
+			})
+		end,
+	})
+end
+
+-- ============================================================================
+-- ВКЛАДКА 1B: ОБЪЁМНЫЕ 3D-ТУЧИ, ВЕТЕР, МОРЕ ОБЛАКОВ И ГРОЗА
+-- ============================================================================
+do
+	local T = Tabs.Clouds
+
+	local secClouds = T:Section({
+		Title = "Настраиваемые Объёмные 3D-Тучи (Terrain.Clouds)",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secClouds:Toggle({
+		Flag = "CloudsEnabled",
+		Title = "Включить кастомные объёмные тучи",
+		Desc = "Создаёт настоящие 3D raymarched облака и тучи в небе FTAP",
+		Value = false,
+		Callback = function(v)
+			State.CloudsEnabled = v
+			syncCloudsEngine()
+		end,
+	})
+	secClouds:Space()
+
+	secClouds:Toggle({
+		Flag = "CloudsHideAll",
+		Title = "Полностью скрыть все облака в небе",
+		Value = false,
+		Callback = function(v)
+			State.CloudsHideAll = v
+			syncCloudsEngine()
+		end,
+	})
+	secClouds:Space()
+
+	local cloudCoverSlider, cloudDensitySlider, cloudWindSlider
+	local cloudColorPicker
+
+	secClouds:Dropdown({
+		Flag = "CloudsPreset",
+		Title = "Готовый пресет туч",
+		Values = {
+			"Лёгкие перистые (Wispy)",
+			"Пушистые кучевые (Cumulus)",
+			"Грозовые свинцовые тучи (Storm)",
+			"Кровавый закат (Crimson Sunset)",
+			"Сахарная вата (Cotton Candy)",
+			"Северное сияние (Aurora Mist)",
+			"Токсичный смог (Acid Fog)",
+			"Густой оверкаст (Heavy Overcast)",
+		},
+		Value = "Пушистые кучевые (Cumulus)",
+		Callback = function(presetName)
+			State.CloudsPreset = presetName
+			local cp = CLOUD_PRESETS[presetName]
+			if cp then
+				State.CloudsCover = cp.Cover
+				State.CloudsDensity = cp.Density
+				State.CloudsColor = cp.Color
+				State.CloudsWindSpeed = cp.Wind
+				pcall(function()
+					if cloudCoverSlider then cloudCoverSlider:Set(cp.Cover) end
+					if cloudDensitySlider then cloudDensitySlider:Set(cp.Density) end
+					if cloudWindSlider then cloudWindSlider:Set(cp.Wind) end
+					if cloudColorPicker then cloudColorPicker:Set(cp.Color) end
+				end)
+				syncCloudsEngine()
+				if State.LowCloudsEnabled then
+					syncLowCloudsLayer()
+				end
+			end
+		end,
+	})
+	secClouds:Space()
+
+	cloudCoverSlider = secClouds:Slider({
+		Flag = "CloudsCover",
+		Title = "Покрытие неба тучами (Cloud Cover)",
+		Desc = "От редких облаков (0.2) до сплошного грозового фронта (0.98)",
+		Step = 0.02,
+		Value = { Min = 0, Max = 1, Default = 0.62 },
+		Callback = function(v)
+			State.CloudsCover = tonumber(v) or 0.62
+			syncCloudsEngine()
+		end,
+	})
+	secClouds:Space()
+
+	cloudDensitySlider = secClouds:Slider({
+		Flag = "CloudsDensity",
+		Title = "Плотность и тяжесть туч (Density)",
+		Step = 0.02,
+		Value = { Min = 0, Max = 1, Default = 0.55 },
+		Callback = function(v)
+			State.CloudsDensity = tonumber(v) or 0.55
+			syncCloudsEngine()
+		end,
+	})
+	secClouds:Space()
+
+	cloudColorPicker = addColorpicker(secClouds, {
+		Flag = "CloudsColor",
+		Title = "Цвет туч и облаков",
+		Default = State.CloudsColor,
+		Callback = function(c)
+			State.CloudsColor = c
+			syncCloudsEngine()
+			if State.LowCloudsEnabled then
+				syncLowCloudsLayer()
+			end
+		end,
+	})
+	secClouds:Space()
+
+	secClouds:Toggle({
+		Flag = "CloudsDynamicTint",
+		Title = "Авто-окраска туч по солнцу (Рассвет / Закат / Ночь)",
+		Desc = "Плавная смена оттенка облаков в зависимости от времени суток",
+		Value = false,
+		Callback = function(v)
+			State.CloudsDynamicTint = v
+			if not v then
+				syncCloudsEngine()
+			end
+		end,
+	})
+	secClouds:Space()
+
+	secClouds:Toggle({
+		Flag = "CloudsRainbow",
+		Title = "Радужный перелив туч (Rainbow Clouds)",
+		Value = false,
+		Callback = function(v)
+			State.CloudsRainbow = v
+			if not v then
+				syncCloudsEngine()
+			end
+		end,
+	})
+	secClouds:Space()
+
+	secClouds:Slider({
+		Flag = "CloudsRainbowSpeed",
+		Title = "Скорость радужного перелива туч",
+		Step = 0.1,
+		Value = { Min = 0.2, Max = 3.5, Default = 0.8 },
+		Callback = function(v)
+			State.CloudsRainbowSpeed = tonumber(v) or 0.8
+		end,
+	})
+
+	T:Space()
+
+	local secWind = T:Section({
+		Title = "Движение туч по небу, Море облаков и Гроза",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	cloudWindSlider = secWind:Slider({
+		Flag = "CloudsWindSpeed",
+		Title = "Скорость плывущих туч (GlobalWind)",
+		Step = 1,
+		Value = { Min = 0, Max = 80, Default = 14 },
+		Callback = function(v)
+			State.CloudsWindSpeed = tonumber(v) or 14
+			syncCloudsEngine()
+			if State.LowCloudsEnabled then
+				syncLowCloudsLayer()
+			end
+		end,
+	})
+	secWind:Space()
+
+	secWind:Slider({
+		Flag = "CloudsWindAngle",
+		Title = "Направление движения туч (Градусы)",
+		Step = 5,
+		Value = { Min = 0, Max = 360, Default = 45 },
+		Callback = function(v)
+			State.CloudsWindAngle = tonumber(v) or 45
+			syncCloudsEngine()
+			if State.LowCloudsEnabled then
+				syncLowCloudsLayer()
+			end
+		end,
+	})
+	secWind:Space()
+	secWind:Divider()
+	secWind:Space()
+
+	secWind:Toggle({
+		Flag = "LowCloudsEnabled",
+		Title = "Низкая облачность / Море облаков у земли",
+		Desc = "Объёмный клубящийся туман на выбранной высоте карты FTAP",
+		Value = false,
+		Callback = function(v)
+			State.LowCloudsEnabled = v
+			syncLowCloudsLayer()
+		end,
+	})
+	secWind:Space()
+
+	secWind:Slider({
+		Flag = "LowCloudsHeight",
+		Title = "Высота слоя низких облаков (Y)",
+		Step = 2,
+		Value = { Min = -10, Max = 140, Default = 2 },
+		Callback = function(v)
+			State.LowCloudsHeight = tonumber(v) or 2
+		end,
+	})
+	secWind:Space()
+
+	secWind:Slider({
+		Flag = "LowCloudsOpacity",
+		Title = "Густота низких облаков",
+		Step = 0.05,
+		Value = { Min = 0.1, Max = 0.85, Default = 0.45 },
+		Callback = function(v)
+			State.LowCloudsOpacity = tonumber(v) or 0.45
+			syncLowCloudsLayer()
+		end,
+	})
+	secWind:Space()
+	secWind:Divider()
+	secWind:Space()
+
+	secWind:Toggle({
+		Flag = "StormLightningEnabled",
+		Title = "Грозовые молнии и вспышки в тучах",
+		Desc = "Реалистичные 3D-разряды молний в небе с отблеском света",
+		Value = false,
+		Callback = function(v)
+			State.StormLightningEnabled = v
+		end,
+	})
+	secWind:Space()
+
+	secWind:Slider({
+		Flag = "StormLightningRate",
+		Title = "Интенсивность грозы (частота молний)",
+		Step = 1,
+		Value = { Min = 1, Max = 10, Default = 5 },
+		Callback = function(v)
+			State.StormLightningRate = tonumber(v) or 5
+		end,
+	})
+	secWind:Space()
+
+	secWind:Button({
+		Title = "⚡  Создать разряд молнии прямо сейчас",
+		Justify = "Center",
+		Callback = function()
+			if Workspace.CurrentCamera then
+				spawnSkyLightningBolt(Workspace.CurrentCamera.CFrame.Position)
+			end
+		end,
+	})
+end
+
+-- ============================================================================
+-- ВКЛАДКА 2: ШЕЙДЕРЫ И НЕБО (LIGHTING & POST-PROCESSING STUDIO)
+-- ============================================================================
+do
+	local T = Tabs.Shaders
+
+	local secLight = T:Section({
+		Title = "Базовое освещение и Время суток",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secLight:Toggle({
+		Flag = "CustomLighting",
+		Title = "Ручное управление освещением",
+		Desc = "Позволяет тонко настраивать свет и время суток вручную",
+		Value = false,
+		Callback = function(v)
+			State.CustomLighting = v
+			if v then
+				syncLightingProperties(false)
+			elseif State.ActivePreset == "Стандарт (Сброс)" then
+				restoreOriginalLighting()
+			end
+		end,
+	})
+	secLight:Space()
+
+	secLight:Toggle({
+		Flag = "Fullbright",
+		Title = "Fullbright (Полная яркость без теней)",
+		Value = false,
+		Callback = function(v)
+			State.Fullbright = v
+			if v then
+				syncLightingProperties(false)
+			else
+				if State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)" then
+					syncLightingProperties(false)
+				else
+					restoreOriginalLighting()
+				end
+			end
+		end,
+	})
+	secLight:Space()
+
+	secLight:Toggle({
+		Flag = "NoFog",
+		Title = "Убрать туман (No Fog)",
+		Value = false,
+		Callback = function(v)
+			State.NoFog = v
+			Lighting.FogEnd = v and 1000000 or OriginalLighting.FogEnd
+		end,
+	})
+	secLight:Space()
+
+	secLight:Toggle({
+		Flag = "GlobalShadows",
+		Title = "Глобальные тени (Global Shadows)",
+		Value = State.GlobalShadows,
+		Callback = function(v)
+			State.GlobalShadows = v
+			Lighting.GlobalShadows = v
+		end,
+	})
+	secLight:Space()
+
+	LiveUIRefs.ClockTime = secLight:Slider({
+		Flag = "ClockTime",
+		Title = "Время суток (ClockTime)",
+		Step = 0.1,
+		Value = { Min = 0, Max = 24, Default = math.floor(State.ClockTime * 10) / 10 },
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.ClockTime = tonumber(v) or 14
+			if State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)" or State.TimeCycleEnabled then
+				Lighting.ClockTime = State.ClockTime
+			end
+		end,
+	})
+	secLight:Space()
+
+	secLight:Toggle({
+		Flag = "TimeCycleEnabled",
+		Title = "Живой 24ч цикл окружения (Omnius Real-Time)",
+		Desc = "Плавная смена Утра, Дня, Заката и Ночи с интерполяцией цветов и света",
+		Value = false,
+		Callback = function(v)
+			State.TimeCycleEnabled = v
+			if not v and not State.CustomLighting then
+				restoreOriginalLighting()
+			end
+		end,
+	})
+	secLight:Space()
+
+	secLight:Slider({
+		Flag = "TimeCycleLength",
+		Title = "Длительность полного 24ч круга (минуты)",
+		Step = 1,
+		Value = { Min = 1, Max = 30, Default = 10 },
+		Callback = function(v)
+			State.TimeCycleLength = tonumber(v) or 10
+		end,
+	})
+	secLight:Space()
+
+	secLight:Toggle({
+		Flag = "TimeCycle",
+		Title = "Быстрый таймлапс времени (Simple Cycle)",
+		Desc = "Ускоренное вращение солнца без перекраски Ambient",
+		Value = false,
+		Callback = function(v)
+			State.TimeCycle = v
+		end,
+	})
+	secLight:Space()
+
+	secLight:Slider({
+		Flag = "TimeCycleSpeed",
+		Title = "Скорость таймлапса",
+		Step = 0.1,
+		Value = { Min = 0.1, Max = 5.0, Default = 0.5 },
+		Callback = function(v)
+			State.TimeCycleSpeed = tonumber(v) or 0.5
+		end,
+	})
+	secLight:Space()
+
+	LiveUIRefs.Brightness = secLight:Slider({
+		Flag = "Brightness",
+		Title = "Яркость солнца (Brightness)",
+		Step = 0.1,
+		Value = { Min = 0, Max = 8, Default = 2.0 },
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.Brightness = tonumber(v) or 2
+			if State.CustomLighting then
+				Lighting.Brightness = State.Brightness
+			end
+		end,
+	})
+	secLight:Space()
+
+	LiveUIRefs.Exposure = secLight:Slider({
+		Flag = "Exposure",
+		Title = "Экспозиция (Exposure)",
+		Step = 0.05,
+		Value = { Min = -2, Max = 2, Default = 0 },
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.Exposure = tonumber(v) or 0
+			if State.CustomLighting then
+				Lighting.ExposureCompensation = State.Exposure
+			end
+		end,
+	})
+	secLight:Space()
+
+	secLight:Slider({
+		Flag = "ShadowSoftness",
+		Title = "Мягкость теней",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1, Default = 0.2 },
+		Callback = function(v)
+			State.ShadowSoftness = tonumber(v) or 0.2
+			if State.CustomLighting then
+				Lighting.ShadowSoftness = State.ShadowSoftness
+			end
+		end,
+	})
+	secLight:Space()
+
+	secLight:Dropdown({
+		Flag = "LightingTech",
+		Title = "Технология рендера теней и света (RTX Engine)",
+		Desc = "Future включает динамические локальные тени и глянцевые блики",
+		Values = {
+			"Стандарт игры",
+			"Future (RTX Свет и Блики)",
+			"ShadowMap (Чёткие тени)",
+			"Voxel (Мягкий свет)",
+			"Compatibility (Макс. FPS)",
+		},
+		Value = "Стандарт игры",
+		Callback = function(v)
+			State.LightingTech = v
+			applyLightingTechnology(v)
+		end,
+	})
+	secLight:Space()
+
+	secLight:Slider({
+		Flag = "EnvDiffuse",
+		Title = "Отражение неба на объектах (Diffuse PBR)",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1, Default = 0.5 },
+		Callback = function(v)
+			State.EnvDiffuse = tonumber(v) or 0.5
+			Lighting.EnvironmentDiffuseScale = State.EnvDiffuse
+		end,
+	})
+	secLight:Space()
+
+	secLight:Slider({
+		Flag = "EnvSpecular",
+		Title = "Зеркальные блики поверхностей (Specular PBR)",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1, Default = 0.5 },
+		Callback = function(v)
+			State.EnvSpecular = tonumber(v) or 0.5
+			Lighting.EnvironmentSpecularScale = State.EnvSpecular
+		end,
+	})
+	secLight:Space()
+
+	secLight:Toggle({
+		Flag = "WetMapEnabled",
+		Title = "Шейдер мокрой карты / RTX-отражений (Wet Surfaces)",
+		Desc = "Дороги и поверхности FTAP красиво отражают небо, тучи и неон",
+		Value = false,
+		Callback = function(v)
+			State.WetMapEnabled = v
+			applyWetMapShader()
+		end,
+	})
+	secLight:Space()
+
+	secLight:Slider({
+		Flag = "WetMapReflectance",
+		Title = "Сила глянцевых отражений карты",
+		Step = 0.02,
+		Value = { Min = 0.04, Max = 0.65, Default = 0.28 },
+		Callback = function(v)
+			State.WetMapReflectance = tonumber(v) or 0.28
+			if State.WetMapEnabled then
+				applyWetMapShader()
+			end
+		end,
+	})
+	secLight:Space()
+
+	addColorpicker(secLight, {
+		Flag = "AmbientColor",
+		Title = "Цвет внутренних теней (Ambient)",
+		Default = State.Ambient,
+		Callback = function(c)
+			State.Ambient = c
+			if State.CustomLighting then
+				Lighting.Ambient = c
+			end
+		end,
+	})
+	secLight:Space()
+
+	addColorpicker(secLight, {
+		Flag = "OutdoorAmbientColor",
+		Title = "Уличный рассеянный свет (OutdoorAmbient)",
+		Default = State.OutdoorAmbient,
+		Callback = function(c)
+			State.OutdoorAmbient = c
+			if State.CustomLighting then
+				Lighting.OutdoorAmbient = c
+			end
+		end,
+	})
+	secLight:Space()
+
+	addColorpicker(secLight, {
+		Flag = "ColorShiftTop",
+		Title = "Верхний солнечный оттенок (ColorShift Top)",
+		Default = State.ColorShiftTop,
+		Callback = function(c)
+			State.ColorShiftTop = c
+			if State.CustomLighting then
+				Lighting.ColorShift_Top = c
+			end
+		end,
+	})
+
+	T:Space()
+
+	-- Секция Неба (Skybox)
+	local secSky = T:Section({
+		Title = "Небо и Звёзды (Custom Skybox)",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secSky:Toggle({
+		Flag = "CustomSky",
+		Title = "Включить кастомное небо",
+		Value = false,
+		Callback = function(v)
+			State.CustomSky = v
+			applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
+			if not v and State.ActivePreset == "Стандарт (Сброс)" then
+				setNativeLightingChildrenSuppressed(false)
+			end
+		end,
+	})
+	secSky:Space()
+
+	secSky:Dropdown({
+		Flag = "SkyPreset",
+		Title = "Текстура неба (Skybox)",
+		Values = {
+			"Dreamy Galaxy",
+			"Clear Day",
+			"Overcast Rain",
+			"Evening Clouds",
+			"Nebula Space",
+			"Pink Galaxy",
+			"Blue Space",
+			"Cloudy Soft",
+			"Sunset Horizon",
+			"Purple Void",
+			"Starry Night",
+		},
+		Value = "Dreamy Galaxy",
+		SearchBarEnabled = true,
+		Callback = function(v)
+			State.SkyPreset = v
+			if State.CustomSky then
+				applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
+			end
+		end,
+	})
+	secSky:Space()
+
+	secSky:Input({
+		Flag = "CustomSkyId",
+		Title = "Свой Asset ID неба (опционально)",
+		Desc = "Оставьте пустым для использования выбранного пресета",
+		Value = "",
+		Placeholder = "rbxassetid://...",
+		Callback = function(txt)
+			State.CustomSkyId = tostring(txt or "")
+			if State.CustomSky then
+				applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
+			end
+		end,
+	})
+	secSky:Space()
+
+	secSky:Slider({
+		Flag = "StarCount",
+		Title = "Количество звёзд",
+		Step = 100,
+		Value = { Min = 0, Max = 5000, Default = 3000 },
+		Callback = function(v)
+			State.StarCount = tonumber(v) or 3000
+			if EndorisEffects.Sky then
+				EndorisEffects.Sky.StarCount = State.StarCount
+			end
+		end,
+	})
+	secSky:Space()
+
+	secSky:Slider({
+		Flag = "SunSize",
+		Title = "Размер солнца",
+		Step = 1,
+		Value = { Min = 0, Max = 60, Default = 18 },
+		Callback = function(v)
+			State.SunSize = tonumber(v) or 18
+			if EndorisEffects.Sky then
+				EndorisEffects.Sky.SunAngularSize = State.SunSize
+			end
+		end,
+	})
+
+	T:Space()
+
+	-- Секция Пост-обработки (Шейдеры)
+	local secPost = T:Section({
+		Title = "Пост-обработка (Bloom, Цветокоррекция, Боке, Motion Blur)",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secPost:Toggle({
+		Flag = "BloomEnabled",
+		Title = "Свечение (Bloom Shader)",
+		Value = false,
+		Callback = function(v)
+			State.BloomEnabled = v
+			syncPostEffects()
+		end,
+	})
+	secPost:Space()
+	secPost:Slider({
+		Flag = "BloomIntensity",
+		Title = "Интенсивность Bloom",
+		Step = 0.05,
+		Value = { Min = 0, Max = 2, Default = 0.35 },
+		Callback = function(v)
+			State.BloomIntensity = tonumber(v) or 0.35
+			syncPostEffects()
+		end,
+	})
+	secPost:Space()
+	secPost:Slider({
+		Flag = "BloomSize",
+		Title = "Радиус свечения Bloom",
+		Step = 1,
+		Value = { Min = 4, Max = 100, Default = 36 },
+		Callback = function(v)
+			State.BloomSize = tonumber(v) or 36
+			syncPostEffects()
+		end,
+	})
+	secPost:Space()
+	secPost:Slider({
+		Flag = "BloomThreshold",
+		Title = "Порог яркости Bloom",
+		Step = 0.05,
+		Value = { Min = 0, Max = 2, Default = 0.8 },
+		Callback = function(v)
+			State.BloomThreshold = tonumber(v) or 0.8
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Space()
+	secPost:Divider()
+	secPost:Space()
+
+	secPost:Toggle({
+		Flag = "CCEnabled",
+		Title = "Цветокоррекция (ColorCorrection)",
+		Value = false,
+		Callback = function(v)
+			State.CCEnabled = v
+			syncPostEffects()
+		end,
+	})
+	secPost:Space()
+	secPost:Slider({
+		Flag = "CCSaturation",
+		Title = "Насыщенность (Saturation)",
+		Step = 0.05,
+		Value = { Min = -1, Max = 1.5, Default = 0.15 },
+		Callback = function(v)
+			State.CCSaturation = tonumber(v) or 0.15
+			syncPostEffects()
+		end,
+	})
+	secPost:Space()
+	secPost:Slider({
+		Flag = "CCContrast",
+		Title = "Контрастность (Contrast)",
+		Step = 0.05,
+		Value = { Min = -0.5, Max = 1, Default = 0.1 },
+		Callback = function(v)
+			State.CCContrast = tonumber(v) or 0.1
+			syncPostEffects()
+		end,
+	})
+	secPost:Space()
+	addColorpicker(secPost, {
+		Flag = "CCTint",
+		Title = "Цветовой фильтр экрана (Tint)",
+		Default = State.CCTint,
+		Callback = function(c)
+			State.CCTint = c
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Space()
+	secPost:Divider()
+	secPost:Space()
+
+	secPost:Toggle({
+		Flag = "AtmoEnabled",
+		Title = "Атмосферная дымка (Atmosphere)",
+		Value = false,
+		Callback = function(v)
+			State.AtmoEnabled = v
+			syncPostEffects()
+		end,
+	})
+	secPost:Space()
+	secPost:Slider({
+		Flag = "AtmoDensity",
+		Title = "Плотность дымки (Density)",
+		Step = 0.02,
+		Value = { Min = 0, Max = 0.9, Default = 0.3 },
+		Callback = function(v)
+			State.AtmoDensity = tonumber(v) or 0.3
+			syncPostEffects()
+		end,
+	})
+	secPost:Space()
+	addColorpicker(secPost, {
+		Flag = "AtmoColor",
+		Title = "Цвет горизонта (Atmosphere Color)",
+		Default = State.AtmoColor,
+		Callback = function(c)
+			State.AtmoColor = c
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Space()
+	secPost:Divider()
+	secPost:Space()
+
+	secPost:Toggle({
+		Flag = "DOFEnabled",
+		Title = "Размытие дальнего плана (Depth of Field)",
+		Value = false,
+		Callback = function(v)
+			State.DOFEnabled = v
+			syncPostEffects()
+		end,
+	})
+	secPost:Space()
+	secPost:Slider({
+		Flag = "DOFFocusDistance",
+		Title = "Дистанция фокуса",
+		Step = 1,
+		Value = { Min = 5, Max = 150, Default = 35 },
+		Callback = function(v)
+			State.DOFFocusDistance = tonumber(v) or 35
+			syncPostEffects()
+		end,
+	})
+	secPost:Space()
+	secPost:Slider({
+		Flag = "DOFFarIntensity",
+		Title = "Сила размытия фона",
+		Step = 0.02,
+		Value = { Min = 0, Max = 1, Default = 0.22 },
+		Callback = function(v)
+			State.DOFFarIntensity = tonumber(v) or 0.22
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Space()
+	secPost:Divider()
+	secPost:Space()
+
+	secPost:Toggle({
+		Flag = "SunRaysEnabled",
+		Title = "Солнечные лучи (SunRays)",
+		Value = false,
+		Callback = function(v)
+			State.SunRaysEnabled = v
+			syncPostEffects()
+		end,
+	})
+	secPost:Space()
+	secPost:Slider({
+		Flag = "SunRaysIntensity",
+		Title = "Яркость лучей солнца",
+		Step = 0.02,
+		Value = { Min = 0, Max = 0.5, Default = 0.08 },
+		Callback = function(v)
+			State.SunRaysIntensity = tonumber(v) or 0.08
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Space()
+	secPost:Divider()
+	secPost:Space()
+
+	secPost:Toggle({
+		Flag = "MotionBlurEnabled",
+		Title = "Кинематографичный Motion Blur",
+		Desc = "Плавное размытие при резких поворотах камеры",
+		Value = false,
+		Callback = function(v)
+			State.MotionBlurEnabled = v
+		end,
+	})
+	secPost:Space()
+	secPost:Slider({
+		Flag = "MotionBlurStrength",
+		Title = "Сила Motion Blur",
+		Step = 0.5,
+		Value = { Min = 1, Max = 18, Default = 6 },
+		Callback = function(v)
+			State.MotionBlurStrength = tonumber(v) or 6
+		end,
+	})
+
+	secPost:Space()
+	secPost:Divider()
+	secPost:Space()
+
+	secPost:Toggle({
+		Flag = "SoftBlurEnabled",
+		Title = "Мягкий Dreamy-блюр кадра (Soft Blur Shader)",
+		Desc = "Придаёт картинке мягкое кинематографичное свечение",
+		Value = false,
+		Callback = function(v)
+			State.SoftBlurEnabled = v
+			syncPostEffects()
+		end,
+	})
+	secPost:Space()
+
+	secPost:Slider({
+		Flag = "SoftBlurSize",
+		Title = "Радиус Soft Blur",
+		Step = 0.5,
+		Value = { Min = 0.5, Max = 12, Default = 3 },
+		Callback = function(v)
+			State.SoftBlurSize = tonumber(v) or 3
+			syncPostEffects()
+		end,
+	})
+
+	secPost:Space()
+	secPost:Divider()
+	secPost:Space()
+
+	secPost:Toggle({
+		Flag = "VignetteEnabled",
+		Title = "Кинематографичная Виньетка по краям (Vignette)",
+		Value = false,
+		Callback = function(v)
+			State.VignetteEnabled = v
+			updateScreenSpaceShaders()
+		end,
+	})
+	secPost:Space()
+
+	secPost:Slider({
+		Flag = "VignetteIntensity",
+		Title = "Интенсивность затемнения краёв",
+		Step = 0.05,
+		Value = { Min = 0.1, Max = 0.9, Default = 0.45 },
+		Callback = function(v)
+			State.VignetteIntensity = tonumber(v) or 0.45
+			updateScreenSpaceShaders()
+		end,
+	})
+	secPost:Space()
+
+	secPost:Toggle({
+		Flag = "ScreenFilterEnabled",
+		Title = "Художественный экранный фильтр (Film Grade)",
+		Value = false,
+		Callback = function(v)
+			State.ScreenFilterEnabled = v
+			updateScreenSpaceShaders()
+		end,
+	})
+	secPost:Space()
+
+	secPost:Dropdown({
+		Flag = "ScreenFilterStyle",
+		Title = "Стиль экранного фильтра",
+		Values = {
+			"Warm Vintage",
+			"Cold Nord",
+			"VHS Cyber",
+			"Sakura Glow",
+			"Emerald Matrix",
+		},
+		Value = "Warm Vintage",
+		Callback = function(v)
+			State.ScreenFilterStyle = v
+			updateScreenSpaceShaders()
+		end,
+	})
+	secPost:Space()
+
+	secPost:Slider({
+		Flag = "ScreenFilterAlpha",
+		Title = "Насыщенность экранного фильтра",
+		Step = 0.02,
+		Value = { Min = 0.04, Max = 0.36, Default = 0.14 },
+		Callback = function(v)
+			State.ScreenFilterAlpha = tonumber(v) or 0.14
+			updateScreenSpaceShaders()
+		end,
+	})
+end
+
+-- ============================================================================
+-- ВКЛАДКА 3: ПОГОДА И КАРТА FTAP
+-- ============================================================================
+do
+	local T = Tabs.World
+
+	local secEnv = T:Section({
+		Title = "Живое Окружение: Сезоны и Авто-Погода (Omnius Engine)",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secEnv:Toggle({
+		Flag = "SeasonsEnabled",
+		Title = "Включить сезонную перекраску карты",
+		Desc = "Окрашивает траву, листву и дороги под выбранный сезон без затрагивания океана и ямы",
+		Value = false,
+		Callback = function(v)
+			State.SeasonsEnabled = v
+			applySeasonMapPaint(State.CurrentSeason)
+			if v and State.AutoWeather then
+				syncSeasonAutoWeather()
+			end
+		end,
+	})
+	secEnv:Space()
+
+	LiveUIRefs.CurrentSeason = secEnv:Dropdown({
+		Flag = "CurrentSeason",
+		Title = "Текущий сезон (Season)",
+		Values = { "Winter", "Spring", "Summer", "Autumn" },
+		Value = "Winter",
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.CurrentSeason = v
+			if State.SeasonsEnabled or State.AutoSeasonCycle then
+				applySeasonMapPaint(v)
+			end
+			if State.AutoWeather then
+				syncSeasonAutoWeather()
+			end
+		end,
+	})
+	secEnv:Space()
+
+	secEnv:Toggle({
+		Flag = "AutoSeasonCycle",
+		Title = "Автоматическая смена сезонов",
+		Desc = "Плавно чередует Весну → Лето → Осень → Зиму",
+		Value = false,
+		Callback = function(v)
+			State.AutoSeasonCycle = v
+			SeasonTimerAccum = 0
+			applySeasonMapPaint(State.CurrentSeason)
+			if v and State.AutoWeather then
+				syncSeasonAutoWeather()
+			end
+		end,
+	})
+	secEnv:Space()
+
+	secEnv:Toggle({
+		Flag = "AutoWeather",
+		Title = "Авто-погода по сезону (Dynamic Weather)",
+		Desc = "Зима = Снег, Осень = Дождь, Весна = Сакура, Лето = Ясно / Светлячки ночью",
+		Value = true,
+		Callback = function(v)
+			State.AutoWeather = v
+			if v and (State.SeasonsEnabled or State.AutoSeasonCycle) then
+				syncSeasonAutoWeather()
+			end
+		end,
+	})
+	secEnv:Space()
+
+	secEnv:Dropdown({
+		Flag = "WeatherQuality",
+		Title = "Качество частиц и эффектов (Оптимизация мобилок)",
+		Values = { "Low", "Balanced", "High" },
+		Value = "Balanced",
+		Callback = function(v)
+			State.WeatherQuality = v
+			syncWeatherEngine()
+		end,
+	})
+
+	T:Space()
+
+	local secWeather = T:Section({
+		Title = "3D Погодные эффекты вокруг камеры",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	LiveUIRefs.WeatherEnabled = secWeather:Toggle({
+		Flag = "WeatherEnabled",
+		Title = "Включить 3D-погоду",
+		Desc = "Объёмные частицы без коллизий, следующие за камерой",
+		Value = false,
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.WeatherEnabled = v
+			syncWeatherEngine()
+		end,
+	})
+	secWeather:Space()
+
+	LiveUIRefs.WeatherType = secWeather:Dropdown({
+		Flag = "WeatherType",
+		Title = "Тип погодного эффекта",
+		Values = {
+			"Снегопад (Snow)",
+			"Метель (Blizzard)",
+			"Дождь (Rain)",
+			"Туманная морось (Fog)",
+			"Лепестки сакуры (Sakura)",
+			"Светлячки (Fireflies)",
+			"Звёздная пыль (Starlight)",
+			"Пепел / Искры (Embers)",
+		},
+		Value = "Снегопад (Snow)",
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.WeatherType = v
+			syncWeatherEngine()
+		end,
+	})
+	secWeather:Space()
+
+	secWeather:Slider({
+		Flag = "WeatherRate",
+		Title = "Плотность осадков / частиц",
+		Step = 5,
+		Value = { Min = 15, Max = 250, Default = 85 },
+		Callback = function(v)
+			State.WeatherRate = tonumber(v) or 85
+			syncWeatherEngine()
+		end,
+	})
+	secWeather:Space()
+
+	secWeather:Slider({
+		Flag = "WeatherWind",
+		Title = "Сила бокового ветра",
+		Step = 1,
+		Value = { Min = -20, Max = 20, Default = 6 },
+		Callback = function(v)
+			State.WeatherWind = tonumber(v) or 6
+			syncWeatherEngine()
+		end,
+	})
+	secWeather:Space()
+
+	secWeather:Slider({
+		Flag = "WindSlant",
+		Title = "Наклон капель дождя (Wind Slant)",
+		Step = 1,
+		Value = { Min = -18, Max = 18, Default = 8 },
+		Callback = function(v)
+			State.WindSlant = tonumber(v) or 8
+			syncWeatherEngine()
+		end,
+	})
+	secWeather:Space()
+
+	secWeather:Slider({
+		Flag = "RainDarkness",
+		Title = "Плавное затемнение неба в дождь (Rain Darkness)",
+		Step = 0.05,
+		Value = { Min = 0, Max = 0.75, Default = 0.35 },
+		Callback = function(v)
+			State.RainDarkness = tonumber(v) or 0.35
+		end,
+	})
+	secWeather:Space()
+
+	secWeather:Toggle({
+		Flag = "WeatherAutoColor",
+		Title = "Автоматический цвет по типу погоды",
+		Value = true,
+		Callback = function(v)
+			State.WeatherAutoColor = v
+			syncWeatherEngine()
+		end,
+	})
+	secWeather:Space()
+
+	addColorpicker(secWeather, {
+		Flag = "WeatherColor",
+		Title = "Свой цвет частиц погоды",
+		Default = State.WeatherColor,
+		Callback = function(c)
+			State.WeatherColor = c
+			syncWeatherEngine()
+		end,
+	})
+
+	T:Space()
+
+	local secMap = T:Section({
+		Title = "Перекраска и Темы карты FTAP",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secMap:Dropdown({
+		Flag = "MapTheme",
+		Title = "Визуальная тема карты FTAP",
+		Desc = "Перекрашивает траву, листву и дороги с полным сохранением оригинала",
+		Values = {
+			"Оригинал (Стандарт)",
+			"Зимняя сказка (Snow)",
+			"Сакура (Cherry Blossom)",
+			"Неоновый Киберпанк (Cyber Dark)",
+			"Золотая Осень (Autumn)",
+			"Свой цвет карты (Custom)",
+		},
+		Value = "Оригинал (Стандарт)",
+		Callback = function(v)
+			State.MapTheme = v
+			applyFTAPMapTheme()
+		end,
+	})
+	secMap:Space()
+
+	addColorpicker(secMap, {
+		Flag = "MapGrassColor",
+		Title = "Свой цвет травы и листвы",
+		Default = State.MapGrassColor,
+		Callback = function(c)
+			State.MapGrassColor = c
+			if State.MapTheme == "Свой цвет карты (Custom)" then
+				applyFTAPMapTheme()
+			end
+		end,
+	})
+	secMap:Space()
+
+	addColorpicker(secMap, {
+		Flag = "MapGroundColor",
+		Title = "Свой цвет дорог и камня",
+		Default = State.MapGroundColor,
+		Callback = function(c)
+			State.MapGroundColor = c
+			if State.MapTheme == "Свой цвет карты (Custom)" then
+				applyFTAPMapTheme()
+			end
+		end,
+	})
+	secMap:Space()
+
+	secMap:Toggle({
+		Flag = "MapNeonAccents",
+		Title = "Неоновые границы участков и фонари",
+		Value = false,
+		Callback = function(v)
+			State.MapNeonAccents = v
+			updateMapNeonAccents()
+		end,
+	})
+
+	T:Space()
+
+	local secOcean = T:Section({
+		Title = "Океан и Ядовитая яма FTAP",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secOcean:Toggle({
+		Flag = "OceanCustom",
+		Title = "Кастомный Океан FTAP",
+		Value = false,
+		Callback = function(v)
+			State.OceanCustom = v
+			updateOceanVisuals()
+		end,
+	})
+	secOcean:Space()
+
+	addColorpicker(secOcean, {
+		Flag = "OceanColor",
+		Title = "Цвет воды океана",
+		Default = State.OceanColor,
+		Callback = function(c)
+			State.OceanColor = c
+			if State.OceanCustom and not State.OceanRainbow then
+				updateOceanVisuals()
+			end
+		end,
+	})
+	secOcean:Space()
+
+	secOcean:Dropdown({
+		Flag = "OceanMaterial",
+		Title = "Материал поверхности океана",
+		Values = { "Glass", "Neon", "ForceField", "SmoothPlastic", "Foil" },
+		Value = "Glass",
+		Callback = function(v)
+			State.OceanMaterial = v
+			if State.OceanCustom then
+				updateOceanVisuals()
+			end
+		end,
+	})
+	secOcean:Space()
+
+	secOcean:Toggle({
+		Flag = "OceanRainbow",
+		Title = "Радужный перелив океана",
+		Value = false,
+		Callback = function(v)
+			State.OceanRainbow = v
+			if not v and State.OceanCustom then
+				updateOceanVisuals()
+			end
+		end,
+	})
+	secOcean:Space()
+	secOcean:Divider()
+	secOcean:Space()
+
+	secOcean:Toggle({
+		Flag = "DynamicWaterEnabled",
+		Title = "Объёмная реалистичная вода с волнами (Realistic Water)",
+		Desc = "Глубокий цвет, отражения и живые Beam-гребни волн без лагов и потери коллизий",
+		Value = false,
+		Callback = function(v)
+			State.DynamicWaterEnabled = v
+			applyDynamicTerrainWater()
+		end,
+	})
+	secOcean:Space()
+
+	secOcean:Toggle({
+		Flag = "NonSwimmableWater",
+		Title = "Хождение по воде океана (Non-Swimmable Water)",
+		Desc = "Делает поверхность океана FTAP твёрдой, чтобы не проваливаться в воду",
+		Value = false,
+		Callback = function(v)
+			State.NonSwimmableWater = v
+			applyNonSwimmableWater()
+		end,
+	})
+	secOcean:Space()
+
+	secOcean:Slider({
+		Flag = "WaterWaveSize",
+		Title = "Высота морских волн",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1.0, Default = 0.55 },
+		Callback = function(v)
+			State.WaterWaveSize = tonumber(v) or 0.55
+			syncTerrainWaterProps()
+		end,
+	})
+	secOcean:Space()
+
+	secOcean:Slider({
+		Flag = "WaterWaveSpeed",
+		Title = "Скорость движения волн",
+		Step = 1,
+		Value = { Min = 0, Max = 40, Default = 14 },
+		Callback = function(v)
+			State.WaterWaveSpeed = tonumber(v) or 14
+			if State.DynamicWaterEnabled then
+				applyDynamicTerrainWater()
+			else
+				syncTerrainWaterProps()
+			end
+		end,
+	})
+	secOcean:Space()
+
+	secOcean:Slider({
+		Flag = "WaterTransparency",
+		Title = "Прозрачность глубокой воды",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1, Default = 0.18 },
+		Callback = function(v)
+			State.WaterTransparency = tonumber(v) or 0.18
+			if State.DynamicWaterEnabled then
+				applyDynamicTerrainWater()
+			else
+				syncTerrainWaterProps()
+			end
+		end,
+	})
+	secOcean:Space()
+
+	addColorpicker(secOcean, {
+		Flag = "WaterColor",
+		Title = "Цвет глубокой воды и волн",
+		Default = State.WaterColor,
+		Callback = function(c)
+			State.WaterColor = c
+			if State.DynamicWaterEnabled then
+				applyDynamicTerrainWater()
+			else
+				syncTerrainWaterProps()
+			end
+		end,
+	})
+	secOcean:Space()
+	secOcean:Divider()
+	secOcean:Space()
+
+	secOcean:Toggle({
+		Flag = "VoidEffectEnabled",
+		Title = "Эффект приближения к яме / бездне (Void Proximity)",
+		Desc = "Плавный фиолетовый оттенок и лёгкое размытие вблизи ямы или края карты",
+		Value = true,
+		Callback = function(v)
+			State.VoidEffectEnabled = v
+		end,
+	})
+	secOcean:Space()
+
+	secOcean:Toggle({
+		Flag = "PoisonCustom",
+		Title = "Перекрасить ядовитую яму (Poison Hole)",
+		Value = false,
+		Callback = function(v)
+			State.PoisonCustom = v
+			updatePoisonVisuals()
+		end,
+	})
+	secOcean:Space()
+
+	addColorpicker(secOcean, {
+		Flag = "PoisonColor",
+		Title = "Цвет свечения ямы",
+		Default = State.PoisonColor,
+		Callback = function(c)
+			State.PoisonColor = c
+			if State.PoisonCustom then
+				updatePoisonVisuals()
+			end
+		end,
+	})
+end
+
+-- ============================================================================
+-- ВКЛАДКА 4: ЛУЧ ГРАБА FTAP (GRAB BEAM CUSTOMIZER)
+-- ============================================================================
+do
+	local T = Tabs.Grab
+
+	local secBeam = T:Section({
+		Title = "Визуал и Скины Луча Захвата (Grab Beam)",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secBeam:Toggle({
+		Flag = "GrabEnabled",
+		Title = "Включить кастомизацию луча граба",
+		Desc = "Заменяет цвет, текстуру, форму и эффекты луча в FTAP",
+		Value = false,
+		Callback = function(v)
+			State.GrabEnabled = v
+			if not v then
+				clearGrabFX(true)
+			elseif Workspace:FindFirstChild("GrabParts") then
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
+			end
+		end,
+	})
+	secBeam:Space()
+
+	secBeam:Dropdown({
+		Flag = "GrabSkin",
+		Title = "Текстура / Скин луча",
+		Values = {
+			"Default",
+			"Gamepass",
+			"Wave",
+			"Fire",
+			"Chain",
+			"Pyramid",
+			"Dots",
+			"Audio Visualizer",
+			"No Texture (Чистый неон)",
+		},
+		Value = "Default",
+		Callback = function(v)
+			State.GrabSkin = v
+		end,
+	})
+	secBeam:Space()
+
+	addColorpicker(secBeam, {
+		Flag = "GrabColor1",
+		Title = "Начальный цвет луча",
+		Default = State.GrabColor1,
+		Callback = function(c)
+			State.GrabColor1 = c
+			pushServerLineGradient(State.GrabColor1, State.GrabColor2)
+		end,
+	})
+	secBeam:Space()
+
+	addColorpicker(secBeam, {
+		Flag = "GrabColor2",
+		Title = "Конечный цвет луча (Градиент)",
+		Default = State.GrabColor2,
+		Callback = function(c)
+			State.GrabColor2 = c
+			pushServerLineGradient(State.GrabColor1, State.GrabColor2)
+		end,
+	})
+	secBeam:Space()
+
+	secBeam:Toggle({
+		Flag = "GrabRainbow",
+		Title = "Радужный перелив луча (Rainbow)",
+		Value = false,
+		Callback = function(v)
+			State.GrabRainbow = v
+		end,
+	})
+	secBeam:Space()
+
+	secBeam:Slider({
+		Flag = "GrabRainbowSpeed",
+		Title = "Скорость радуги луча",
+		Step = 0.1,
+		Value = { Min = 0.2, Max = 4.0, Default = 1.0 },
+		Callback = function(v)
+			State.GrabRainbowSpeed = tonumber(v) or 1.0
+		end,
+	})
+	secBeam:Space()
+
+	secBeam:Toggle({
+		Flag = "GrabSyncServer",
+		Title = "Синхронизация цвета с сервером (UpdateLineColors)",
+		Desc = "Передаёт 9-точечный градиент серверу при наличии поддержки",
+		Value = false,
+		Callback = function(v)
+			State.GrabSyncServer = v
+		end,
+	})
+	secBeam:Space()
+
+	secBeam:Slider({
+		Flag = "GrabWidth",
+		Title = "Толщина луча",
+		Step = 0.05,
+		Value = { Min = 0.05, Max = 2.2, Default = 0.35 },
+		Callback = function(v)
+			State.GrabWidth = tonumber(v) or 0.35
+		end,
+	})
+	secBeam:Space()
+
+	secBeam:Slider({
+		Flag = "GrabTextureSpeed",
+		Title = "Скорость движения текстуры",
+		Step = 0.2,
+		Value = { Min = 0, Max = 10, Default = 2.0 },
+		Callback = function(v)
+			State.GrabTextureSpeed = tonumber(v) or 2.0
+		end,
+	})
+	secBeam:Space()
+
+	secBeam:Slider({
+		Flag = "GrabCurve",
+		Title = "Дуга / Изгиб луча",
+		Step = 0.2,
+		Value = { Min = -5, Max = 5, Default = 0 },
+		Callback = function(v)
+			State.GrabCurve = tonumber(v) or 0
+		end,
+	})
+	secBeam:Space()
+
+	secBeam:Slider({
+		Flag = "GrabTransparency",
+		Title = "Прозрачность луча",
+		Step = 0.05,
+		Value = { Min = 0, Max = 0.95, Default = 0.05 },
+		Callback = function(v)
+			State.GrabTransparency = tonumber(v) or 0.05
+		end,
+	})
+
+	T:Space()
+
+	local secHand = T:Section({
+		Title = "Луч из руки, Звук и 3D-эффекты захвата",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secHand:Toggle({
+		Flag = "GrabHandView",
+		Title = "Реалистичный луч из руки (Hand Grab Beam)",
+		Desc = "Луч исходит прямо из ладони вашего персонажа",
+		Value = false,
+		Callback = function(v)
+			State.GrabHandView = v
+		end,
+	})
+	secHand:Space()
+
+	secHand:Dropdown({
+		Flag = "GrabHandSide",
+		Title = "Выбор руки",
+		Values = { "Правая рука", "Левая рука" },
+		Value = "Правая рука",
+		Callback = function(v)
+			State.GrabHandSide = v
+		end,
+	})
+	secHand:Space()
+
+	secHand:Dropdown({
+		Flag = "GrabSoundMode",
+		Title = "Звук луча захвата",
+		Values = { "Стандартный", "Старый (Old FTAP)", "Без звука" },
+		Value = "Стандартный",
+		Callback = function(v)
+			State.GrabSoundMode = v
+		end,
+	})
+	secHand:Space()
+	secHand:Divider()
+	secHand:Space()
+
+	secHand:Toggle({
+		Flag = "GrabSnapBurst",
+		Title = "Вспышка и искры при броске (Grab Snap Burst)",
+		Desc = "Неоновая сфера и 20 искр в точке отпускания или броска предмета",
+		Value = true,
+		Callback = function(v)
+			State.GrabSnapBurst = v
+		end,
+	})
+	secHand:Space()
+
+	secHand:Toggle({
+		Flag = "GrabOrb",
+		Title = "Пульсирующая сфера в точке захвата (Grab Orb)",
+		Value = false,
+		Callback = function(v)
+			State.GrabOrb = v
+			if Workspace:FindFirstChild("GrabParts") then
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
+			end
+		end,
+	})
+	secHand:Space()
+
+	secHand:Slider({
+		Flag = "GrabOrbSize",
+		Title = "Размер сферы захвата",
+		Step = 0.1,
+		Value = { Min = 0.4, Max = 3.0, Default = 1.1 },
+		Callback = function(v)
+			State.GrabOrbSize = tonumber(v) or 1.1
+		end,
+	})
+	secHand:Space()
+
+	secHand:Toggle({
+		Flag = "GrabPointLight",
+		Title = "Динамическое освещение вокруг сферы",
+		Value = true,
+		Callback = function(v)
+			State.GrabPointLight = v
+		end,
+	})
+	secHand:Space()
+
+	secHand:Toggle({
+		Flag = "GrabSparks",
+		Title = "Искры в точке захвата",
+		Value = false,
+		Callback = function(v)
+			State.GrabSparks = v
+			if Workspace:FindFirstChild("GrabParts") then
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
+			end
+		end,
+	})
+	secHand:Space()
+
+	secHand:Toggle({
+		Flag = "Grab3DEffect",
+		Title = "3D-геометрия вдоль луча захвата",
+		Value = false,
+		Callback = function(v)
+			State.Grab3DEffect = v
+			if Workspace:FindFirstChild("GrabParts") then
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
+			end
+		end,
+	})
+	secHand:Space()
+
+	secHand:Dropdown({
+		Flag = "Grab3DStyle",
+		Title = "Стиль 3D-эффекта луча",
+		Values = {
+			"Энергетические кольца",
+			"Цепь (3D Chain)",
+			"Двойная спираль (DNA Helix)",
+		},
+		Value = "Энергетические кольца",
+		Callback = function(v)
+			State.Grab3DStyle = v
+		end,
+	})
+	secHand:Space()
+
+	secHand:Toggle({
+		Flag = "GrabTargetHighlight",
+		Title = "Неоновая обводка схваченного объекта / игрока",
+		Desc = "Подсвечивает цель, которую вы удерживаете лучом в FTAP",
+		Value = false,
+		Callback = function(v)
+			State.GrabTargetHighlight = v
+			if not v and ActiveGrabFX.TargetHL then
+				safeDestroy(ActiveGrabFX.TargetHL)
+				ActiveGrabFX.TargetHL = nil
+			end
+		end,
+	})
+end
+
+-- ============================================================================
+-- ВКЛАДКА 5: КОСМЕТИКА И АУРЫ ПЕРСОНАЖА
+-- ============================================================================
+do
+	local T = Tabs.Cosmetics
+
+	local secPalette = T:Section({
+		Title = "Единая палитра косметики",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	addColorpicker(secPalette, {
+		Flag = "CosmeticColor1",
+		Title = "Основной цвет косметики",
+		Default = State.CosmeticColor1,
+		Callback = function(c)
+			State.CosmeticColor1 = c
+			rebuildCosmetics()
+			if State.MapNeonAccents then
+				updateMapNeonAccents()
+			end
+		end,
+	})
+	secPalette:Space()
+
+	addColorpicker(secPalette, {
+		Flag = "CosmeticColor2",
+		Title = "Дополнительный цвет (Градиент)",
+		Default = State.CosmeticColor2,
+		Callback = function(c)
+			State.CosmeticColor2 = c
+			rebuildCosmetics()
+		end,
+	})
+	secPalette:Space()
+
+	secPalette:Toggle({
+		Flag = "CosmeticRainbow",
+		Title = "Радужный режим всей косметики",
+		Value = false,
+		Callback = function(v)
+			State.CosmeticRainbow = v
+			if not v then
+				rebuildCosmetics()
+			end
+		end,
+	})
+
+	T:Space()
+
+	local secWings = T:Section({
+		Title = "Анимированные Крылья, Нимб и China Hat",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secWings:Toggle({
+		Flag = "WingsEnabled",
+		Title = "Анимированные крылья за спиной",
+		Desc = "Без коллизий и веса — не влияют на физику грабов в FTAP",
+		Value = false,
+		Callback = function(v)
+			State.WingsEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+	secWings:Space()
+
+	secWings:Dropdown({
+		Flag = "WingsStyle",
+		Title = "Стиль крыльев",
+		Values = {
+			"Ангельские (Angel)",
+			"Демонические (Demon)",
+			"Кибер-неон (Cyber)",
+			"Бабочка (Butterfly)",
+		},
+		Value = "Ангельские (Angel)",
+		Callback = function(v)
+			State.WingsStyle = v
+			rebuildCosmetics()
+		end,
+	})
+	secWings:Space()
+
+	secWings:Slider({
+		Flag = "WingsScale",
+		Title = "Размах крыльев",
+		Step = 0.1,
+		Value = { Min = 0.5, Max = 2.5, Default = 1.0 },
+		Callback = function(v)
+			State.WingsScale = tonumber(v) or 1.0
+		end,
+	})
+	secWings:Space()
+
+	secWings:Slider({
+		Flag = "WingsSpeed",
+		Title = "Скорость взмахов",
+		Step = 0.2,
+		Value = { Min = 0.4, Max = 5.0, Default = 2.2 },
+		Callback = function(v)
+			State.WingsSpeed = tonumber(v) or 2.2
+		end,
+	})
+	secWings:Space()
+	secWings:Divider()
+	secWings:Space()
+
+	secWings:Toggle({
+		Flag = "HaloEnabled",
+		Title = "Парящий Нимб над головой (Halo)",
+		Value = false,
+		Callback = function(v)
+			State.HaloEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+	secWings:Space()
+
+	secWings:Dropdown({
+		Flag = "HaloStyle",
+		Title = "Форма нимба",
+		Values = { "Кольцо света", "Двойной нимб", "Звёздная корона" },
+		Value = "Кольцо света",
+		Callback = function(v)
+			State.HaloStyle = v
+			rebuildCosmetics()
+		end,
+	})
+	secWings:Space()
+	secWings:Divider()
+	secWings:Space()
+
+	secWings:Toggle({
+		Flag = "ChinaHatEnabled",
+		Title = "Светящаяся конусная шляпа (China Hat)",
+		Value = false,
+		Callback = function(v)
+			State.ChinaHatEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+	secWings:Space()
+
+	secWings:Slider({
+		Flag = "ChinaHatSize",
+		Title = "Размер шляпы",
+		Step = 0.1,
+		Value = { Min = 0.5, Max = 2.2, Default = 1.0 },
+		Callback = function(v)
+			State.ChinaHatSize = tonumber(v) or 1.0
+		end,
+	})
+	secWings:Space()
+
+	secWings:Slider({
+		Flag = "ChinaHatTransparency",
+		Title = "Прозрачность шляпы",
+		Step = 0.05,
+		Value = { Min = 0, Max = 0.85, Default = 0.25 },
+		Callback = function(v)
+			State.ChinaHatTransparency = tonumber(v) or 0.25
+		end,
+	})
+
+	T:Space()
+
+	local secFX = T:Section({
+		Title = "Орбиты, Ауры, Шлейфы и Материал Аватара",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secFX:Toggle({
+		Flag = "OrbsEnabled",
+		Title = "Орбитальные сферы со шлейфами",
+		Value = false,
+		Callback = function(v)
+			State.OrbsEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+	secFX:Space()
+
+	secFX:Slider({
+		Flag = "OrbsCount",
+		Title = "Количество сфер",
+		Step = 1,
+		Value = { Min = 2, Max = 8, Default = 4 },
+		Callback = function(v)
+			State.OrbsCount = tonumber(v) or 4
+			if State.OrbsEnabled then
+				rebuildCosmetics()
+			end
+		end,
+	})
+	secFX:Space()
+
+	secFX:Slider({
+		Flag = "OrbsSpeed",
+		Title = "Скорость вращения орбит",
+		Step = 0.2,
+		Value = { Min = 0.4, Max = 5.0, Default = 1.8 },
+		Callback = function(v)
+			State.OrbsSpeed = tonumber(v) or 1.8
+		end,
+	})
+	secFX:Space()
+
+	secFX:Toggle({
+		Flag = "AuraEnabled",
+		Title = "Аура частиц вокруг персонажа",
+		Value = false,
+		Callback = function(v)
+			State.AuraEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+	secFX:Space()
+
+	secFX:Dropdown({
+		Flag = "AuraStyle",
+		Title = "Стиль ауры",
+		Values = {
+			"Космические искры",
+			"Лепестки сакуры",
+			"Теневое пламя",
+			"Электричество",
+			"Сердечки",
+		},
+		Value = "Космические искры",
+		Callback = function(v)
+			State.AuraStyle = v
+			if State.AuraEnabled then
+				rebuildCosmetics()
+			end
+		end,
+	})
+	secFX:Space()
+
+	secFX:Toggle({
+		Flag = "TrailsEnabled",
+		Title = "Неоновые шлейфы при движении (Trails)",
+		Value = false,
+		Callback = function(v)
+			State.TrailsEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+	secFX:Space()
+
+	secFX:Slider({
+		Flag = "TrailLifetime",
+		Title = "Длина шлейфа",
+		Step = 0.05,
+		Value = { Min = 0.15, Max = 2.0, Default = 0.65 },
+		Callback = function(v)
+			State.TrailLifetime = tonumber(v) or 0.65
+			if State.TrailsEnabled then
+				rebuildCosmetics()
+			end
+		end,
+	})
+	secFX:Space()
+
+	secFX:Toggle({
+		Flag = "JumpRingsEnabled",
+		Title = "Неоновые кольца прыжка и приземления (Jump Rings)",
+		Desc = "Лёгкое расширяющееся кольцо за 0.3 сек при каждом прыжке и касании земли",
+		Value = true,
+		Callback = function(v)
+			State.JumpRingsEnabled = v
+		end,
+	})
+	secFX:Space()
+
+	addColorpicker(secFX, {
+		Flag = "RingColor",
+		Title = "Цвет колец прыжка (Ring Color)",
+		Default = State.RingColor,
+		Callback = function(c)
+			State.RingColor = c
+		end,
+	})
+	secFX:Space()
+
+	secFX:Slider({
+		Flag = "RingRadius",
+		Title = "Радиус колец прыжка (Ring Radius)",
+		Step = 0.5,
+		Value = { Min = 2.0, Max = 12.0, Default = 5.5 },
+		Callback = function(v)
+			State.RingRadius = tonumber(v) or 5.5
+		end,
+	})
+	secFX:Space()
+
+	secFX:Slider({
+		Flag = "RingThickness",
+		Title = "Толщина колец прыжка (Ring Thickness)",
+		Step = 0.02,
+		Value = { Min = 0.04, Max = 0.45, Default = 0.14 },
+		Callback = function(v)
+			State.RingThickness = tonumber(v) or 0.14
+		end,
+	})
+	secFX:Space()
+
+	secFX:Toggle({
+		Flag = "GhostTrailEnabled",
+		Title = "Призрачный ForceField-шлейф при беге (Ghost Trail)",
+		Desc = "Плавный силуэт за персонажем при скорости > 15",
+		Value = false,
+		Callback = function(v)
+			State.GhostTrailEnabled = v
+		end,
+	})
+	secFX:Space()
+
+	secFX:Toggle({
+		Flag = "JumpWaveEnabled",
+		Title = "Крупная ударная волна при прыжке",
+		Value = false,
+		Callback = function(v)
+			State.JumpWaveEnabled = v
+		end,
+	})
+	secFX:Space()
+
+	secFX:Toggle({
+		Flag = "FootstepRipples",
+		Title = "Неоновые круги под ногами при ходьбе",
+		Value = false,
+		Callback = function(v)
+			State.FootstepRipples = v
+		end,
+	})
+	secFX:Space()
+	secFX:Divider()
+	secFX:Space()
+
+	secFX:Toggle({
+		Flag = "SelfChamsEnabled",
+		Title = "Свой материал аватара (Self Chams)",
+		Value = false,
+		Callback = function(v)
+			State.SelfChamsEnabled = v
+			applySelfChams()
+		end,
+	})
+	secFX:Space()
+
+	secFX:Dropdown({
+		Flag = "SelfChamsMaterial",
+		Title = "Материал персонажа",
+		Values = { "ForceField", "Neon", "Glass", "Foil" },
+		Value = "ForceField",
+		Callback = function(v)
+			State.SelfChamsMaterial = v
+			applySelfChams()
+		end,
+	})
+	secFX:Space()
+
+	secFX:Slider({
+		Flag = "SelfChamsTransparency",
+		Title = "Прозрачность аватара",
+		Step = 0.05,
+		Value = { Min = 0, Max = 0.85, Default = 0.2 },
+		Callback = function(v)
+			State.SelfChamsTransparency = tonumber(v) or 0.2
+			applySelfChams()
+		end,
+	})
+end
+
+-- ============================================================================
+-- ВКЛАДКА 6: ЭСТЕТИЧНАЯ ПОДСВЕТКА ИГРОКОВ И PCLD
+-- ============================================================================
+do
+	local T = Tabs.Players
+
+	local secHL = T:Section({
+		Title = "Визуальная подсветка игроков (Highlights)",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secHL:Toggle({
+		Flag = "ChamsEnabled",
+		Title = "Включить подсветку игроков",
+		Value = false,
+		Callback = function(v)
+			State.ChamsEnabled = v
+		end,
+	})
+	secHL:Space()
+
+	addColorpicker(secHL, {
+		Flag = "ChamsFillColor",
+		Title = "Цвет заливки (Fill)",
+		Default = State.ChamsFillColor,
+		Callback = function(c)
+			State.ChamsFillColor = c
+		end,
+	})
+	secHL:Space()
+
+	addColorpicker(secHL, {
+		Flag = "ChamsOutlineColor",
+		Title = "Цвет контура (Outline)",
+		Default = State.ChamsOutlineColor,
+		Callback = function(c)
+			State.ChamsOutlineColor = c
+		end,
+	})
+	secHL:Space()
+
+	secHL:Toggle({
+		Flag = "ChamsHighlightFriends",
+		Title = "Выделять друзей в Roblox отдельным цветом",
+		Value = true,
+		Callback = function(v)
+			State.ChamsHighlightFriends = v
+		end,
+	})
+	secHL:Space()
+
+	addColorpicker(secHL, {
+		Flag = "ChamsFriendColor",
+		Title = "Цвет друзей",
+		Default = State.ChamsFriendColor,
+		Callback = function(c)
+			State.ChamsFriendColor = c
+		end,
+	})
+	secHL:Space()
+
+	secHL:Slider({
+		Flag = "ChamsFillTrans",
+		Title = "Прозрачность заливки",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1, Default = 0.65 },
+		Callback = function(v)
+			State.ChamsFillTrans = tonumber(v) or 0.65
+		end,
+	})
+	secHL:Space()
+
+	secHL:Slider({
+		Flag = "ChamsOutlineTrans",
+		Title = "Прозрачность контура",
+		Step = 0.05,
+		Value = { Min = 0, Max = 1, Default = 0.1 },
+		Callback = function(v)
+			State.ChamsOutlineTrans = tonumber(v) or 0.1
+		end,
+	})
+	secHL:Space()
+
+	secHL:Toggle({
+		Flag = "ChamsRainbow",
+		Title = "Радужная подсветка",
+		Value = false,
+		Callback = function(v)
+			State.ChamsRainbow = v
+		end,
+	})
+	secHL:Space()
+
+	secHL:Toggle({
+		Flag = "ChamsAlwaysOnTop",
+		Title = "Отображать поверх объектов (AlwaysOnTop)",
+		Value = true,
+		Callback = function(v)
+			State.ChamsAlwaysOnTop = v
+		end,
+	})
+	secHL:Space()
+
+	secHL:Toggle({
+		Flag = "NametagsEnabled",
+		Title = "Теги над головой (Player | Дистанция + ★ Друзья)",
+		Desc = "Обновляет дистанцию в метрах и помечает друзей звездой ★",
+		Value = true,
+		Callback = function(v)
+			State.NametagsEnabled = v
+		end,
+	})
+	secHL:Space()
+
+	secHL:Toggle({
+		Flag = "PalletGlowEnabled",
+		Title = "Подсветка и неоновый шлейф паллетов (Pallet Glow)",
+		Desc = "Находит паллеты на карте FTAP и добавляет контур + лёгкий шлейф",
+		Value = true,
+		Callback = function(v)
+			State.PalletGlowEnabled = v
+			if not v then
+				clearAllPallets()
+			end
+		end,
+	})
+
+	T:Space()
+
+	local secPCLD = T:Section({
+		Title = "Индикатор серверного хитбокса FTAP (PCLD)",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secPCLD:Toggle({
+		Flag = "PCLDEnabled",
+		Title = "Плавный визуал PCLD (Location Detector)",
+		Desc = "Отображает сглаженный бокс PlayerCharacterLocationDetector в FTAP",
+		Value = false,
+		Callback = function(v)
+			State.PCLDEnabled = v
+			if not v then
+				clearAllPCLD()
+			end
+		end,
+	})
+	secPCLD:Space()
+
+	addColorpicker(secPCLD, {
+		Flag = "PCLDColor",
+		Title = "Цвет индикатора PCLD",
+		Default = State.PCLDColor,
+		Callback = function(c)
+			State.PCLDColor = c
+		end,
+	})
+	secPCLD:Space()
+
+	secPCLD:Toggle({
+		Flag = "PCLDGlow",
+		Title = "Свечение вокруг PCLD",
+		Value = true,
+		Callback = function(v)
+			State.PCLDGlow = v
+		end,
+	})
+end
+
+-- ============================================================================
+-- ВКЛАДКА 6B: PALLET CUSTOMIZER PRO (PNG / JPG / GIF V2)
+-- ============================================================================
+do
+	local T = Tabs.Pallets
+
+	local secMain = T:Section({
+		Title = "Кастомизатор Паллет FTAP (PNG / JPG / GIF V2)",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	local statusPara = secMain:Paragraph({
+		Title = "Статус кастомизатора",
+		Desc = PalletCustomizerAPI.CanCustomAsset()
+			and "Готов: поддерживаются прямые ссылки PNG / JPG / GIF и Roblox Asset ID."
+			or "Режим Asset ID: экзекутор без writefile/getcustomasset (работают Roblox ID и rbxassetid://).",
+	})
+	secMain:Space()
+
+	PalletCustomizerAPI.SetStatusListener(function(msg, isErr)
+		pcall(function()
+			if statusPara and statusPara.SetDesc then
+				statusPara:SetDesc(msg)
+			end
+		end)
+		if isErr and WindUI and WindUI.Notify then
+			pcall(function()
+				WindUI:Notify({
+					Title = "Pallet Customizer",
+					Content = msg,
+					Icon = "lucide:alert-circle",
+					Duration = 3,
+				})
+			end)
+		end
+	end)
+
+	secMain:Toggle({
+		Flag = "PalletCustomEnabled",
+		Title = "Включить кастомизацию паллет (Pallet Customizer)",
+		Desc = "Оформляет верх, низ и 4 боковые грани паллет с полной обратимостью при выключении",
+		Value = State.PalletCustomEnabled,
+		Callback = function(v)
+			TogglePalletEnabled(v)
+		end,
+	})
+	secMain:Space()
+
+	secMain:Toggle({
+		Flag = "PalletOnlyMine",
+		Title = "Только мои паллеты (Only My Toys)",
+		Desc = "Ищет в папке <ВашНик>SpawnedInToys, иначе — во всём Workspace",
+		Value = State.PalletOnlyMine,
+		Callback = function(v)
+			State.PalletOnlyMine = v
+			if State.PalletCustomEnabled then
+				PalletCustomizerAPI.ConnectContainer()
+			end
+		end,
+	})
+	secMain:Space()
+
+	secMain:Input({
+		Flag = "PalletImageUrl",
+		Title = "Ссылка (PNG / JPG / GIF) или Roblox Asset ID",
+		Desc = "Вставьте прямую ссылку на картинку/GIF или числовой ID декали/изображения",
+		Value = State.PalletImageUrl,
+		Placeholder = "https://.../image.gif или 123456789",
+		Callback = function(val)
+			SetPalletImage(val)
+		end,
+	})
+	secMain:Space()
+
+	secMain:Input({
+		Flag = "PalletText",
+		Title = "Текст по 4 сторонам паллеты",
+		Desc = "Отображается сверху и снизу паллеты по краям",
+		Value = State.PalletText,
+		Placeholder = "Введите текст...",
+		Callback = function(val)
+			SetPalletText(val)
+		end,
+	})
+	secMain:Space()
+
+	addColorpicker(secMain, {
+		Flag = "PalletColor",
+		Title = "Основной цвет паллеты",
+		Default = State.PalletColor,
+		Callback = function(c)
+			SetPalletColor(c)
+		end,
+	})
+	secMain:Space()
+
+	secMain:Toggle({
+		Flag = "PalletTransparent",
+		Title = "Прозрачная паллета при картинке",
+		Desc = "Скрывает деревянную текстуру паллеты, пока применено изображение или GIF",
+		Value = State.PalletTransparent,
+		Callback = function(v)
+			State.PalletTransparent = v
+			if State.PalletCustomEnabled then
+				PalletCustomizerAPI.RefreshAll()
+			end
+		end,
+	})
+	secMain:Space()
+
+	secMain:Toggle({
+		Flag = "PalletBorders",
+		Title = "Боковые цветные рамки (Borders)",
+		Desc = "Окрашивает 4 торца паллеты в доминирующий цвет картинки или каждого кадра GIF",
+		Value = State.PalletBorders,
+		Callback = function(v)
+			State.PalletBorders = v
+			if State.PalletCustomEnabled then
+				PalletCustomizerAPI.RefreshAll()
+			end
+		end,
+	})
+	secMain:Space()
+
+	secMain:Button({
+		Title = "Сбросить настройки паллет по умолчанию",
+		Icon = "lucide:rotate-ccw",
+		Justify = "Center",
+		Callback = function()
+			PalletCustomizerAPI.ResetDefaults()
+		end,
+	})
+
+	T:Space()
+
+	local secFiles = T:Section({
+		Title = "Локальная коллекция (workspace/PalletImages)",
+		Box = true,
+		BoxBorder = true,
+		Opened = false,
+	})
+
+	if PalletCustomizerAPI.CanCustomAsset() then
+		local saveFileName = ""
+		local initialFiles = PalletCustomizerAPI.ListImages()
+		local selectedSavedFile = initialFiles[1] or ""
+
+		secFiles:Input({
+			Title = "Имя файла для сохранения (без расширения)",
+			Placeholder = "my_pallet_gif",
+			Value = "",
+			Callback = function(v)
+				saveFileName = tostring(v or "")
+			end,
+		})
+		secFiles:Space()
+
+		local savedDropdown = secFiles:Dropdown({
+			Title = "Сохранённые изображения в PalletImages",
+			Values = (#initialFiles > 0) and initialFiles or { "(папка пуста)" },
+			Value = (#initialFiles > 0) and initialFiles[1] or "(папка пуста)",
+			Callback = function(v)
+				if v ~= "(папка пуста)" then
+					selectedSavedFile = v
+				end
+			end,
+		})
+		secFiles:Space()
+
+		secFiles:Button({
+			Title = "Сохранить текущую картинку / GIF в PalletImages",
+			Icon = "lucide:save",
+			Justify = "Center",
+			Callback = function()
+				local saved, err = PalletCustomizerAPI.SaveImage(saveFileName)
+				if saved then
+					selectedSavedFile = saved
+					local updated = PalletCustomizerAPI.ListImages()
+					pcall(function()
+						savedDropdown:Refresh((#updated > 0) and updated or { "(папка пуста)" })
+					end)
+					WindUI:Notify({
+						Title = "Сохранено",
+						Content = "Файл: PalletImages/" .. saved,
+						Icon = "lucide:check",
+						Duration = 3,
+					})
+				else
+					WindUI:Notify({
+						Title = "Ошибка сохранения",
+						Content = tostring(err),
+						Icon = "lucide:alert-circle",
+						Duration = 3,
+					})
+				end
+			end,
+		})
+		secFiles:Space()
+
+		secFiles:Button({
+			Title = "Загрузить выбранный файл из PalletImages",
+			Icon = "lucide:folder-open",
+			Justify = "Center",
+			Callback = function()
+				local okLoad, why = PalletCustomizerAPI.LoadFile(selectedSavedFile)
+				if not okLoad then
+					WindUI:Notify({
+						Title = "PalletImages",
+						Content = tostring(why),
+						Icon = "lucide:alert-circle",
+						Duration = 3,
+					})
+				end
+			end,
+		})
+	else
+		secFiles:Paragraph({
+			Title = "Локальный кэш недоступен",
+			Desc = "Экзекутор не поддерживает writefile / getcustomasset. Вы можете использовать числовые Roblox Asset ID во вкладке выше.",
+		})
+	end
+end
+
+-- ============================================================================
+-- ВКЛАДКА 7: КАМЕРА, ПРИЦЕЛ, HUD И FPS BOOST
+-- ============================================================================
+do
+	local T = Tabs.CameraHUD
+
+	local secCam = T:Section({
+		Title = "Камера, Вид от 1-го лица и Растяг экрана",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secCam:Toggle({
+		Flag = "DisableRagdollBlur",
+		Title = "Отключить размытие при регдолле FTAP (Disable Ragdoll Blur)",
+		Desc = "Убирает мыльный блюр экрана, когда вас хватают и кидают в FTAP",
+		Value = true,
+		Callback = function(v)
+			State.DisableRagdollBlur = v
+			if not v then
+				restoreRagdollBlurs()
+			end
+		end,
+	})
+	secCam:Space()
+
+	secCam:Toggle({
+		Flag = "CustomFOV",
+		Title = "Кастомное поле зрения (FOV)",
+		Value = false,
+		Callback = function(v)
+			State.CustomFOV = v
+			if not v and not IsOptifineZooming and Workspace.CurrentCamera and not State.FOVSmoothness then
+				CurrentSmoothFOV = OriginalCamera.FieldOfView
+				Workspace.CurrentCamera.FieldOfView = OriginalCamera.FieldOfView
+			end
+		end,
+	})
+	secCam:Space()
+
+	secCam:Slider({
+		Flag = "FOVValue",
+		Title = "Угол обзора (FOV)",
+		Step = 1,
+		Value = { Min = 40, Max = 120, Default = 85 },
+		Callback = function(v)
+			State.FOVValue = tonumber(v) or 85
+		end,
+	})
+	secCam:Space()
+
+	secCam:Toggle({
+		Flag = "FOVSmoothness",
+		Title = "Плавная инерция смены FOV (FOV Smoothness)",
+		Value = true,
+		Callback = function(v)
+			State.FOVSmoothness = v
+		end,
+	})
+	secCam:Space()
+
+	secCam:Toggle({
+		Flag = "OptifineZoomEnabled",
+		Title = "Плавный бинокль-зум (Optifine Zoom → 30 FOV)",
+		Desc = "Зажмите клавишу зума (по умолчанию C) для мягкого приближения",
+		Value = true,
+		Callback = function(v)
+			State.OptifineZoomEnabled = v
+			if not v then
+				IsOptifineZooming = false
+			end
+		end,
+	})
+	secCam:Space()
+
+	secCam:Dropdown({
+		Flag = "ZoomKeyChoice",
+		Title = "Клавиша зажатия Optifine Zoom",
+		Values = { "C", "Z", "X", "G", "LeftAlt" },
+		Value = "C",
+		Callback = function(v)
+			IsOptifineZooming = false
+			pcall(function()
+				if type(v) == "string" and Enum.KeyCode[v] then
+					State.ZoomKey = Enum.KeyCode[v]
+				end
+			end)
+		end,
+	})
+	secCam:Space()
+
+	LiveUIRefs.SpeedLinesActive = secCam:Toggle({
+		Flag = "SpeedLinesActive",
+		Title = "Режим Speed Lines & Velocity FOV (Клавиша V)",
+		Desc = "При высокой скорости (> порога) включает экранные линии скорости и мягкий рывок FOV",
+		Value = false,
+		Callback = function(v)
+			if IsSyncingLiveUI then
+				return
+			end
+			State.SpeedLinesActive = v
+			createSpeedLinesUI()
+		end,
+	})
+	secCam:Space()
+
+	secCam:Slider({
+		Flag = "SpeedThreshold",
+		Title = "Порог скорости для Speed Lines",
+		Step = 5,
+		Value = { Min = 20, Max = 120, Default = 45 },
+		Callback = function(v)
+			State.SpeedThreshold = tonumber(v) or 45
+		end,
+	})
+	secCam:Space()
+
+	secCam:Toggle({
+		Flag = "SpeedFOVEnabled",
+		Title = "Динамическое расширение FOV на скорости (+12°)",
+		Desc = "Плавно расширяет угол обзора при активном режиме Speed Lines [V]",
+		Value = true,
+		Callback = function(v)
+			State.SpeedFOVEnabled = v
+		end,
+	})
+	secCam:Space()
+
+	secCam:Toggle({
+		Flag = "RealFirstPerson",
+		Title = "Видимые руки и тело от 1-го лица (Real FP)",
+		Desc = "Отлично сочетается с лучом граба из руки",
+		Value = false,
+		Callback = function(v)
+			State.RealFirstPerson = v
+			if not v and LocalPlayer.Character and Workspace.CurrentCamera then
+				local head = LocalPlayer.Character:FindFirstChild("Head")
+				if head and (Workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude < 1.8 then
+					for _, part in ipairs(LocalPlayer.Character:GetChildren()) do
+						if part:IsA("BasePart") and part.Name ~= "Head" and part.Name ~= "HumanoidRootPart" then
+							part.LocalTransparencyModifier = 1
+						end
+					end
+				end
+			end
+		end,
+	})
+	secCam:Space()
+
+	secCam:Slider({
+		Flag = "RFPArmTrans",
+		Title = "Прозрачность рук от 1-го лица",
+		Step = 0.05,
+		Value = { Min = 0, Max = 0.85, Default = 0.15 },
+		Callback = function(v)
+			State.RFPArmTrans = tonumber(v) or 0.15
+		end,
+	})
+	secCam:Space()
+
+	secCam:Toggle({
+		Flag = "UnlockZoom",
+		Title = "Снять лимит отдаления камеры",
+		Value = false,
+		Callback = function(v)
+			State.UnlockZoom = v
+			if not v then
+				LocalPlayer.CameraMaxZoomDistance = OriginalCamera.MaxZoom
+			end
+		end,
+	})
+	secCam:Space()
+
+	secCam:Slider({
+		Flag = "MaxZoom",
+		Title = "Максимальный зум камеры",
+		Step = 10,
+		Value = { Min = 20, Max = 1000, Default = 250 },
+		Callback = function(v)
+			State.MaxZoom = tonumber(v) or 250
+		end,
+	})
+	secCam:Space()
+
+	secCam:Toggle({
+		Flag = "StretchEnabled",
+		Title = "Растяг экрана (Aspect Ratio / 4:3)",
+		Value = false,
+		Callback = function(v)
+			State.StretchEnabled = v
+		end,
+	})
+	secCam:Space()
+
+	secCam:Slider({
+		Flag = "StretchRatio",
+		Title = "Коэффициент растяга (0.75 = 4:3)",
+		Step = 0.05,
+		Value = { Min = 0.55, Max = 1.15, Default = 0.80 },
+		Callback = function(v)
+			State.StretchRatio = tonumber(v) or 0.80
+		end,
+	})
+	secCam:Space()
+
+	secCam:Toggle({
+		Flag = "CinemaBars",
+		Title = "Кинематографичные полосы (Cinema Bars)",
+		Desc = "Чёрные рамки сверху и снизу для красивых эдитов и клипов",
+		Value = false,
+		Callback = function(v)
+			State.CinemaBars = v
+			updateCinemaBars()
+		end,
+	})
+
+	T:Space()
+
+	local secCross = T:Section({
+		Title = "Кастомный Прицел (Crosshair)",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secCross:Toggle({
+		Flag = "CrosshairEnabled",
+		Title = "Включить кастомный прицел",
+		Value = false,
+		Callback = function(v)
+			State.CrosshairEnabled = v
+			if not v then
+				UserInputService.MouseIconEnabled = true
+			elseif State.HideMouseIcon then
+				UserInputService.MouseIconEnabled = false
+			end
+		end,
+	})
+	secCross:Space()
+
+	secCross:Dropdown({
+		Flag = "CrosshairStyle",
+		Title = "Форма прицела",
+		Values = {
+			"Крест с точкой (Plus + Dot)",
+			"Классический крест (Cross)",
+			"Точка (Dot)",
+			"Кольцо (Circle)",
+			"Вращающийся сюрикен (Spin)",
+		},
+		Value = "Крест с точкой (Plus + Dot)",
+		Callback = function(v)
+			State.CrosshairStyle = v
+		end,
+	})
+	secCross:Space()
+
+	secCross:Slider({
+		Flag = "CrosshairSize",
+		Title = "Размер прицела",
+		Step = 1,
+		Value = { Min = 3, Max = 28, Default = 10 },
+		Callback = function(v)
+			State.CrosshairSize = tonumber(v) or 10
+		end,
+	})
+	secCross:Space()
+
+	secCross:Slider({
+		Flag = "CrosshairThickness",
+		Title = "Толщина линий",
+		Step = 1,
+		Value = { Min = 1, Max = 6, Default = 2 },
+		Callback = function(v)
+			State.CrosshairThickness = tonumber(v) or 2
+		end,
+	})
+	secCross:Space()
+
+	secCross:Slider({
+		Flag = "CrosshairGap",
+		Title = "Центральный зазор (Gap)",
+		Step = 1,
+		Value = { Min = 0, Max = 20, Default = 5 },
+		Callback = function(v)
+			State.CrosshairGap = tonumber(v) or 5
+		end,
+	})
+	secCross:Space()
+
+	addColorpicker(secCross, {
+		Flag = "CrosshairColor",
+		Title = "Цвет прицела",
+		Default = State.CrosshairColor,
+		Callback = function(c)
+			State.CrosshairColor = c
+		end,
+	})
+	secCross:Space()
+
+	secCross:Toggle({
+		Flag = "CrosshairRainbow",
+		Title = "Радужный прицел",
+		Value = false,
+		Callback = function(v)
+			State.CrosshairRainbow = v
+		end,
+	})
+	secCross:Space()
+
+	secCross:Toggle({
+		Flag = "HideMouseIcon",
+		Title = "Скрывать стандартную иконку курсора",
+		Value = false,
+		Callback = function(v)
+			State.HideMouseIcon = v
+			if State.CrosshairEnabled then
+				UserInputService.MouseIconEnabled = not v
+			end
+		end,
+	})
+
+	T:Space()
+
+	local secHUD = T:Section({
+		Title = "Ватермарка Endoris HUD и Оптимизация FPS",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secHUD:Toggle({
+		Flag = "HUDEnabled",
+		Title = "Показывать оверлей Endoris HUD",
+		Desc = "Стильная стеклянная панель с FPS, Пингом, Временем и Пресетом",
+		Value = true,
+		Callback = function(v)
+			State.HUDEnabled = v
+			updateHUDPosition()
+		end,
+	})
+	secHUD:Space()
+
+	secHUD:Dropdown({
+		Flag = "HUDPosition",
+		Title = "Расположение HUD на экране",
+		Values = {
+			"Сверху справа",
+			"Сверху слева",
+			"Сверху по центру",
+			"Снизу слева",
+		},
+		Value = "Сверху справа",
+		Callback = function(v)
+			State.HUDPosition = v
+			updateHUDPosition()
+		end,
+	})
+	secHUD:Space()
+
+	addColorpicker(secHUD, {
+		Flag = "HUDColor",
+		Title = "Акцентный цвет рамки HUD",
+		Default = State.HUDColor,
+		Callback = function(c)
+			State.HUDColor = c
+		end,
+	})
+	secHUD:Space()
+
+	secHUD:Toggle({
+		Flag = "HUDRainbow",
+		Title = "Радужная подсветка рамки HUD",
+		Value = false,
+		Callback = function(v)
+			State.HUDRainbow = v
+		end,
+	})
+	secHUD:Space()
+	secHUD:Divider()
+	secHUD:Space()
+
+	secHUD:Toggle({
+		Flag = "FPSBoost",
+		Title = "Режим повышения FPS (SmoothPlastic + Без теней)",
+		Value = false,
+		Callback = function(v)
+			State.FPSBoost = v
+			applyFPSBoost(v)
+		end,
+	})
+end
+
+-- ============================================================================
+-- 14. ФУНКЦИЯ ПОЛНОГО СБРОСА И ВЫГРУЗКИ (CLEANUP)
+-- ============================================================================
+local function resetAllVisuals()
+	State.TimeCycleEnabled = false
+	State.TimeCycle = false
+	State.SeasonsEnabled = false
+	State.AutoSeasonCycle = false
+	State.AutoWeather = false
+	CurrentRainDim = 0
+	restoreOriginalLighting()
+
+	State.CloudsHideAll = false
+	State.LowCloudsEnabled = false
+	syncLowCloudsLayer()
+
+	State.WeatherEnabled = false
+	syncWeatherEngine()
+
+	State.WetMapEnabled = false
+	applyWetMapShader()
+
+	State.DynamicWaterEnabled = false
+	applyDynamicTerrainWater()
+
+	State.NonSwimmableWater = false
+	applyNonSwimmableWater()
+
+	State.VignetteEnabled = false
+	State.ScreenFilterEnabled = false
+	updateScreenSpaceShaders()
+
+	State.MapTheme = "Оригинал (Стандарт)"
+	State.OceanCustom = false
+	State.PoisonCustom = false
+	State.MapNeonAccents = false
+	restorePartCache(SavedSeasonParts)
+	restorePartCache(SavedMapParts)
+	restorePartCache(SavedOceanParts)
+	restorePartCache(SavedPoisonParts)
+	restorePartCache(NeonAccentParts)
+
+	State.GrabEnabled = false
+	State.GrabTargetHighlight = false
+	State.GrabSnapBurst = false
+	clearGrabFX(true, true)
+
+	TogglePalletEnabled(false)
+
+	State.VoidEffectEnabled = false
+	clearVoidProximityEffect()
+
+	State.WingsEnabled = false
+	State.HaloEnabled = false
+	State.ChinaHatEnabled = false
+	State.OrbsEnabled = false
+	State.AuraEnabled = false
+	State.TrailsEnabled = false
+	State.JumpWaveEnabled = false
+	State.JumpRingsEnabled = false
+	State.GhostTrailEnabled = false
+	for i = 1, #ActiveGhosts do
+		safeDestroy(ActiveGhosts[i])
+	end
+	table.clear(ActiveGhosts)
+	State.FootstepRipples = false
+	State.SelfChamsEnabled = false
+	restoreSelfChams()
+	rebuildCosmetics()
+
+	State.ChamsEnabled = false
+	State.NametagsEnabled = false
+	State.PalletGlowEnabled = false
+	State.PCLDEnabled = false
+	for plr in pairs(PlayerVisuals) do
+		clearPlayerVisual(plr)
+	end
+	clearAllPallets()
+	clearAllPCLD()
+
+	if State.FPSBoost then
+		State.FPSBoost = false
+		applyFPSBoost(false)
+	end
+
+	State.DisableRagdollBlur = false
+	restoreRagdollBlurs()
+	State.OptifineZoomEnabled = false
+	IsOptifineZooming = false
+	State.SpeedLinesActive = false
+	if SpeedLinesUI then
+		SpeedLinesUI.ImageTransparency = 1
+	end
+	State.CustomFOV = false
+	CurrentSmoothFOV = OriginalCamera.FieldOfView
+	State.UnlockZoom = false
+	State.StretchEnabled = false
+	State.CinemaBars = false
+	State.CrosshairEnabled = false
+	UserInputService.MouseIconEnabled = true
+	if Workspace.CurrentCamera then
+		Workspace.CurrentCamera.FieldOfView = OriginalCamera.FieldOfView
+	end
+	LocalPlayer.CameraMaxZoomDistance = OriginalCamera.MaxZoom
+	updateCinemaBars()
+end
+
+local function fullDestroy()
+	resetAllVisuals()
+	if PalletCustomizerAPI and PalletCustomizerAPI.Unload then
+		pcall(PalletCustomizerAPI.Unload)
+	end
+	for _, conn in ipairs(Connections) do
+		pcall(function()
+			conn:Disconnect()
+		end)
+	end
+	Connections = {}
+	for _, inst in ipairs(CreatedInstances) do
+		safeDestroy(inst)
+	end
+	CreatedInstances = {}
+	safeDestroy(OverlayGui)
+	safeDestroy(AdornFolder)
+	pcall(function()
+		Window:Destroy()
+	end)
+	if GlobalEnv.__EndorisVisualsCleanup == fullDestroy then
+		GlobalEnv.__EndorisVisualsCleanup = nil
+	end
+end
+
+GlobalEnv.__EndorisVisualsCleanup = fullDestroy
+
+-- ============================================================================
+-- ВКЛАДКА 8: НАСТРОЙКИ UI, ТЕМЫ И МЕНЕДЖЕР КОНФИГОВ
+-- ============================================================================
+do
+	local T = Tabs.Settings
+
+	local secUI = T:Section({
+		Title = "Оформление интерфейса WindUI",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	local themeList = {
+		"Endoris Aurora",
+		"Endoris Sakura",
+		"Endoris Cyber",
+		"Dark",
+		"Midnight",
+		"Violet",
+		"Sky",
+		"Cotton Candy",
+		"Rose",
+		"Amber",
+		"Emerald",
+		"Crimson",
+		"Indigo",
+		"Monokai Pro",
+		"Mellowsi",
+		"Rainbow",
+		"Light",
+	}
+
+	secUI:Dropdown({
+		Flag = "UIThemeName",
+		Title = "Тема оформления меню",
+		Values = themeList,
+		Value = "Endoris Aurora",
+		SearchBarEnabled = true,
+		Callback = function(themeName)
+			pcall(function()
+				WindUI:SetTheme(themeName)
+			end)
+		end,
+	})
+	secUI:Space()
+
+	secUI:Toggle({
+		Flag = "UITransparent",
+		Title = "Полупрозрачный стеклянный фон окна",
+		Value = true,
+		Callback = function(v)
+			pcall(function()
+				Window:ToggleTransparency(v)
+			end)
+		end,
+	})
+	secUI:Space()
+
+	secUI:Slider({
+		Flag = "UIScale",
+		Title = "Масштаб интерфейса (UI Scale)",
+		Step = 0.05,
+		Value = { Min = 0.75, Max = 1.25, Default = 1.0 },
+		Callback = function(v)
+			pcall(function()
+				Window:SetUIScale(tonumber(v) or 1.0)
+			end)
+		end,
+	})
+	secUI:Space()
+
+	secUI:Toggle({
+		Flag = "StreamerAnonymous",
+		Title = "Режим стримера (Скрыть ник и аватар в меню)",
+		Value = false,
+		Callback = function(v)
+			pcall(function()
+				if Window.User and Window.User.SetAnonymous then
+					Window.User:SetAnonymous(v)
+				end
+			end)
+		end,
+	})
+	secUI:Space()
+
+	secUI:Keybind({
+		Flag = "MenuToggleKey",
+		Title = "Клавиша открытия / скрытия меню",
+		Desc = "Нажмите для смены горячей клавиши (по умолчанию RightShift)",
+		Value = "RightShift",
+		Callback = function()
+			pcall(function()
+				Window:Toggle()
+			end)
+		end,
+	})
+
+	T:Space()
+
+	-- Менеджер конфигов
+	local secCfg = T:Section({
+		Title = "Сохранение и Загрузка Конфигов",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	local ConfigManager = Window.ConfigManager
+	if ConfigManager then
+		local currentConfigName = "default"
+		local allConfigs = ConfigManager:AllConfigs()
+		if #allConfigs == 0 then
+			allConfigs = { "default" }
+		end
+
+		local ConfigInput = secCfg:Input({
+			Title = "Имя конфига",
+			Value = "default",
+			Placeholder = "Введите название конфига...",
+			Callback = function(val)
+				local cleaned = tostring(val or ""):gsub("[^%w_%-]", "")
+				if cleaned ~= "" then
+					currentConfigName = cleaned
+				end
+			end,
+		})
+		secCfg:Space()
+
+		local ConfigDropdown = secCfg:Dropdown({
+			Title = "Сохранённые конфиги",
+			Values = allConfigs,
+			Value = allConfigs[1],
+			Callback = function(val)
+				if val and val ~= "" then
+					currentConfigName = val
+					pcall(function()
+						ConfigInput:Set(val)
+					end)
+				end
+			end,
+		})
+		secCfg:Space()
+
+		local autoLoadFlag = false
+		secCfg:Toggle({
+			Title = "Автозагрузка этого конфига при старте",
+			Value = false,
+			Callback = function(v)
+				autoLoadFlag = v
+			end,
+		})
+		secCfg:Space()
+
+		secCfg:Button({
+			Title = "Сохранить конфиг",
+			Icon = "lucide:save",
+			Color = Color3.fromHex("#7C3AED"),
+			Justify = "Center",
+			Callback = function()
+				local cfg = ConfigManager:Config(currentConfigName)
+				if cfg then
+					cfg:SetAutoLoad(autoLoadFlag)
+					cfg:Save()
+					local list = ConfigManager:AllConfigs()
+					if #list > 0 then
+						pcall(function()
+							ConfigDropdown:Refresh(list)
+						end)
+					end
+					WindUI:Notify({
+						Title = "Конфиг сохранён",
+						Content = "Профиль '" .. currentConfigName .. "' успешно записан.",
+						Icon = "lucide:check",
+						Duration = 3,
+					})
+				end
+			end,
+		})
+		secCfg:Space()
+
+		secCfg:Button({
+			Title = "Загрузить выбранный конфиг",
+			Icon = "lucide:download",
+			Justify = "Center",
+			Callback = function()
+				local cfg = ConfigManager:CreateConfig(currentConfigName)
+				if cfg and cfg:Load() then
+					task.delay(0.15, function()
+						for _, info in pairs(RegisteredColorpickers) do
+							if info.Element and info.Callback and info.Element.Default then
+								pcall(info.Callback, info.Element.Default, info.Element.Transparency)
+							end
+						end
+					end)
+					WindUI:Notify({
+						Title = "Конфиг загружен",
+						Content = "Применены настройки профиля '" .. currentConfigName .. "'.",
+						Icon = "lucide:refresh-cw",
+						Duration = 3,
+					})
+				else
+					WindUI:Notify({
+						Title = "Конфиг не найден",
+						Content = "Сначала сохраните профиль '" .. currentConfigName .. "'.",
+						Icon = "lucide:alert-circle",
+						Duration = 3,
+					})
+				end
+			end,
+		})
+		secCfg:Space()
+
+		secCfg:Button({
+			Title = "Удалить выбранный конфиг",
+			Icon = "lucide:trash-2",
+			Justify = "Center",
+			Callback = function()
+				ConfigManager:DeleteConfig(currentConfigName)
+				local list = ConfigManager:AllConfigs()
+				if #list == 0 then
+					list = { "default" }
+				end
+				pcall(function()
+					ConfigDropdown:Refresh(list)
+				end)
+				WindUI:Notify({
+					Title = "Конфиг удалён",
+					Content = "Профиль '" .. currentConfigName .. "' удалён.",
+					Icon = "lucide:trash-2",
+					Duration = 3,
+				})
+			end,
+		})
+	else
+		secCfg:Paragraph({
+			Title = "Файловая система недоступна",
+			Desc = "Текущая среда запуска не поддерживает writefile/readfile. Все визуалы работают в полном объёме внутри текущей сессии.",
+		})
+	end
+
+	T:Space()
+
+	local secManage = T:Section({
+		Title = "Управление скриптом",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secManage:Button({
+		Title = "Сбросить абсолютно все визуалы",
+		Icon = "lucide:rotate-ccw",
+		Justify = "Center",
+		Callback = function()
+			resetAllVisuals()
+			WindUI:Notify({
+				Title = "Все визуалы сброшены",
+				Content = "Восстановлен исходный вид игры.",
+				Icon = "lucide:check",
+				Duration = 3,
+			})
+		end,
+	})
+	secManage:Space()
+
+	secManage:Button({
+		Title = "Полностью выгрузить Endoris Visuals",
+		Icon = "lucide:power",
+		Color = Color3.fromHex("#EF4444"),
+		Justify = "Center",
+		Callback = function()
+			fullDestroy()
+		end,
+	})
+end
+
+pcall(function()
+	Window:SelectTab(1)
+end)
+
+WindUI:Notify({
+	Title = "Endoris Visuals загружен",
+	Content = "Добро пожаловать! Нажмите RightShift для скрытия/открытия меню.",
+	Icon = "lucide:sparkles",
+	Duration = 5,
+})
