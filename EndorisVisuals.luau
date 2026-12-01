@@ -229,15 +229,15 @@ local State = {
 	CustomLighting = false,
 	Fullbright = false,
 	NoFog = false,
-	GlobalShadows = Lighting.GlobalShadows,
+	GlobalShadows = true,
 	ClockTime = Lighting.ClockTime,
 	TimeCycle = false,
 	TimeCycleSpeed = 0.5,
 	TimeCycleEnabled = false,
 	TimeCycleLength = 10,
-	Brightness = Lighting.Brightness,
+	Brightness = math.clamp(Lighting.Brightness, 1.0, 2.5),
 	Exposure = Lighting.ExposureCompensation,
-	ShadowSoftness = Lighting.ShadowSoftness,
+	ShadowSoftness = math.clamp(Lighting.ShadowSoftness, 0.1, 0.4),
 	EnvDiffuse = Lighting.EnvironmentDiffuseScale,
 	EnvSpecular = Lighting.EnvironmentSpecularScale,
 	LightingTech = "Стандарт игры",
@@ -425,11 +425,16 @@ local State = {
 	GhostTrailEnabled = false,
 	FootstepRipples = false,
 
+	-- Idle VFX (бездействие) и Elemental Footsteps (следы от шагов)
+	IdleTime = 0,
+	IdleVFXEnabled = true,
+	ElementalFootstepsEnabled = true,
+
 	SelfChamsEnabled = false,
 	SelfChamsMaterial = "ForceField",
 	SelfChamsTransparency = 0.2,
 
-	-- Подсветка игроков и PCLD
+	-- Подсветка игроков и PCLD (выключены по умолчанию для чистого запуска)
 	ChamsEnabled = false,
 	ChamsFillColor = Color3.fromRGB(135, 90, 255),
 	ChamsOutlineColor = Color3.fromRGB(255, 255, 255),
@@ -439,8 +444,8 @@ local State = {
 	ChamsOutlineTrans = 0.1,
 	ChamsRainbow = false,
 	ChamsAlwaysOnTop = true,
-	NametagsEnabled = true,
-	PalletGlowEnabled = true,
+	NametagsEnabled = false,
+	PalletGlowEnabled = false,
 
 	PCLDEnabled = false,
 	PCLDColor = Color3.fromRGB(0, 220, 255),
@@ -621,51 +626,53 @@ local SKYBOX_CATALOG = {
 local PRESETS = {
 	["Vibecode Pink"] = {
 		ClockTime = 17.6,
-		Brightness = 1.45,
-		Exposure = -0.12,
+		Brightness = 1.65,
+		Exposure = -0.05,
 		EnvDiffuse = 0.65,
 		EnvSpecular = 0.85,
-		Ambient = Color3.fromRGB(116, 74, 108),
-		OutdoorAmbient = Color3.fromRGB(156, 102, 142),
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(116, 76, 112),
+		OutdoorAmbient = Color3.fromRGB(156, 104, 146),
 		ColorShiftTop = Color3.fromRGB(255, 168, 214),
 		ColorShiftBottom = Color3.fromRGB(112, 62, 104),
-		FogColor = Color3.fromRGB(228, 148, 198), -- Плавное слияние с горизонтом Pink Galaxy без шва
+		FogColor = Color3.fromRGB(228, 148, 198),
 		FogStart = 220,
 		FogEnd = 6500,
-		ShadowSoftness = 0.32,
+		ShadowSoftness = 0.28,
 		Sky = "Pink Galaxy",
 		StarCount = 3200,
 		Clouds = { Cover = 0.66, Density = 0.44, Color = Color3.fromRGB(255, 175, 220) },
 		AmbientParticles = true,
-		Bloom = { Enabled = true, Intensity = 2.5, Size = 60, Threshold = 0.5 },
-		CC = { Enabled = true, Saturation = 0.4, Contrast = 0.2, Brightness = -0.02, Tint = Color3.fromRGB(255, 200, 230) },
+		Bloom = { Enabled = true, Intensity = 0.42, Size = 44, Threshold = 0.82 },
+		CC = { Enabled = true, Saturation = 0.26, Contrast = 0.16, Brightness = 0.0, Tint = Color3.fromRGB(255, 212, 236) },
 		Atmo = {
 			Enabled = true,
-			Density = 0.30,
+			Density = 0.28,
 			Haze = 1.25,
 			Glare = 0.22,
 			Color = Color3.fromRGB(238, 152, 204),
 			Decay = Color3.fromRGB(215, 118, 178),
 		},
-		SunRays = { Enabled = true, Intensity = 0.12, Spread = 0.95 },
+		SunRays = { Enabled = true, Intensity = 0.10, Spread = 0.95 },
 		DOF = { Enabled = false },
 	},
 	["Tempo Aurora"] = {
 		ClockTime = 19.2,
-		Brightness = 2.4,
-		Exposure = 0.3,
-		Ambient = Color3.fromRGB(68, 64, 112),
-		OutdoorAmbient = Color3.fromRGB(96, 104, 165),
+		Brightness = 2.15,
+		Exposure = 0.22,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(72, 70, 116),
+		OutdoorAmbient = Color3.fromRGB(98, 106, 165),
 		ColorShiftTop = Color3.fromRGB(155, 120, 255),
 		ColorShiftBottom = Color3.fromRGB(58, 72, 124),
-		FogColor = Color3.fromRGB(82, 72, 128), -- В тон нижней кромке Dreamy Galaxy
+		FogColor = Color3.fromRGB(82, 72, 128),
 		FogStart = 250,
 		FogEnd = 7500,
 		ShadowSoftness = 0.25,
 		Sky = "Dreamy Galaxy",
 		StarCount = 4500,
-		Bloom = { Enabled = true, Intensity = 0.42, Size = 42, Threshold = 0.72 },
-		CC = { Enabled = true, Saturation = 0.28, Contrast = 0.14, Brightness = 0.04, Tint = Color3.fromRGB(232, 225, 255) },
+		Bloom = { Enabled = true, Intensity = 0.38, Size = 40, Threshold = 0.82 },
+		CC = { Enabled = true, Saturation = 0.24, Contrast = 0.14, Brightness = 0.02, Tint = Color3.fromRGB(232, 225, 255) },
 		Atmo = { Enabled = true, Density = 0.22, Haze = 1.0, Glare = 0.15, Color = Color3.fromRGB(92, 78, 168), Decay = Color3.fromRGB(68, 98, 152) },
 		SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.9 },
 		DOF = { Enabled = false },
@@ -673,292 +680,306 @@ local PRESETS = {
 	["Dreamy Galaxy"] = {
 		ClockTime = 14.0,
 		Brightness = 2.0,
-		Exposure = 0.1,
-		Ambient = Color3.fromRGB(120, 120, 132),
-		OutdoorAmbient = Color3.fromRGB(200, 200, 210),
+		Exposure = 0.08,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(112, 112, 132),
+		OutdoorAmbient = Color3.fromRGB(182, 182, 198),
 		ColorShiftTop = Color3.fromRGB(0, 0, 0),
 		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
 		FogColor = Color3.fromRGB(168, 156, 198),
 		FogStart = 350,
 		FogEnd = 100000,
-		ShadowSoftness = 0.2,
+		ShadowSoftness = 0.22,
 		Sky = "Dreamy Galaxy",
 		StarCount = 3000,
-		Bloom = { Enabled = true, Intensity = 0.3, Size = 24, Threshold = 0.8 },
-		CC = { Enabled = true, Saturation = 0.45, Contrast = 0.22, Brightness = 0.03, Tint = Color3.fromRGB(240, 220, 255) },
+		Bloom = { Enabled = true, Intensity = 0.30, Size = 28, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = 0.28, Contrast = 0.16, Brightness = 0.02, Tint = Color3.fromRGB(240, 224, 255) },
 		Atmo = { Enabled = true, Density = 0.20, Haze = 0.4, Glare = 0, Color = Color3.fromRGB(118, 96, 168), Decay = Color3.fromRGB(112, 86, 128) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
 	["Bright Day"] = {
 		ClockTime = 10.0,
-		Brightness = 2.2,
-		Exposure = 0.45,
-		Ambient = Color3.fromRGB(84, 88, 98),
-		OutdoorAmbient = Color3.fromRGB(156, 162, 172),
+		Brightness = 2.1,
+		Exposure = 0.25,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(88, 94, 106),
+		OutdoorAmbient = Color3.fromRGB(156, 162, 174),
 		ColorShiftTop = Color3.fromRGB(250, 250, 250),
 		ColorShiftBottom = Color3.fromRGB(250, 250, 250),
 		FogColor = Color3.fromRGB(198, 218, 242),
 		FogStart = 300,
 		FogEnd = 10000,
-		ShadowSoftness = 0.08,
+		ShadowSoftness = 0.15,
 		Sky = "Clear Day",
 		StarCount = 3000,
-		Bloom = { Enabled = true, Intensity = 0.12, Size = 85, Threshold = 0.1 },
-		CC = { Enabled = true, Saturation = 0.06, Contrast = 0.04, Brightness = 0.02, Tint = Color3.fromRGB(255, 236, 230) },
+		Bloom = { Enabled = true, Intensity = 0.18, Size = 42, Threshold = 0.85 },
+		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.06, Brightness = 0.01, Tint = Color3.fromRGB(255, 242, 236) },
 		Atmo = { Enabled = false },
 		SunRays = { Enabled = true, Intensity = 0.05, Spread = 1.0 },
 		DOF = { Enabled = false },
 	},
 	["Sunset Inari"] = {
 		ClockTime = 6.7,
-		Brightness = 3.0,
-		Exposure = 0.26,
-		Ambient = Color3.fromRGB(96, 74, 84),
-		OutdoorAmbient = Color3.fromRGB(132, 98, 112),
+		Brightness = 2.35,
+		Exposure = 0.18,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(96, 76, 90),
+		OutdoorAmbient = Color3.fromRGB(136, 102, 116),
 		ColorShiftTop = Color3.fromRGB(240, 138, 52),
 		ColorShiftBottom = Color3.fromRGB(92, 68, 86),
-		FogColor = Color3.fromRGB(204, 162, 148), -- Теплый горизонт под утреннее небо Clear Day
+		FogColor = Color3.fromRGB(204, 162, 148),
 		FogStart = 240,
 		FogEnd = 6500,
-		ShadowSoftness = 0.12,
+		ShadowSoftness = 0.18,
 		Sky = "Clear Day",
 		StarCount = 3000,
-		Bloom = { Enabled = true, Intensity = 0.18, Size = 90, Threshold = 0.1 },
-		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.05, Brightness = 0.02, Tint = Color3.fromRGB(255, 228, 222) },
+		Bloom = { Enabled = true, Intensity = 0.26, Size = 44, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = 0.12, Contrast = 0.08, Brightness = 0.01, Tint = Color3.fromRGB(255, 230, 222) },
 		Atmo = { Enabled = false },
 		SunRays = { Enabled = true, Intensity = 0.08, Spread = 1.0 },
 		DOF = { Enabled = false },
 	},
 	["Rainy Overcast"] = {
 		ClockTime = 10.0,
-		Brightness = 1.6,
-		Exposure = 0.26,
-		Ambient = Color3.fromRGB(152, 162, 180),
-		OutdoorAmbient = Color3.fromRGB(120, 130, 148),
+		Brightness = 1.65,
+		Exposure = 0.18,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(138, 148, 168),
+		OutdoorAmbient = Color3.fromRGB(118, 128, 148),
 		ColorShiftTop = Color3.fromRGB(0, 0, 0),
 		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
-		FogColor = Color3.fromRGB(172, 180, 194), -- Точное совпадение с низом Overcast Rain
+		FogColor = Color3.fromRGB(172, 180, 194),
 		FogStart = 180,
 		FogEnd = 6200,
-		ShadowSoftness = 0.45,
+		ShadowSoftness = 0.38,
 		Sky = "Overcast Rain",
 		StarCount = 0,
-		Bloom = { Enabled = true, Intensity = 0.28, Size = 18, Threshold = 0.8 },
-		CC = { Enabled = true, Saturation = -0.24, Contrast = 0.14, Brightness = 0.02, Tint = Color3.fromRGB(210, 218, 255) },
+		Bloom = { Enabled = true, Intensity = 0.24, Size = 24, Threshold = 0.85 },
+		CC = { Enabled = true, Saturation = -0.22, Contrast = 0.12, Brightness = 0.01, Tint = Color3.fromRGB(214, 222, 252) },
 		Atmo = { Enabled = true, Density = 0.24, Haze = 1.15, Glare = 0.18, Color = Color3.fromRGB(172, 180, 192), Decay = Color3.fromRGB(205, 212, 224) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = true, FocusDistance = 28, InFocusRadius = 30, FarIntensity = 0.14 },
 	},
 	["Desert Mirage"] = {
 		ClockTime = 7.0,
-		Brightness = 2.5,
-		Exposure = 0.42,
-		Ambient = Color3.fromRGB(114, 92, 78),
-		OutdoorAmbient = Color3.fromRGB(152, 122, 98),
+		Brightness = 2.3,
+		Exposure = 0.25,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(116, 96, 86),
+		OutdoorAmbient = Color3.fromRGB(154, 126, 104),
 		ColorShiftTop = Color3.fromRGB(240, 148, 54),
 		ColorShiftBottom = Color3.fromRGB(195, 142, 96),
-		FogColor = Color3.fromRGB(214, 182, 150), -- Плавный песчано-небесный горизонт
+		FogColor = Color3.fromRGB(214, 182, 150),
 		FogStart = 260,
 		FogEnd = 6800,
-		ShadowSoftness = 0.12,
+		ShadowSoftness = 0.16,
 		Sky = "Clear Day",
 		StarCount = 1500,
-		Bloom = { Enabled = true, Intensity = 0.16, Size = 90, Threshold = 0.1 },
-		CC = { Enabled = true, Saturation = 0.1, Contrast = 0.05, Brightness = 0.02, Tint = Color3.fromRGB(255, 228, 214) },
+		Bloom = { Enabled = true, Intensity = 0.24, Size = 42, Threshold = 0.85 },
+		CC = { Enabled = true, Saturation = 0.12, Contrast = 0.08, Brightness = 0.01, Tint = Color3.fromRGB(255, 232, 216) },
 		Atmo = { Enabled = false },
 		SunRays = { Enabled = true, Intensity = 0.07, Spread = 1.0 },
 		DOF = { Enabled = false },
 	},
 	["Sakura Blossom"] = {
 		ClockTime = 16.4,
-		Brightness = 2.3,
-		Exposure = 0.28,
-		Ambient = Color3.fromRGB(106, 82, 98),
-		OutdoorAmbient = Color3.fromRGB(172, 134, 154),
+		Brightness = 2.15,
+		Exposure = 0.18,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(108, 84, 102),
+		OutdoorAmbient = Color3.fromRGB(168, 132, 152),
 		ColorShiftTop = Color3.fromRGB(255, 175, 210),
 		ColorShiftBottom = Color3.fromRGB(115, 72, 102),
-		FogColor = Color3.fromRGB(236, 176, 212), -- Слияние с горизонтом Pink Galaxy
+		FogColor = Color3.fromRGB(236, 176, 212),
 		FogStart = 240,
 		FogEnd = 6800,
-		ShadowSoftness = 0.3,
+		ShadowSoftness = 0.28,
 		Sky = "Pink Galaxy",
 		StarCount = 2200,
-		Bloom = { Enabled = true, Intensity = 0.36, Size = 46, Threshold = 0.7 },
-		CC = { Enabled = true, Saturation = 0.18, Contrast = 0.08, Brightness = 0.03, Tint = Color3.fromRGB(255, 232, 242) },
+		Bloom = { Enabled = true, Intensity = 0.34, Size = 42, Threshold = 0.82 },
+		CC = { Enabled = true, Saturation = 0.18, Contrast = 0.08, Brightness = 0.02, Tint = Color3.fromRGB(255, 234, 244) },
 		Atmo = { Enabled = true, Density = 0.22, Haze = 1.0, Glare = 0.2, Color = Color3.fromRGB(242, 186, 216), Decay = Color3.fromRGB(210, 134, 176) },
 		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.9 },
 		DOF = { Enabled = false },
 	},
 	["Cyberpunk Night"] = {
 		ClockTime = 0.8,
-		Brightness = 2.1,
-		Exposure = 0.3,
-		Ambient = Color3.fromRGB(64, 72, 112),
-		OutdoorAmbient = Color3.fromRGB(88, 102, 152),
+		Brightness = 1.95,
+		Exposure = 0.2,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(68, 76, 114),
+		OutdoorAmbient = Color3.fromRGB(92, 106, 154),
 		ColorShiftTop = Color3.fromRGB(0, 235, 255),
 		ColorShiftBottom = Color3.fromRGB(140, 32, 120),
-		FogColor = Color3.fromRGB(26, 32, 62), -- В цвет нижней грани Nebula Space
+		FogColor = Color3.fromRGB(26, 32, 62),
 		FogStart = 260,
 		FogEnd = 7200,
-		ShadowSoftness = 0.2,
+		ShadowSoftness = 0.22,
 		Sky = "Nebula Space",
 		StarCount = 5000,
-		Bloom = { Enabled = true, Intensity = 0.5, Size = 48, Threshold = 0.65 },
-		CC = { Enabled = true, Saturation = 0.34, Contrast = 0.18, Brightness = 0.04, Tint = Color3.fromRGB(220, 238, 255) },
+		Bloom = { Enabled = true, Intensity = 0.42, Size = 44, Threshold = 0.80 },
+		CC = { Enabled = true, Saturation = 0.28, Contrast = 0.18, Brightness = 0.03, Tint = Color3.fromRGB(222, 238, 255) },
 		Atmo = { Enabled = true, Density = 0.20, Haze = 0.95, Glare = 0.08, Color = Color3.fromRGB(46, 72, 134), Decay = Color3.fromRGB(86, 42, 118) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
 	["Arctic Winter"] = {
 		ClockTime = 11.5,
-		Brightness = 2.6,
-		Exposure = 0.35,
-		Ambient = Color3.fromRGB(128, 148, 178),
-		OutdoorAmbient = Color3.fromRGB(178, 202, 232),
+		Brightness = 2.25,
+		Exposure = 0.22,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(124, 144, 174),
+		OutdoorAmbient = Color3.fromRGB(170, 194, 224),
 		ColorShiftTop = Color3.fromRGB(210, 235, 255),
 		ColorShiftBottom = Color3.fromRGB(152, 182, 218),
 		FogColor = Color3.fromRGB(216, 232, 250),
 		FogStart = 240,
 		FogEnd = 6800,
-		ShadowSoftness = 0.35,
+		ShadowSoftness = 0.32,
 		Sky = "Cloudy Soft",
 		StarCount = 1000,
-		Bloom = { Enabled = true, Intensity = 0.32, Size = 52, Threshold = 0.78 },
-		CC = { Enabled = true, Saturation = -0.1, Contrast = 0.12, Brightness = 0.04, Tint = Color3.fromRGB(228, 242, 255) },
+		Bloom = { Enabled = true, Intensity = 0.30, Size = 44, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = -0.10, Contrast = 0.12, Brightness = 0.02, Tint = Color3.fromRGB(230, 242, 255) },
 		Atmo = { Enabled = true, Density = 0.22, Haze = 1.15, Glare = 0.16, Color = Color3.fromRGB(212, 232, 252), Decay = Color3.fromRGB(168, 196, 228) },
 		SunRays = { Enabled = true, Intensity = 0.05, Spread = 0.8 },
 		DOF = { Enabled = false },
 	},
 	["Vaporwave 80s"] = {
 		ClockTime = 18.1,
-		Brightness = 2.25,
-		Exposure = 0.25,
-		Ambient = Color3.fromRGB(96, 66, 128),
-		OutdoorAmbient = Color3.fromRGB(144, 86, 172),
+		Brightness = 2.05,
+		Exposure = 0.18,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(96, 72, 128),
+		OutdoorAmbient = Color3.fromRGB(142, 92, 172),
 		ColorShiftTop = Color3.fromRGB(255, 65, 195),
 		ColorShiftBottom = Color3.fromRGB(84, 138, 188),
-		FogColor = Color3.fromRGB(162, 92, 164), -- Плавный переход в Pink Galaxy без темной рамки
+		FogColor = Color3.fromRGB(162, 92, 164),
 		FogStart = 240,
 		FogEnd = 6800,
-		ShadowSoftness = 0.22,
+		ShadowSoftness = 0.24,
 		Sky = "Pink Galaxy",
 		StarCount = 4200,
-		Bloom = { Enabled = true, Intensity = 0.46, Size = 44, Threshold = 0.68 },
-		CC = { Enabled = true, Saturation = 0.4, Contrast = 0.16, Brightness = 0.03, Tint = Color3.fromRGB(250, 214, 255) },
+		Bloom = { Enabled = true, Intensity = 0.40, Size = 42, Threshold = 0.82 },
+		CC = { Enabled = true, Saturation = 0.28, Contrast = 0.15, Brightness = 0.02, Tint = Color3.fromRGB(250, 218, 255) },
 		Atmo = { Enabled = true, Density = 0.22, Haze = 1.05, Glare = 0.18, Color = Color3.fromRGB(186, 84, 172), Decay = Color3.fromRGB(92, 168, 214) },
 		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.95 },
 		DOF = { Enabled = false },
 	},
 	["Deep Nebula"] = {
 		ClockTime = 22.5,
-		Brightness = 2.05,
-		Exposure = 0.3,
-		Ambient = Color3.fromRGB(68, 68, 112),
-		OutdoorAmbient = Color3.fromRGB(96, 94, 150),
+		Brightness = 1.95,
+		Exposure = 0.2,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(70, 72, 114),
+		OutdoorAmbient = Color3.fromRGB(98, 98, 152),
 		ColorShiftTop = Color3.fromRGB(120, 100, 255),
 		ColorShiftBottom = Color3.fromRGB(42, 42, 82),
 		FogColor = Color3.fromRGB(42, 40, 78),
 		FogStart = 280,
 		FogEnd = 8200,
-		ShadowSoftness = 0.25,
+		ShadowSoftness = 0.26,
 		Sky = "Evening Clouds",
 		StarCount = 5000,
-		Bloom = { Enabled = true, Intensity = 0.38, Size = 36, Threshold = 0.74 },
-		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.16, Brightness = 0.04, Tint = Color3.fromRGB(224, 228, 255) },
+		Bloom = { Enabled = true, Intensity = 0.36, Size = 36, Threshold = 0.82 },
+		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.15, Brightness = 0.03, Tint = Color3.fromRGB(224, 228, 255) },
 		Atmo = { Enabled = true, Density = 0.18, Haze = 0.8, Glare = 0.08, Color = Color3.fromRGB(68, 64, 128), Decay = Color3.fromRGB(44, 42, 86) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
 	["RTX Realistic Midday"] = {
 		ClockTime = 9.5,
-		Brightness = 3.15,
-		Exposure = 0.55,
+		Brightness = 2.45,
+		Exposure = 0.32,
 		EnvDiffuse = 0.7,
 		EnvSpecular = 1.0,
-		Ambient = Color3.fromRGB(74, 82, 100),
-		OutdoorAmbient = Color3.fromRGB(114, 126, 148),
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(78, 86, 104),
+		OutdoorAmbient = Color3.fromRGB(118, 130, 152),
 		ColorShiftTop = Color3.fromRGB(255, 247, 237),
 		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
 		FogColor = Color3.fromRGB(212, 230, 252),
 		FogStart = 260,
 		FogEnd = 7500,
-		ShadowSoftness = 0.14,
+		ShadowSoftness = 0.16,
 		Sky = "Clear Day",
 		StarCount = 1500,
 		Clouds = { Cover = 0.72, Density = 0.32, Color = Color3.fromRGB(255, 255, 255) },
-		Bloom = { Enabled = true, Intensity = 0.32, Size = 18, Threshold = 0.8 },
-		CC = { Enabled = true, Saturation = -0.14, Contrast = 0.26, Brightness = 0.04, Tint = Color3.fromRGB(244, 246, 250) },
+		Bloom = { Enabled = true, Intensity = 0.28, Size = 24, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = -0.10, Contrast = 0.18, Brightness = 0.02, Tint = Color3.fromRGB(246, 248, 252) },
 		Atmo = { Enabled = true, Density = 0.24, Haze = 0.75, Glare = 0.28, Color = Color3.fromRGB(182, 222, 255), Decay = Color3.fromRGB(92, 152, 205) },
 		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.9 },
 		DOF = { Enabled = true, FocusDistance = 28, InFocusRadius = 28, FarIntensity = 0.16 },
 	},
 	["RTX Golden Evening"] = {
 		ClockTime = 17.3,
-		Brightness = 2.65,
-		Exposure = 0.45,
+		Brightness = 2.30,
+		Exposure = 0.28,
 		EnvDiffuse = 0.75,
 		EnvSpecular = 1.0,
-		Ambient = Color3.fromRGB(84, 68, 80),
-		OutdoorAmbient = Color3.fromRGB(126, 98, 92),
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(88, 74, 88),
+		OutdoorAmbient = Color3.fromRGB(130, 104, 100),
 		ColorShiftTop = Color3.fromRGB(255, 168, 95),
 		ColorShiftBottom = Color3.fromRGB(64, 48, 56),
 		FogColor = Color3.fromRGB(212, 170, 150),
 		FogStart = 240,
 		FogEnd = 6800,
-		ShadowSoftness = 0.18,
+		ShadowSoftness = 0.20,
 		Sky = "Clear Day",
 		StarCount = 2000,
 		Clouds = { Cover = 0.64, Density = 0.48, Color = Color3.fromRGB(255, 176, 138) },
-		Bloom = { Enabled = true, Intensity = 0.36, Size = 32, Threshold = 0.76 },
-		CC = { Enabled = true, Saturation = -0.1, Contrast = 0.26, Brightness = 0.04, Tint = Color3.fromRGB(255, 218, 198) },
+		Bloom = { Enabled = true, Intensity = 0.34, Size = 34, Threshold = 0.82 },
+		CC = { Enabled = true, Saturation = -0.08, Contrast = 0.18, Brightness = 0.02, Tint = Color3.fromRGB(255, 222, 202) },
 		Atmo = { Enabled = true, Density = 0.24, Haze = 1.15, Glare = 0.28, Color = Color3.fromRGB(215, 172, 152), Decay = Color3.fromRGB(124, 92, 84) },
 		SunRays = { Enabled = true, Intensity = 0.10, Spread = 0.95 },
 		DOF = { Enabled = true, FocusDistance = 28, InFocusRadius = 26, FarIntensity = 0.16 },
 	},
 	["Tokyowami Shader"] = {
 		ClockTime = 6.7,
-		Brightness = 2.35,
-		Exposure = 0.28,
+		Brightness = 2.20,
+		Exposure = 0.20,
 		EnvDiffuse = 0.6,
 		EnvSpecular = 0.85,
-		Ambient = Color3.fromRGB(92, 74, 88),
-		OutdoorAmbient = Color3.fromRGB(122, 94, 122),
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(92, 76, 92),
+		OutdoorAmbient = Color3.fromRGB(124, 96, 124),
 		ColorShiftTop = Color3.fromRGB(240, 136, 48),
 		ColorShiftBottom = Color3.fromRGB(78, 58, 82),
-		FogColor = Color3.fromRGB(198, 160, 152), -- Согласован с утренним горизонтом Clear Day
+		FogColor = Color3.fromRGB(198, 160, 152),
 		FogStart = 240,
 		FogEnd = 6500,
-		ShadowSoftness = 0.1,
+		ShadowSoftness = 0.16,
 		Sky = "Clear Day",
 		StarCount = 2800,
 		SoftBlur = 1.2,
 		Clouds = { Cover = 0.52, Density = 0.38, Color = Color3.fromRGB(255, 165, 145) },
-		Bloom = { Enabled = true, Intensity = 0.22, Size = 92, Threshold = 0.15 },
-		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.08, Brightness = 0.02, Tint = Color3.fromRGB(255, 228, 222) },
+		Bloom = { Enabled = true, Intensity = 0.26, Size = 48, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = 0.10, Contrast = 0.10, Brightness = 0.01, Tint = Color3.fromRGB(255, 230, 224) },
 		Atmo = { Enabled = false },
 		SunRays = { Enabled = true, Intensity = 0.07, Spread = 1.0 },
 		DOF = { Enabled = false },
 	},
 	["Pale Frost Shader"] = {
 		ClockTime = 10.8,
-		Brightness = 1.95,
-		Exposure = 0.32,
+		Brightness = 1.90,
+		Exposure = 0.22,
 		EnvDiffuse = 0.9,
 		EnvSpecular = 0.95,
-		Ambient = Color3.fromRGB(150, 170, 200),
-		OutdoorAmbient = Color3.fromRGB(185, 205, 232),
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(142, 162, 192),
+		OutdoorAmbient = Color3.fromRGB(178, 198, 224),
 		ColorShiftTop = Color3.fromRGB(215, 232, 255),
 		ColorShiftBottom = Color3.fromRGB(152, 176, 206),
-		FogColor = Color3.fromRGB(214, 228, 246), -- Совпадает со светлым небом Cloudy Soft (убран куб ночного белого тумана)
+		FogColor = Color3.fromRGB(214, 228, 246),
 		FogStart = 200,
 		FogEnd = 6500,
-		ShadowSoftness = 0.35,
+		ShadowSoftness = 0.34,
 		Sky = "Cloudy Soft",
 		StarCount = 1200,
 		Clouds = { Cover = 0.8, Density = 0.58, Color = Color3.fromRGB(220, 234, 255) },
-		Bloom = { Enabled = true, Intensity = 0.45, Size = 48, Threshold = 0.74 },
-		CC = { Enabled = true, Saturation = -0.38, Contrast = 0.12, Brightness = 0.02, Tint = Color3.fromRGB(235, 242, 255) },
+		Bloom = { Enabled = true, Intensity = 0.36, Size = 44, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = -0.28, Contrast = 0.12, Brightness = 0.01, Tint = Color3.fromRGB(236, 242, 255) },
 		Atmo = { Enabled = true, Density = 0.22, Haze = 1.2, Glare = 0.08, Color = Color3.fromRGB(218, 230, 248), Decay = Color3.fromRGB(182, 200, 224) },
 		SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.85 },
 		DOF = { Enabled = true, FocusDistance = 45, InFocusRadius = 36, FarIntensity = 0.18 },
@@ -966,23 +987,24 @@ local PRESETS = {
 	["Dreamy Night Shader"] = {
 		ClockTime = 0.0,
 		Brightness = 1.85,
-		Exposure = 0.32,
+		Exposure = 0.22,
 		EnvDiffuse = 0.7,
 		EnvSpecular = 0.9,
+		GlobalShadows = true,
 		Ambient = Color3.fromRGB(76, 84, 132),
-		OutdoorAmbient = Color3.fromRGB(102, 112, 168),
+		OutdoorAmbient = Color3.fromRGB(104, 114, 168),
 		ColorShiftTop = Color3.fromRGB(165, 180, 255),
 		ColorShiftBottom = Color3.fromRGB(58, 66, 112),
 		FogColor = Color3.fromRGB(68, 74, 122),
 		FogStart = 260,
 		FogEnd = 7200,
-		ShadowSoftness = 0.35,
+		ShadowSoftness = 0.32,
 		Sky = "Dreamy Galaxy",
 		StarCount = 5000,
 		SoftBlur = 1.6,
 		Clouds = { Cover = 0.48, Density = 0.35, Color = Color3.fromRGB(145, 160, 255) },
-		Bloom = { Enabled = true, Intensity = 0.62, Size = 62, Threshold = 0.82 },
-		CC = { Enabled = true, Saturation = 0.24, Contrast = 0.06, Brightness = 0.05, Tint = Color3.fromRGB(214, 224, 255) },
+		Bloom = { Enabled = true, Intensity = 0.44, Size = 48, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.10, Brightness = 0.03, Tint = Color3.fromRGB(216, 226, 255) },
 		Atmo = { Enabled = true, Density = 0.20, Haze = 1.1, Glare = 0.14, Color = Color3.fromRGB(128, 142, 218), Decay = Color3.fromRGB(86, 98, 158) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
@@ -990,23 +1012,24 @@ local PRESETS = {
 	["Stormy Thunder"] = {
 		ClockTime = 15.2,
 		Brightness = 1.65,
-		Exposure = 0.24,
+		Exposure = 0.20,
 		EnvDiffuse = 0.65,
 		EnvSpecular = 1.0,
-		Ambient = Color3.fromRGB(72, 78, 98),
-		OutdoorAmbient = Color3.fromRGB(96, 106, 128),
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(74, 80, 102),
+		OutdoorAmbient = Color3.fromRGB(98, 108, 130),
 		ColorShiftTop = Color3.fromRGB(118, 142, 182),
 		ColorShiftBottom = Color3.fromRGB(56, 64, 84),
-		FogColor = Color3.fromRGB(88, 98, 118), -- Сглаженный шов с Overcast Rain
+		FogColor = Color3.fromRGB(88, 98, 118),
 		FogStart = 200,
 		FogEnd = 6200,
-		ShadowSoftness = 0.45,
+		ShadowSoftness = 0.38,
 		Sky = "Overcast Rain",
 		StarCount = 0,
 		Clouds = { Cover = 0.92, Density = 0.88, Color = Color3.fromRGB(74, 84, 106) },
 		Lightning = true,
-		Bloom = { Enabled = true, Intensity = 0.4, Size = 38, Threshold = 0.72 },
-		CC = { Enabled = true, Saturation = -0.26, Contrast = 0.18, Brightness = 0.03, Tint = Color3.fromRGB(198, 214, 242) },
+		Bloom = { Enabled = true, Intensity = 0.36, Size = 36, Threshold = 0.82 },
+		CC = { Enabled = true, Saturation = -0.24, Contrast = 0.16, Brightness = 0.02, Tint = Color3.fromRGB(202, 216, 242) },
 		Atmo = { Enabled = true, Density = 0.24, Haze = 1.25, Glare = 0.10, Color = Color3.fromRGB(92, 102, 124), Decay = Color3.fromRGB(68, 76, 96) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
@@ -1079,7 +1102,7 @@ end
 
 local function destroyAllTempoLightingEffects()
 	for k, obj in pairs(TempoEffects) do
-		if k ~= "MotionBlur" and k ~= "LastAtmoWarnAt" then
+		if k ~= "MotionBlur" and k ~= "LastAtmoWarnAt" and k ~= "ClampAmbient" then
 			safeDestroy(obj)
 			TempoEffects[k] = nil
 		end
@@ -1550,6 +1573,17 @@ local function spawnSkyLightningBolt(centerPos)
 	end)
 end
 
+TempoEffects.ClampAmbient = function(col)
+	if not col then
+		return Color3.fromRGB(60, 65, 80)
+	end
+	return Color3.new(
+		math.max(col.R, 60 / 255),
+		math.max(col.G, 65 / 255),
+		math.max(col.B, 80 / 255)
+	)
+end
+
 local function syncLightingProperties(useTween)
 	if State.Fullbright then
 		Lighting.Brightness = 3
@@ -1562,6 +1596,7 @@ local function syncLightingProperties(useTween)
 	end
 
 	if not State.CustomLighting and State.ActivePreset == "Стандарт (Сброс)" then
+		Lighting.GlobalShadows = (State.GlobalShadows ~= false)
 		if State.NoFog then
 			Lighting.FogEnd = 1000000
 		end
@@ -1570,19 +1605,19 @@ local function syncLightingProperties(useTween)
 
 	local targetProps = {
 		ClockTime = State.ClockTime,
-		Brightness = State.Brightness,
+		Brightness = math.clamp(State.Brightness, 1.0, 2.5),
 		ExposureCompensation = State.Exposure,
-		Ambient = State.Ambient,
-		OutdoorAmbient = State.OutdoorAmbient,
+		Ambient = TempoEffects.ClampAmbient(State.Ambient),
+		OutdoorAmbient = TempoEffects.ClampAmbient(State.OutdoorAmbient),
 		ColorShift_Top = State.ColorShiftTop,
-		ShadowSoftness = State.ShadowSoftness,
+		ShadowSoftness = math.clamp(State.ShadowSoftness, 0.1, 0.4),
 		EnvironmentDiffuseScale = State.EnvDiffuse,
 		EnvironmentSpecularScale = State.EnvSpecular,
 	}
 	if State.NoFog then
 		targetProps.FogEnd = 1000000
 	end
-	Lighting.GlobalShadows = State.GlobalShadows
+	Lighting.GlobalShadows = (State.GlobalShadows ~= false)
 
 	if useTween and State.SmoothPresetTransition then
 		pcall(function()
@@ -1603,6 +1638,7 @@ local function restoreOriginalLighting()
 	State.ActivePreset = "Стандарт (Сброс)"
 	State.CustomLighting = false
 	State.CustomSky = false
+	State.GlobalShadows = true
 	State.BloomEnabled = false
 	State.CCEnabled = false
 	State.AtmoEnabled = false
@@ -1627,6 +1663,9 @@ local function restoreOriginalLighting()
 			end)
 		end
 	end
+	if not State.Fullbright then
+		Lighting.GlobalShadows = true
+	end
 	if State.NoFog then
 		Lighting.FogEnd = 1000000
 	end
@@ -1641,21 +1680,22 @@ local function applyPreset(presetName)
 	local p = PRESETS[presetName]
 	State.ActivePreset = presetName
 	State.CustomLighting = true
+	State.GlobalShadows = (p.GlobalShadows ~= false)
 	State.ClockTime = p.ClockTime
-	State.Brightness = p.Brightness
+	State.Brightness = math.clamp(p.Brightness, 1.0, 2.5)
 	State.Exposure = p.Exposure
 	State.EnvDiffuse = p.EnvDiffuse or OriginalLighting.EnvironmentDiffuseScale
 	State.EnvSpecular = p.EnvSpecular or OriginalLighting.EnvironmentSpecularScale
-	State.Ambient = p.Ambient
-	State.OutdoorAmbient = p.OutdoorAmbient
+	State.Ambient = TempoEffects.ClampAmbient(p.Ambient)
+	State.OutdoorAmbient = TempoEffects.ClampAmbient(p.OutdoorAmbient)
 	State.ColorShiftTop = p.ColorShiftTop
-	State.ShadowSoftness = p.ShadowSoftness
+	State.ShadowSoftness = math.clamp(p.ShadowSoftness or 0.22, 0.1, 0.4)
 
 	pcall(function()
 		Lighting.ColorShift_Bottom = p.ColorShiftBottom
 		Lighting.FogColor = p.FogColor
 		Lighting.FogStart = p.FogStart
-		Lighting.FogEnd = State.NoFog and 1000000 or p.FogEnd
+		Lighting.FogEnd = State.NoFog and 1000000 or math.max(2500, p.FogEnd or 6500)
 	end)
 
 	State.CustomSky = true
@@ -1679,22 +1719,22 @@ local function applyPreset(presetName)
 
 	State.BloomEnabled = p.Bloom and p.Bloom.Enabled or false
 	if p.Bloom and p.Bloom.Enabled then
-		State.BloomIntensity = p.Bloom.Intensity
+		State.BloomIntensity = math.clamp(p.Bloom.Intensity, 0, 0.45)
 		State.BloomSize = p.Bloom.Size
-		State.BloomThreshold = p.Bloom.Threshold
+		State.BloomThreshold = math.max(0.8, p.Bloom.Threshold or 0.82)
 	end
 
 	State.CCEnabled = p.CC and p.CC.Enabled or false
 	if p.CC and p.CC.Enabled then
-		State.CCSaturation = p.CC.Saturation
-		State.CCContrast = p.CC.Contrast
+		State.CCSaturation = math.clamp(p.CC.Saturation, -0.3, 0.3)
+		State.CCContrast = math.clamp(p.CC.Contrast, -0.2, 0.2)
 		State.CCBrightness = p.CC.Brightness
 		State.CCTint = p.CC.Tint
 	end
 
 	State.AtmoEnabled = p.Atmo and p.Atmo.Enabled or false
 	if p.Atmo and p.Atmo.Enabled then
-		State.AtmoDensity = p.Atmo.Density
+		State.AtmoDensity = math.clamp(p.Atmo.Density, 0, 0.4)
 		State.AtmoHaze = p.Atmo.Haze
 		State.AtmoGlare = p.Atmo.Glare
 		State.AtmoColor = p.Atmo.Color
@@ -5535,14 +5575,13 @@ end
 local SavedFPSParts = {}
 local function applyFPSBoost(enabled)
 	if enabled then
-		Lighting.GlobalShadows = false
 		for _, d in ipairs(Workspace:GetDescendants()) do
 			if d:IsA("BasePart") and not string.find(d.Name, "^_Tempo_") then
 				if d.Material ~= Enum.Material.SmoothPlastic and d.Material ~= Enum.Material.Neon and d.Material ~= Enum.Material.ForceField then
 					SavedFPSParts[d] = d.Material
 					d.Material = Enum.Material.SmoothPlastic
 				end
-				d.CastShadow = false
+				d.CastShadow = true
 			end
 		end
 	else
@@ -5555,7 +5594,9 @@ local function applyFPSBoost(enabled)
 			end
 		end
 		SavedFPSParts = {}
-		Lighting.GlobalShadows = State.GlobalShadows
+	end
+	if not State.Fullbright then
+		Lighting.GlobalShadows = (State.GlobalShadows ~= false)
 	end
 end
 
@@ -5764,6 +5805,295 @@ if UserInputService.InputChanged then
 	end))
 end
 
+-- ============================================================================
+-- 12B. IDLE VFX (БЕЗДЕЙСТВИЕ) И ELEMENTAL FOOTSTEPS (СЛЕДЫ ОТ ШАГОВ)
+-- ============================================================================
+do
+local IdleVFX = {
+	HostHRP = nil,
+	Att = nil,
+	Emitter = nil,
+	FadeValue = nil,
+	FadeConn = nil,
+	Active = false,
+	LastStyleKey = nil,
+	LastAlpha = -1,
+}
+
+local FootstepVFX = {
+	HostHRP = nil,
+	Att = nil,
+	Emitter = nil,
+	StepAccum = 0,
+	LastThemeKey = nil,
+}
+
+local function applyIdleEmitterFade(alpha)
+	local em = IdleVFX.Emitter
+	if not em or not em.Parent then
+		return
+	end
+	local a = math.clamp(alpha or 0, 0, 1)
+	if math.abs(a - (IdleVFX.LastAlpha or -1)) < 0.005 then
+		return
+	end
+	IdleVFX.LastAlpha = a
+	local mid1 = 0.18 + (1 - 0.18) * a
+	local mid2 = 0.34 + (1 - 0.34) * a
+	em.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.2, mid1),
+		NumberSequenceKeypoint.new(0.75, mid2),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+end
+
+local function resolveIdleVFXStyle()
+	local seasonsOn = State.SeasonsEnabled or State.AutoSeasonCycle
+	local preset = State.ActivePreset or ""
+	local mapLower = string.lower(State.MapTheme or "")
+
+	if (seasonsOn and State.CurrentSeason == "Spring") or preset == "Sakura Blossom" or preset == "Vibecode Pink" or (State.WeatherEnabled and string.find(State.WeatherType or "", "Сакура")) then
+		return "Sakura", "rbxassetid://6060542021", ColorSequence.new(Color3.fromRGB(255, 180, 212), Color3.fromRGB(255, 224, 240)), Vector3.new(1.2, -2.0, 0), NumberRange.new(-85, 85), 0.45, false
+	elseif (seasonsOn and State.CurrentSeason == "Autumn") or preset == "Sunset Inari" or preset == "RTX Golden Evening" then
+		return "Autumn", "rbxassetid://6703369286", ColorSequence.new(Color3.fromRGB(255, 162, 62), Color3.fromRGB(222, 92, 44)), Vector3.new(1.5, -2.4, 0), NumberRange.new(-95, 95), 0.35, false
+	elseif preset == "Cyberpunk Night" or preset == "Vaporwave 80s" or string.find(mapLower, "cyber") or string.find(mapLower, "neon") then
+		return "Cyberpunk", "rbxassetid://1084991215", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 58, 214)), Vector3.new(0, 2.8, 0), NumberRange.new(0, 0), 0.95, true
+	end
+	return "Default", "rbxassetid://8983307836", ColorSequence.new(Color3.fromRGB(225, 232, 255), Color3.fromRGB(175, 195, 255)), Vector3.new(0, 1.2, 0), NumberRange.new(-40, 40), 0.75, false
+end
+
+local function ensureIdleEmitter(hrp)
+	if IdleVFX.HostHRP == hrp and IdleVFX.Emitter and IdleVFX.Emitter.Parent then
+		return IdleVFX.Emitter
+	end
+	if IdleVFX.FadeConn then
+		pcall(function()
+			IdleVFX.FadeConn:Disconnect()
+		end)
+		IdleVFX.FadeConn = nil
+	end
+	safeDestroy(IdleVFX.Att)
+	safeDestroy(IdleVFX.FadeValue)
+
+	local att = Instance.new("Attachment")
+	att.Name = "_Tempo_IdleVFXAtt"
+	att.Position = Vector3.new(0, 0.8, 0)
+	att.Parent = hrp
+
+	local pe = Instance.new("ParticleEmitter")
+	pe.Name = "_Tempo_IdleVFXEmitter"
+	pe.Texture = "rbxassetid://8983307836"
+	pe.Enabled = false
+	pe.Rate = 12
+	pe.Lifetime = NumberRange.new(1.8, 2.8)
+	pe.Speed = NumberRange.new(0.8, 2.2)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Drag = 1.6
+	pe.LightInfluence = 0
+	pcall(function()
+		pe.Shape = Enum.ParticleEmitterShape.Sphere
+		pe.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	end)
+	pe.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.08),
+		NumberSequenceKeypoint.new(0.35, 0.28),
+		NumberSequenceKeypoint.new(0.8, 0.22),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	pe.Parent = att
+
+	local fadeVal = Instance.new("NumberValue")
+	fadeVal.Name = "_Tempo_IdleFadeAlpha"
+	fadeVal.Value = 1
+
+	IdleVFX.HostHRP = hrp
+	IdleVFX.Att = trackInst(att)
+	IdleVFX.Emitter = pe
+	IdleVFX.FadeValue = trackInst(fadeVal)
+	IdleVFX.Active = false
+	IdleVFX.LastStyleKey = nil
+	IdleVFX.LastAlpha = -1
+	applyIdleEmitterFade(1)
+
+	IdleVFX.FadeConn = trackConn(fadeVal:GetPropertyChangedSignal("Value"):Connect(function()
+		applyIdleEmitterFade(fadeVal.Value)
+	end))
+
+	return pe
+end
+
+local function ensureFootstepEmitter(hrp)
+	if FootstepVFX.HostHRP == hrp and FootstepVFX.Emitter and FootstepVFX.Emitter.Parent then
+		return FootstepVFX.Emitter
+	end
+	safeDestroy(FootstepVFX.Att)
+
+	local att = Instance.new("Attachment")
+	att.Name = "_Tempo_FootstepAtt"
+	att.Position = Vector3.new(0, -2.75, 0)
+	att.Parent = hrp
+
+	local pe = Instance.new("ParticleEmitter")
+	pe.Name = "_Tempo_ElementalFootsteps"
+	pe.Texture = "rbxassetid://5860841663"
+	pe.Enabled = false
+	pe.Rate = 0
+	pe.Lifetime = NumberRange.new(0.28, 0.45)
+	pe.Speed = NumberRange.new(4.5, 9.5)
+	pe.EmissionDirection = Enum.NormalId.Top
+	pe.SpreadAngle = Vector2.new(68, 68)
+	pe.Acceleration = Vector3.new(0, -10, 0)
+	pe.Drag = 4.2
+	pe.Rotation = NumberRange.new(0, 360)
+	pe.RotSpeed = NumberRange.new(-75, 75)
+	pe.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.22),
+		NumberSequenceKeypoint.new(0.4, 0.58),
+		NumberSequenceKeypoint.new(1, 0.95),
+	})
+	pe.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.24),
+		NumberSequenceKeypoint.new(0.55, 0.58),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	pe.Parent = att
+
+	FootstepVFX.HostHRP = hrp
+	FootstepVFX.Att = trackInst(att)
+	FootstepVFX.Emitter = pe
+	FootstepVFX.LastThemeKey = nil
+	return pe
+end
+
+local function resolveFootstepStyle(floorMat)
+	local seasonsOn = State.SeasonsEnabled or State.AutoSeasonCycle
+	local preset = State.ActivePreset or ""
+	local mapLower = string.lower(State.MapTheme or "")
+
+	if preset == "Cyberpunk Night" or preset == "Vaporwave 80s" or floorMat == Enum.Material.Neon or string.find(mapLower, "cyber") or string.find(mapLower, "neon") then
+		return "Cyberpunk", "rbxassetid://8983307836", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 65, 215)), 0.9, 0
+	elseif (seasonsOn and State.CurrentSeason == "Winter") or preset == "Arctic Winter" or preset == "Pale Frost Shader" or floorMat == Enum.Material.Snow or floorMat == Enum.Material.Ice or floorMat == Enum.Material.Glacier then
+		return "Snow", "rbxassetid://5860841663", ColorSequence.new(Color3.fromRGB(245, 250, 255), Color3.fromRGB(205, 228, 255)), 0.45, 0.15
+	elseif (seasonsOn and State.CurrentSeason == "Spring") or preset == "Sakura Blossom" or preset == "Vibecode Pink" then
+		return "Sakura", "rbxassetid://8983307836", ColorSequence.new(Color3.fromRGB(255, 188, 218), Color3.fromRGB(162, 232, 188)), 0.55, 0.1
+	elseif (seasonsOn and State.CurrentSeason == "Autumn") or preset == "Sunset Inari" then
+		return "Autumn", "rbxassetid://5860841663", ColorSequence.new(Color3.fromRGB(245, 168, 76), Color3.fromRGB(198, 114, 54)), 0.45, 0.15
+	elseif (seasonsOn and State.CurrentSeason == "Summer") or floorMat == Enum.Material.Grass or floorMat == Enum.Material.LeafyGrass then
+		return "Grass", "rbxassetid://5860841663", ColorSequence.new(Color3.fromRGB(128, 224, 118), Color3.fromRGB(86, 178, 92)), 0.35, 0.2
+	end
+	return "Dust", "rbxassetid://5860841663", ColorSequence.new(Color3.fromRGB(218, 214, 206), Color3.fromRGB(172, 168, 162)), 0.30, 0.25
+end
+
+CosmeticObjects.ClearIdleAndFootstepVFX = function()
+	State.IdleTime = 0
+	if IdleVFX.FadeConn then
+		pcall(function()
+			IdleVFX.FadeConn:Disconnect()
+		end)
+		IdleVFX.FadeConn = nil
+	end
+	safeDestroy(IdleVFX.Att)
+	safeDestroy(IdleVFX.FadeValue)
+	IdleVFX.HostHRP = nil
+	IdleVFX.Att = nil
+	IdleVFX.Emitter = nil
+	IdleVFX.FadeValue = nil
+	IdleVFX.Active = false
+	IdleVFX.LastStyleKey = nil
+	IdleVFX.LastAlpha = -1
+
+	safeDestroy(FootstepVFX.Att)
+	FootstepVFX.HostHRP = nil
+	FootstepVFX.Att = nil
+	FootstepVFX.Emitter = nil
+	FootstepVFX.StepAccum = 0
+	FootstepVFX.LastThemeKey = nil
+end
+
+CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hum or not hrp then
+		State.IdleTime = 0
+		return
+	end
+
+	local vel = hrp.AssemblyLinearVelocity or hrp.Velocity
+	local velMag = vel and vel.Magnitude or 0
+
+	-- 1) IDLE VFX: если скорость < 2, накапливаем IdleTime; при >= 5 сек включаем атмосферный эмиттер вокруг игрока
+	if State.IdleVFXEnabled and velMag < 2 then
+		State.IdleTime += dt
+		if State.IdleTime >= 5 then
+			local em = ensureIdleEmitter(hrp)
+			local styleKey, tex, colSeq, accel, rotSpd, lightEm, pixelated = resolveIdleVFXStyle()
+			if IdleVFX.LastStyleKey ~= styleKey then
+				IdleVFX.LastStyleKey = styleKey
+				em.Texture = tex
+				em.Color = colSeq
+				em.Acceleration = accel
+				em.RotSpeed = rotSpd
+				em.Rotation = pixelated and NumberRange.new(0, 0) or NumberRange.new(0, 360)
+				em.LightEmission = lightEm
+				pcall(function()
+					em.ResampleMode = pixelated and Enum.ResamplerMode.Pixelated or Enum.ResamplerMode.Default
+				end)
+			end
+			if not IdleVFX.Active then
+				IdleVFX.Active = true
+				em.Enabled = true
+				if IdleVFX.FadeValue then
+					TweenService:Create(IdleVFX.FadeValue, TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+						Value = 0,
+					}):Play()
+					applyIdleEmitterFade(IdleVFX.FadeValue.Value)
+				end
+			elseif IdleVFX.FadeValue then
+				applyIdleEmitterFade(IdleVFX.FadeValue.Value)
+			end
+		end
+	else
+		State.IdleTime = 0
+		if IdleVFX.Active and IdleVFX.Emitter and IdleVFX.Emitter.Parent then
+			IdleVFX.Active = false
+			IdleVFX.Emitter.Enabled = false
+			if IdleVFX.FadeValue then
+				TweenService:Create(IdleVFX.FadeValue, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Value = 1,
+				}):Play()
+				applyIdleEmitterFade(IdleVFX.FadeValue.Value)
+			end
+		elseif IdleVFX.FadeValue and IdleVFX.Emitter and IdleVFX.Emitter.Parent then
+			applyIdleEmitterFade(IdleVFX.FadeValue.Value)
+		end
+	end
+
+	-- 2) ELEMENTAL FOOTSTEPS: при беге по земле (Sit == false, Velocity > 10) каждые 0.2с :Emit(3) из кэшированного эмиттера
+	if State.ElementalFootstepsEnabled and hum.Sit == false and velMag > 10 and hum.FloorMaterial ~= Enum.Material.Air then
+		FootstepVFX.StepAccum += dt
+		if FootstepVFX.StepAccum >= 0.2 then
+			FootstepVFX.StepAccum = 0
+			local stepEm = ensureFootstepEmitter(hrp)
+			local themeKey, tex, colSeq, lightEm, lightInf = resolveFootstepStyle(hum.FloorMaterial)
+			if FootstepVFX.LastThemeKey ~= themeKey then
+				FootstepVFX.LastThemeKey = themeKey
+				stepEm.Texture = tex
+				stepEm.Color = colSeq
+				stepEm.LightEmission = lightEm
+				stepEm.LightInfluence = lightInf
+			end
+			pcall(function()
+				stepEm:Emit(3)
+			end)
+		end
+	else
+		FootstepVFX.StepAccum = math.min(FootstepVFX.StepAccum, 0.16)
+	end
+end
+end
+
 -- Основной цикл живого окружения, 4-точечной аэродинамики доски, колец прыжка и шлейфа призраков (RunService.Heartbeat)
 trackConn(RunService.Heartbeat:Connect(function(dt)
 	local now = tick()
@@ -5804,6 +6134,11 @@ trackConn(RunService.Heartbeat:Connect(function(dt)
 				end
 			end
 		end
+	end
+
+	-- 0C) Idle VFX и Elemental Footsteps (выполняются ДО раннего выхода по скорости > 30!)
+	if CosmeticObjects.StepIdleAndFootstepVFX then
+		CosmeticObjects.StepIdleAndFootstepVFX(dt)
 	end
 
 	local char = LocalPlayer.Character
@@ -9404,6 +9739,11 @@ local function resetAllVisuals()
 	end
 	table.clear(ActiveGhosts)
 	State.FootstepRipples = false
+	State.IdleVFXEnabled = false
+	State.ElementalFootstepsEnabled = false
+	if CosmeticObjects.ClearIdleAndFootstepVFX then
+		CosmeticObjects.ClearIdleAndFootstepVFX()
+	end
 	State.SelfChamsEnabled = false
 	restoreSelfChams()
 	rebuildCosmetics()
@@ -11049,6 +11389,26 @@ end)()
 		end,
 	})
 
+	secMovementVFX:Toggle({
+		Flag = "IdleVFXEnabled",
+		Title = "Эффект бездействия (Idle VFX через 5 сек)",
+		Desc = "Сакура, осенние листья, неоновые пиксели или мягкие пылинки вокруг стоящего игрока",
+		Value = true,
+		Callback = function(v)
+			State.IdleVFXEnabled = v
+		end,
+	})
+
+	secMovementVFX:Toggle({
+		Flag = "ElementalFootstepsEnabled",
+		Title = "Стихийные следы от шагов (Elemental Footsteps)",
+		Desc = "Пылинки/снег/трава/неон из-под ног каждые 0.2с при беге",
+		Value = true,
+		Callback = function(v)
+			State.ElementalFootstepsEnabled = v
+		end,
+	})
+
 	-- 3. Grab VFX
 	local secGrabVFX = T:Section({
 		Title = "Grab VFX",
@@ -11276,7 +11636,7 @@ end)()
 		Flag = "NametagsEnabled",
 		Title = "Теги над головой (Player | Дистанция + ★ Друзья)",
 		Desc = "Обновляет дистанцию в метрах и помечает друзей звездой ★",
-		Value = true,
+		Value = false,
 		Callback = function(v)
 			State.NametagsEnabled = v
 		end,
@@ -11286,7 +11646,7 @@ end)()
 		Flag = "PalletGlowEnabled",
 		Title = "Подсветка и неоновый шлейф паллетов (Pallet Glow)",
 		Desc = "Находит паллеты на карте FTAP и добавляет контур + лёгкий шлейф",
-		Value = true,
+		Value = false,
 		Callback = function(v)
 			State.PalletGlowEnabled = v
 			if not v then
