@@ -2617,8 +2617,11 @@ local ActiveGrabFX = {
 	TargetHL = nil,
 	LinksFolder = nil,
 	Links = {},
-	WindBeams = {},
-	WindRunners = {},
+	WindBoardPart = nil,
+	WindBackAtt = nil,
+	WindTrailAtt0 = nil,
+	WindTrailAtt1 = nil,
+	WindTrail = nil,
 	WindParticle = nil,
 	LastWindEmitAt = 0,
 	SnapConn = nil,
@@ -3151,20 +3154,17 @@ local function clearGrabFX(restoreBeam, suppressBurst)
 	end
 	safeDestroy(ActiveGrabFX.SoftCoreBeam)
 	ActiveGrabFX.SoftCoreBeam = nil
-	for i = 1, #ActiveGrabFX.WindBeams do
-		safeDestroy(ActiveGrabFX.WindBeams[i])
-	end
-	ActiveGrabFX.WindBeams = {}
-	if ActiveGrabFX.WindRunners then
-		for i = 1, #ActiveGrabFX.WindRunners do
-			if ActiveGrabFX.WindRunners[i] and ActiveGrabFX.WindRunners[i].Part then
-				safeDestroy(ActiveGrabFX.WindRunners[i].Part)
-			end
-		end
-	end
-	ActiveGrabFX.WindRunners = {}
+	safeDestroy(ActiveGrabFX.WindTrail)
 	safeDestroy(ActiveGrabFX.WindParticle)
+	safeDestroy(ActiveGrabFX.WindBackAtt)
+	safeDestroy(ActiveGrabFX.WindTrailAtt0)
+	safeDestroy(ActiveGrabFX.WindTrailAtt1)
+	ActiveGrabFX.WindTrail = nil
 	ActiveGrabFX.WindParticle = nil
+	ActiveGrabFX.WindBackAtt = nil
+	ActiveGrabFX.WindTrailAtt0 = nil
+	ActiveGrabFX.WindTrailAtt1 = nil
+	ActiveGrabFX.WindBoardPart = nil
 	ActiveGrabFX.LastWindEmitAt = 0
 
 	safeDestroy(ActiveGrabFX.Orb)
@@ -3180,167 +3180,180 @@ local function clearGrabFX(restoreBeam, suppressBurst)
 	ActiveGrabFX.Links = {}
 end
 
-ActiveGrabFX.SyncWindStreams = function(grabBeam)
-	for i = 1, #ActiveGrabFX.WindBeams do
-		safeDestroy(ActiveGrabFX.WindBeams[i])
-	end
-	ActiveGrabFX.WindBeams = {}
-	if ActiveGrabFX.WindRunners then
-		for i = 1, #ActiveGrabFX.WindRunners do
-			if ActiveGrabFX.WindRunners[i] and ActiveGrabFX.WindRunners[i].Part then
-				safeDestroy(ActiveGrabFX.WindRunners[i].Part)
-			end
+ActiveGrabFX.ClearWindObjects = function()
+	safeDestroy(ActiveGrabFX.WindTrail)
+	safeDestroy(ActiveGrabFX.WindParticle)
+	safeDestroy(ActiveGrabFX.WindBackAtt)
+	safeDestroy(ActiveGrabFX.WindTrailAtt0)
+	safeDestroy(ActiveGrabFX.WindTrailAtt1)
+	ActiveGrabFX.WindTrail = nil
+	ActiveGrabFX.WindParticle = nil
+	ActiveGrabFX.WindBackAtt = nil
+	ActiveGrabFX.WindTrailAtt0 = nil
+	ActiveGrabFX.WindTrailAtt1 = nil
+	ActiveGrabFX.WindBoardPart = nil
+end
+
+ActiveGrabFX.ResolveBoardPart = function(grabBeam)
+	local grabModel = ActiveGrabFX.Model
+	local gp = ActiveGrabFX.GrabPart
+	if (not gp or not gp.Parent) and grabBeam and grabBeam.Attachment1 then
+		local p = grabBeam.Attachment1.Parent
+		if p and p:IsA("BasePart") then
+			gp = p
 		end
 	end
-	ActiveGrabFX.WindRunners = {}
-	safeDestroy(ActiveGrabFX.WindParticle)
-	ActiveGrabFX.WindParticle = nil
+
+	local hitPart = nil
+	pcall(function()
+		if gp and gp.Parent then
+			for _, ch in ipairs(gp:GetChildren()) do
+				if ch:IsA("WeldConstraint") or ch:IsA("JointInstance") then
+					local other = (ch.Part0 == gp and ch.Part1) or (ch.Part1 == gp and ch.Part0) or nil
+					if other and other:IsA("BasePart") and (not grabModel or not other:IsDescendantOf(grabModel)) then
+						hitPart = other
+						break
+					end
+				end
+			end
+		end
+		if not hitPart and grabModel and grabModel.Parent then
+			for _, d in ipairs(grabModel:GetDescendants()) do
+				if d:IsA("WeldConstraint") or d:IsA("JointInstance") then
+					local p0, p1 = d.Part0, d.Part1
+					if p0 and p0:IsA("BasePart") and not p0:IsDescendantOf(grabModel) then
+						hitPart = p0
+						break
+					elseif p1 and p1:IsA("BasePart") and not p1:IsDescendantOf(grabModel) then
+						hitPart = p1
+						break
+					end
+				end
+			end
+		end
+	end)
+
+	if hitPart and hitPart.Parent then
+		local char = LocalPlayer.Character
+		if hitPart.Parent:IsA("Model") and hitPart.Parent ~= Workspace and hitPart.Parent ~= char then
+			local mainBoard = hitPart
+			for _, d in ipairs(hitPart.Parent:GetDescendants()) do
+				if d:IsA("BasePart") and not string.find(d.Name, "^_Tempo_") then
+					if d.Size.Magnitude > mainBoard.Size.Magnitude then
+						mainBoard = d
+					end
+				end
+			end
+			return mainBoard
+		end
+		return hitPart
+	end
+
+	if grabBeam and grabBeam.Attachment1 and grabBeam.Attachment1.Parent and grabBeam.Attachment1.Parent:IsA("BasePart") then
+		return grabBeam.Attachment1.Parent
+	end
+	return gp
+end
+
+ActiveGrabFX.SyncWindStreams = function(grabBeam)
+	ActiveGrabFX.ClearWindObjects()
 
 	if not State.GrabWindEnabled or not grabBeam or not grabBeam.Parent then
 		return
 	end
 
-	local streamCount = math.clamp(math.round(State.GrabWindStreams or 3), 2, 3)
-	local streamPresets = {
-		{
-			w0 = 0.16,
-			w1 = 0.08,
-			trans = 0.32,
-			len = 3.2,
-			tex = "rbxassetid://1316045217",
-			speedMul = 1.0,
-		},
-		{
-			-- Поток «всасывания» воздуха вокруг луча
-			w0 = 0.22,
-			w1 = 0.12,
-			trans = 0.42,
-			len = 2.6,
-			tex = "rbxasset://textures/particles/explosion01_implosion_main.dds",
-			speedMul = -1.35,
-		},
-		{
-			w0 = 0.08,
-			w1 = 0.15,
-			trans = 0.52,
-			len = 4.4,
-			tex = "rbxassetid://1316045217",
-			speedMul = 1.25,
-		},
-	}
-
-	for i = 1, streamCount do
-		local wp = streamPresets[i] or streamPresets[1]
-		local wb = Instance.new("Beam")
-		wb.Name = "WindStream" .. i
-		wb.Attachment0 = grabBeam.Attachment0
-		wb.Attachment1 = grabBeam.Attachment1
-		wb.Texture = wp.tex
-		wb.TextureMode = Enum.TextureMode.Wrap
-		wb.TextureLength = wp.len
-		wb.TextureSpeed = (2.2 + (i - 1) * 0.5) * wp.speedMul
-		wb.Segments = 28
-		wb.FaceCamera = true
-		wb.LightEmission = 1
-		wb.LightInfluence = 0
-		wb.Width0 = wp.w0
-		wb.Width1 = wp.w1
-		wb.Color = ColorSequence.new(State.GrabColor1, State.GrabColor2)
-		wb.Transparency = NumberSequence.new(0.9)
-		wb.Parent = grabBeam.Parent
-		table.insert(ActiveGrabFX.WindBeams, trackInst(wb))
+	local boardPart = ActiveGrabFX.ResolveBoardPart(grabBeam)
+	if not boardPart or not boardPart.Parent then
+		return
 	end
 
-	-- Летящие вдоль луча невидимые носители с Trail (живые воздушные ленты параллельно линии захвата)
-	for rIdx = 1, 2 do
-		local runner = Instance.new("Part")
-		runner.Name = "_Tempo_WindRunner" .. rIdx
-		runner.Anchored = true
-		runner.CanCollide = false
-		runner.CanTouch = false
-		runner.CanQuery = false
-		runner.Massless = true
-		runner.CastShadow = false
-		runner.Transparency = 1
-		runner.Size = Vector3.new(0.1, 0.1, 0.1)
+	ActiveGrabFX.WindBoardPart = boardPart
 
-		local a0 = Instance.new("Attachment")
-		a0.Position = Vector3.new(0, 0.09, 0)
-		a0.Parent = runner
-		local a1 = Instance.new("Attachment")
-		a1.Position = Vector3.new(0, -0.09, 0)
-		a1.Parent = runner
+	local sz = boardPart.Size
+	local halfWidth = math.clamp(math.max(sz.X, sz.Z) * 0.42, 0.75, 3.6)
+	local rearOffset = math.clamp(sz.Z * 0.5, 0.4, 3.5)
 
-		local tr = Instance.new("Trail")
-		tr.Name = "_Tempo_WindRunnerTrail"
-		tr.Attachment0 = a0
-		tr.Attachment1 = a1
-		tr.Texture = "rbxassetid://1316045217"
-		tr.TextureMode = Enum.TextureMode.Stretch
-		tr.FaceCamera = true
-		tr.LightEmission = 1
-		tr.LightInfluence = 0
-		tr.Lifetime = 0.22
-		tr.MinLength = 0.05
-		tr.Enabled = false
-		tr.Color = ColorSequence.new(State.GrabColor1, State.GrabColor2)
-		tr.WidthScale = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.85),
-			NumberSequenceKeypoint.new(0.5, 1.0),
-			NumberSequenceKeypoint.new(1, 0),
-		})
-		tr.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.22),
-			NumberSequenceKeypoint.new(0.65, 0.55),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		tr.Parent = runner
-		runner.Parent = Workspace
-		trackInst(runner)
+	-- 1) Attachment на задней части самой паллеты / доски (НЕ на луче)
+	local backAtt = Instance.new("Attachment")
+	backAtt.Name = "_Tempo_BoardWindAtt"
+	backAtt.Position = Vector3.new(0, 0, rearOffset)
+	backAtt.Parent = boardPart
+	ActiveGrabFX.WindBackAtt = trackInst(backAtt)
 
-		table.insert(ActiveGrabFX.WindRunners, {
-			Part = runner,
-			Trail = tr,
-			Offset = (rIdx - 1) * 0.5,
-			Sign = (rIdx == 1) and 1 or -1,
+	-- 2) ParticleEmitter потока воздуха и искр, вылетающих строго назад (противоположно движению)
+	local pe = Instance.new("ParticleEmitter")
+	pe.Name = "_Tempo_BoardWindEmitter"
+	pe.Texture = "rbxassetid://8983307836"
+	pe.Enabled = false
+	pe.Rate = 0
+	pe.EmissionDirection = Enum.NormalId.Back
+	pe.LightEmission = 1
+	pe.LightInfluence = 0
+	pe.Lifetime = NumberRange.new(0.22, 0.46)
+	pe.Speed = NumberRange.new(18, 36)
+	pe.SpreadAngle = Vector2.new(18, 10)
+	pe.Drag = 3.2
+	pcall(function()
+		pe.Orientation = Enum.ParticleOrientation.VelocityParallel
+		pe.Squash = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, -0.5),
+			NumberSequenceKeypoint.new(1, -0.9),
 		})
-	end
+	end)
+	pe.Color = ColorSequence.new(Color3.new(1, 1, 1), State.GrabColor2)
+	pe.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.12),
+		NumberSequenceKeypoint.new(0.3, 0.34),
+		NumberSequenceKeypoint.new(0.75, 0.18),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	pe.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.15),
+		NumberSequenceKeypoint.new(0.45, 0.38),
+		NumberSequenceKeypoint.new(0.85, 0.78),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	pe.Parent = backAtt
+	ActiveGrabFX.WindParticle = trackInst(pe)
 
-	if grabBeam.Attachment1 then
-		local pe = Instance.new("ParticleEmitter")
-		pe.Name = "_Tempo_WindSlipstreamParticles"
-		pe.Texture = "rbxassetid://8983307836"
-		pe.Rate = 0
-		pe.EmissionDirection = Enum.NormalId.Back
-		pe.Color = ColorSequence.new(State.GrabColor1, State.GrabColor2)
-		pe.LightEmission = 1
-		pe.LightInfluence = 0
-		pe.Lifetime = NumberRange.new(0.20, 0.42)
-		pe.Speed = NumberRange.new(14, 30)
-		pe.SpreadAngle = Vector2.new(20, 20)
-		pe.Drag = 4.2
-		pcall(function()
-			pe.Orientation = Enum.ParticleOrientation.VelocityParallel
-			pe.Squash = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, -0.55),
-				NumberSequenceKeypoint.new(1, -0.92),
-			})
-		end)
-		pe.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.08),
-			NumberSequenceKeypoint.new(0.25, 0.36),
-			NumberSequenceKeypoint.new(0.7, 0.2),
-			NumberSequenceKeypoint.new(1, 0),
-		})
-		pe.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.08),
-			NumberSequenceKeypoint.new(0.45, 0.28),
-			NumberSequenceKeypoint.new(0.8, 0.68),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		pe.Parent = grabBeam.Attachment1
-		ActiveGrabFX.WindParticle = trackInst(pe)
-	end
+	-- 3) Аэродинамический шлейф (Trail) на самой паллете (включается только на скорости > 35)
+	local trailAtt0 = Instance.new("Attachment")
+	trailAtt0.Name = "_Tempo_BoardTrailAtt0"
+	trailAtt0.Position = Vector3.new(-halfWidth, 0, rearOffset)
+	trailAtt0.Parent = boardPart
+	ActiveGrabFX.WindTrailAtt0 = trackInst(trailAtt0)
+
+	local trailAtt1 = Instance.new("Attachment")
+	trailAtt1.Name = "_Tempo_BoardTrailAtt1"
+	trailAtt1.Position = Vector3.new(halfWidth, 0, rearOffset)
+	trailAtt1.Parent = boardPart
+	ActiveGrabFX.WindTrailAtt1 = trackInst(trailAtt1)
+
+	local trail = Instance.new("Trail")
+	trail.Name = "_Tempo_BoardWindTrail"
+	trail.Attachment0 = trailAtt0
+	trail.Attachment1 = trailAtt1
+	trail.Texture = "rbxassetid://243660364"
+	trail.TextureMode = Enum.TextureMode.Stretch
+	trail.FaceCamera = false
+	trail.LightEmission = 1
+	trail.LightInfluence = 0
+	trail.Lifetime = 0.28
+	trail.MinLength = 0.08
+	trail.Enabled = false
+	trail.Color = ColorSequence.new(State.GrabColor2, State.GrabColor1)
+	trail.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1.0),
+		NumberSequenceKeypoint.new(0.6, 0.65),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	trail.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.42),
+		NumberSequenceKeypoint.new(0.55, 0.72),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	trail.Parent = boardPart
+	ActiveGrabFX.WindTrail = trackInst(trail)
 end
 
 local function pushServerLineGradient(c1, c2)
@@ -3759,11 +3772,17 @@ local function stepGrabVisuals(now)
 		ActiveGrabFX.SoftCoreBeam = nil
 	end
 
-	-- 2) Wind Streams VFX (Потоки ветра на линии с динамической реакцией на скорость полета)
+	-- 2) Ветер и шлейф от самой паллеты / объекта (ТОЛЬКО при полете на высокой скорости > 35 studs/s; луч не трогается)
 	if State.GrabWindEnabled and beam and beam.Parent then
-		local desiredCount = math.clamp(math.round(State.GrabWindStreams or 3), 2, 3)
-		if #ActiveGrabFX.WindBeams ~= desiredCount then
-			ActiveGrabFX.SyncWindStreams(beam)
+		local resolvedBoard = ActiveGrabFX.ResolveBoardPart(beam)
+		if resolvedBoard and resolvedBoard.Parent then
+			if
+				not ActiveGrabFX.WindParticle
+				or not ActiveGrabFX.WindParticle.Parent
+				or ActiveGrabFX.WindBoardPart ~= resolvedBoard
+			then
+				ActiveGrabFX.SyncWindStreams(beam)
+			end
 		end
 
 		local playerVel = Vector3.zero
@@ -3775,161 +3794,94 @@ local function stepGrabVisuals(now)
 			end)
 		end
 
-		local objVel = Vector3.zero
+		local boardVel = Vector3.zero
+		local boardPart = ActiveGrabFX.WindBoardPart
+		if boardPart and boardPart.Parent then
+			pcall(function()
+				boardVel = boardPart.AssemblyLinearVelocity or boardPart.Velocity or Vector3.zero
+			end)
+		end
+
+		local grabVel = Vector3.zero
 		if ActiveGrabFX.GrabPart and ActiveGrabFX.GrabPart.Parent then
 			pcall(function()
-				objVel = ActiveGrabFX.GrabPart.AssemblyLinearVelocity or ActiveGrabFX.GrabPart.Velocity or Vector3.zero
+				grabVel = ActiveGrabFX.GrabPart.AssemblyLinearVelocity or ActiveGrabFX.GrabPart.Velocity or Vector3.zero
 			end)
 		end
 
-		local dominantVel = (objVel.Magnitude > playerVel.Magnitude) and objVel or playerVel
+		local dominantVel = boardVel
+		if grabVel.Magnitude > dominantVel.Magnitude then
+			dominantVel = grabVel
+		end
+		if playerVel.Magnitude > dominantVel.Magnitude then
+			dominantVel = playerVel
+		end
 		local speed = dominantVel.Magnitude
-		local baseAlphas = { 0.32, 0.42, 0.52 }
-		local speedDirs = { 1, -1.35, 1.25 }
 
-		for i, wb in ipairs(ActiveGrabFX.WindBeams) do
-			if wb and wb.Parent then
-				pcall(function()
-					if wb.Attachment0 ~= beam.Attachment0 then
-						wb.Attachment0 = beam.Attachment0
-					end
-					if wb.Attachment1 ~= beam.Attachment1 then
-						wb.Attachment1 = beam.Attachment1
-					end
+		local wp = ActiveGrabFX.WindParticle
+		local wt = ActiveGrabFX.WindTrail
+		local backAtt = ActiveGrabFX.WindBackAtt
+		local trAtt0 = ActiveGrabFX.WindTrailAtt0
+		local trAtt1 = ActiveGrabFX.WindTrailAtt1
 
-					local phase = (i - 1) * 2.094
-					local baseAlpha = baseAlphas[i] or 0.45
-					local sDir = speedDirs[i] or 1
-
-					if speed < 10 then
-						-- Низкая скорость (< 10): потоки почти исчезают (Transparency = 0.9)
-						local idleCurve = math.sin(now * 2.4 + phase) * 0.25
-						wb.TextureSpeed = (1.6 + (i - 1) * 0.35) * sDir
-						wb.CurveSize0 = idleCurve
-						wb.CurveSize1 = -idleCurve
-						wb.Color = ColorSequence.new(c1, c2)
-						wb.Transparency = NumberSequence.new(0.9)
-					elseif speed > 40 then
-						-- Высокая скорость (> 40): ускорение потоков, изгиб назад (сопротивление воздуха), яркий цвет
-						local surge = math.clamp((speed - 40) / 55, 0, 1)
-						local dragBend = 1.65 + surge * 2.75
-						local flutter = math.sin(now * 12 + phase) * (0.65 + surge * 0.85)
-						local brightWind = c2:Lerp(Color3.new(1, 1, 1), 0.28 + surge * 0.22)
-						wb.TextureSpeed = (7.8 + surge * 9.5 + (i - 1) * 1.1) * sDir
-						wb.CurveSize0 = -dragBend + flutter
-						wb.CurveSize1 = -dragBend - flutter
-						wb.Color = ColorSequence.new(c2, brightWind)
-						wb.Transparency = NumberSequence.new(math.lerp(baseAlpha, 0.12, surge))
-					else
-						-- Плавный переход (10..40)
-						local alpha = (speed - 10) / 30
-						local swirl = math.sin(now * 5.5 + phase) * math.lerp(0.3, 1.25, alpha)
-						wb.TextureSpeed = (math.lerp(1.8, 6.4, alpha) + (i - 1) * 0.6) * sDir
-						wb.CurveSize0 = swirl
-						wb.CurveSize1 = -swirl
-						wb.Color = ColorSequence.new(c1, c1:Lerp(c2, alpha))
-						wb.Transparency = NumberSequence.new(math.lerp(0.9, baseAlpha, alpha))
-					end
-				end)
+		if speed < 35 then
+			-- Скорость ниже 35: полностью выключаем частицы и шлейф на доске (никаких линий при ходьбе)
+			if wp and wp.Parent then
+				wp.Enabled = false
+				wp.Rate = 0
 			end
-		end
-
-		-- Анимация летящих параллельно лучу Trail-потоков (создает живое движение воздуха вдоль захвата)
-		if ActiveGrabFX.WindRunners and beam.Attachment0 and beam.Attachment1 then
+			if wt and wt.Parent then
+				wt.Enabled = false
+			end
+		else
+			-- Скорость > 35: выравниваем задний Attachment противоположно полету и включаем ветер + Trail
 			pcall(function()
-				local p0 = beam.Attachment0.WorldPosition
-				local p1 = beam.Attachment1.WorldPosition
-				local span = p1 - p0
-				local dist = span.Magnitude
-				if dist > 0.5 then
-					local flowRate = (speed > 40) and math.clamp(2.4 + (speed - 40) * 0.04, 2.4, 5.2) or math.lerp(0.9, 2.2, math.clamp(speed / 40, 0, 1))
-					local fwd = span.Unit
-					local refUp = (math.abs(fwd.Y) < 0.92) and Vector3.new(0, 1, 0) or Vector3.new(1, 0, 0)
-					local right = Vector3.new(
-						fwd.Y * refUp.Z - fwd.Z * refUp.Y,
-						fwd.Z * refUp.X - fwd.X * refUp.Z,
-						fwd.X * refUp.Y - fwd.Y * refUp.X
-					).Unit
-					local up = Vector3.new(
-						right.Y * fwd.Z - right.Z * fwd.Y,
-						right.Z * fwd.X - right.X * fwd.Z,
-						right.X * fwd.Y - right.Y * fwd.X
-					).Unit
+				if boardPart and boardPart.Parent and speed > 0.1 then
+					local moveDir = dominantVel.Unit
+					local sz = boardPart.Size
+					local halfWidth = math.clamp(math.max(sz.X, sz.Z) * 0.42, 0.75, 3.6)
+					local rearDist = math.clamp(math.max(sz.X, sz.Z) * 0.45, 0.5, 3.5)
+					local rearPos = boardPart.Position - moveDir * rearDist
 
-					for _, rn in ipairs(ActiveGrabFX.WindRunners) do
-						if rn.Part and rn.Part.Parent and rn.Trail then
-							if speed < 10 then
-								rn.Trail.Enabled = false
-							else
-								local prog = (now * flowRate + rn.Offset) % 1
-								-- При скачке из конца в начало кратко гасим Trail, чтобы не тянулась обратная линия
-								if prog < 0.07 then
-									rn.Trail.Enabled = false
-								else
-									rn.Trail.Enabled = true
-								end
-								local env = math.sin(prog * math.pi)
-								local radiusHelix = (speed > 40 and 0.52 or 0.34) * env
-								local ang = (prog * math.pi * 4.5 + now * 6.5) * rn.Sign
-								local offsetPos = right * (math.cos(ang) * radiusHelix) + up * (math.sin(ang) * radiusHelix)
-								rn.Part.CFrame = CFrame.new(p0:Lerp(p1, prog) + offsetPos)
-								rn.Trail.Color = ColorSequence.new(c1, c2:Lerp(Color3.new(1, 1, 1), speed > 40 and 0.3 or 0))
-							end
-						end
+					if backAtt and backAtt.Parent then
+						-- Ось -Z (Front) смотрит по ходу движения, поэтому Enum.NormalId.Back (+Z) бьет строго назад
+						backAtt.WorldCFrame = CFrame.lookAt(rearPos, rearPos + moveDir)
 					end
+
+					if trAtt0 and trAtt0.Parent and trAtt1 and trAtt1.Parent then
+						local refUp = (math.abs(moveDir.Y) < 0.92) and Vector3.new(0, 1, 0) or Vector3.new(1, 0, 0)
+						local rightVec = Vector3.new(
+							moveDir.Y * refUp.Z - moveDir.Z * refUp.Y,
+							moveDir.Z * refUp.X - moveDir.X * refUp.Z,
+							moveDir.X * refUp.Y - moveDir.Y * refUp.X
+						).Unit
+						trAtt0.WorldPosition = rearPos - rightVec * halfWidth
+						trAtt1.WorldPosition = rearPos + rightVec * halfWidth
+					end
+				end
+
+				local brightWhite = Color3.new(1, 1, 1)
+				local windTint = c2:Lerp(brightWhite, 0.35)
+
+				if wp and wp.Parent then
+					wp.Color = ColorSequence.new(brightWhite, windTint)
+					wp.Rate = math.clamp(math.floor(24 + (speed - 35) * 1.5), 24, 95)
+					wp.Enabled = true
+					if now - (ActiveGrabFX.LastWindEmitAt or 0) >= 0.06 then
+						ActiveGrabFX.LastWindEmitAt = now
+						local burstCount = math.clamp(math.floor(2 + (speed - 35) / 18), 2, 7)
+						wp:Emit(burstCount)
+					end
+				end
+
+				if wt and wt.Parent then
+					wt.Color = ColorSequence.new(windTint, c1)
+					wt.Enabled = true
 				end
 			end)
 		end
-
-		-- Вытянутые ветровые частицы на Attachment1 со стороны объекта
-		if beam.Attachment1 then
-			if not ActiveGrabFX.WindParticle or not ActiveGrabFX.WindParticle.Parent then
-				ActiveGrabFX.SyncWindStreams(beam)
-			elseif ActiveGrabFX.WindParticle.Parent ~= beam.Attachment1 then
-				pcall(function()
-					ActiveGrabFX.WindParticle.Parent = beam.Attachment1
-				end)
-			end
-
-			local wp = ActiveGrabFX.WindParticle
-			if wp and wp.Parent then
-				wp.Rate = 0
-				if speed > 40 then
-					pcall(function()
-						local dx, dy, dz = -dominantVel.X, -dominantVel.Y, -dominantVel.Z
-						if math.abs(dy) >= math.abs(dx) and math.abs(dy) >= math.abs(dz) then
-							wp.EmissionDirection = (dy >= 0) and Enum.NormalId.Top or Enum.NormalId.Bottom
-						elseif math.abs(dx) >= math.abs(dz) then
-							wp.EmissionDirection = (dx >= 0) and Enum.NormalId.Right or Enum.NormalId.Left
-						else
-							wp.EmissionDirection = (dz >= 0) and Enum.NormalId.Back or Enum.NormalId.Front
-						end
-						local brightSpark = c2:Lerp(Color3.new(1, 1, 1), 0.35)
-						wp.Color = ColorSequence.new(c2, brightSpark)
-						if now - (ActiveGrabFX.LastWindEmitAt or 0) >= 0.055 then
-							ActiveGrabFX.LastWindEmitAt = now
-							local emitCount = math.clamp(math.floor(2 + ((speed - 40) / 20)), 2, 6)
-							wp:Emit(emitCount)
-						end
-					end)
-				end
-			end
-		end
-	elseif #ActiveGrabFX.WindBeams > 0 or ActiveGrabFX.WindParticle then
-		for i = 1, #ActiveGrabFX.WindBeams do
-			safeDestroy(ActiveGrabFX.WindBeams[i])
-		end
-		ActiveGrabFX.WindBeams = {}
-		if ActiveGrabFX.WindRunners then
-			for i = 1, #ActiveGrabFX.WindRunners do
-				if ActiveGrabFX.WindRunners[i] and ActiveGrabFX.WindRunners[i].Part then
-					safeDestroy(ActiveGrabFX.WindRunners[i].Part)
-				end
-			end
-		end
-		ActiveGrabFX.WindRunners = {}
-		safeDestroy(ActiveGrabFX.WindParticle)
-		ActiveGrabFX.WindParticle = nil
+	elseif ActiveGrabFX.WindParticle or ActiveGrabFX.WindTrail then
+		ActiveGrabFX.ClearWindObjects()
 	end
 
 	if not State.GrabEnabled then
@@ -11066,28 +11018,15 @@ end)()
 
 	secGrabVFX:Toggle({
 		Flag = "GrabWindEnabled",
-		Title = "Потоки ветра на линии захвата (Wind Streams VFX)",
-		Desc = "Динамические струи воздуха вокруг луча, реагирующие на скорость полета (> 40)",
+		Title = "Поток ветра и шлейф от паллеты (Pallet Slipstream VFX)",
+		Desc = "Частицы воздуха и Trail от самой доски ТОЛЬКО в полете на высокой скорости (> 35 studs/s)",
 		Value = State.GrabWindEnabled,
 		Callback = function(v)
 			State.GrabWindEnabled = v
-			if Workspace:FindFirstChild("GrabParts") then
+			if not v then
+				ActiveGrabFX.ClearWindObjects()
+			elseif Workspace:FindFirstChild("GrabParts") then
 				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"), true)
-			else
-				stepGrabVisuals(tick())
-			end
-		end,
-	})
-
-	secGrabVFX:Slider({
-		Flag = "GrabWindStreams",
-		Title = "Количество потоков ветра (Wind Streams)",
-		Step = 1,
-		Value = { Min = 2, Max = 3, Default = State.GrabWindStreams },
-		Callback = function(v)
-			State.GrabWindStreams = math.clamp(math.round(tonumber(v) or 3), 2, 3)
-			if ActiveGrabFX.Beam and ActiveGrabFX.Beam.Parent then
-				ActiveGrabFX.SyncWindStreams(ActiveGrabFX.Beam)
 			end
 		end,
 	})
@@ -11467,17 +11406,6 @@ end)()
 		Value = { Min = 0, Max = 10, Default = State.GrabTextureSpeed },
 		Callback = function(v)
 			State.GrabTextureSpeed = tonumber(v) or 1.4
-			stepGrabVisuals(tick())
-		end,
-	})
-
-	secGrabBeam:Slider({
-		Flag = "GrabCurve",
-		Title = "Дуга / Изгиб луча",
-		Step = 0.2,
-		Value = { Min = -5, Max = 5, Default = 0 },
-		Callback = function(v)
-			State.GrabCurve = tonumber(v) or 0
 			stepGrabVisuals(tick())
 		end,
 	})
