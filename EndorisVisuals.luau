@@ -628,10 +628,10 @@ local PRESETS = {
 		Ambient = Color3.fromRGB(116, 74, 108),
 		OutdoorAmbient = Color3.fromRGB(156, 102, 142),
 		ColorShiftTop = Color3.fromRGB(255, 168, 214),
-		ColorShiftBottom = Color3.fromRGB(96, 50, 90),
-		FogColor = Color3.fromRGB(255, 150, 200),
-		FogStart = 0,
-		FogEnd = 3000,
+		ColorShiftBottom = Color3.fromRGB(112, 62, 104),
+		FogColor = Color3.fromRGB(228, 148, 198), -- Плавное слияние с горизонтом Pink Galaxy без шва
+		FogStart = 220,
+		FogEnd = 6500,
 		ShadowSoftness = 0.32,
 		Sky = "Pink Galaxy",
 		StarCount = 3200,
@@ -641,13 +641,13 @@ local PRESETS = {
 		CC = { Enabled = true, Saturation = 0.4, Contrast = 0.2, Brightness = -0.02, Tint = Color3.fromRGB(255, 200, 230) },
 		Atmo = {
 			Enabled = true,
-			Density = 0.42,
-			Haze = 1.9,
-			Glare = 0.3,
-			Color = Color3.fromRGB(255, 155, 208),
-			Decay = Color3.fromRGB(235, 110, 180),
+			Density = 0.30,
+			Haze = 1.25,
+			Glare = 0.22,
+			Color = Color3.fromRGB(238, 152, 204),
+			Decay = Color3.fromRGB(215, 118, 178),
 		},
-		SunRays = { Enabled = true, Intensity = 0.14, Spread = 1.0 },
+		SunRays = { Enabled = true, Intensity = 0.12, Spread = 0.95 },
 		DOF = { Enabled = false },
 	},
 	["Tempo Aurora"] = {
@@ -657,16 +657,16 @@ local PRESETS = {
 		Ambient = Color3.fromRGB(68, 64, 112),
 		OutdoorAmbient = Color3.fromRGB(96, 104, 165),
 		ColorShiftTop = Color3.fromRGB(155, 120, 255),
-		ColorShiftBottom = Color3.fromRGB(48, 92, 138),
-		FogColor = Color3.fromRGB(44, 40, 84),
-		FogStart = 0,
-		FogEnd = 5500,
+		ColorShiftBottom = Color3.fromRGB(58, 72, 124),
+		FogColor = Color3.fromRGB(82, 72, 128), -- В тон нижней кромке Dreamy Galaxy
+		FogStart = 250,
+		FogEnd = 7500,
 		ShadowSoftness = 0.25,
 		Sky = "Dreamy Galaxy",
 		StarCount = 4500,
 		Bloom = { Enabled = true, Intensity = 0.42, Size = 42, Threshold = 0.72 },
 		CC = { Enabled = true, Saturation = 0.28, Contrast = 0.14, Brightness = 0.04, Tint = Color3.fromRGB(232, 225, 255) },
-		Atmo = { Enabled = true, Density = 0.24, Haze = 1.2, Glare = 0.2, Color = Color3.fromRGB(92, 74, 182), Decay = Color3.fromRGB(48, 118, 168) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.0, Glare = 0.15, Color = Color3.fromRGB(92, 78, 168), Decay = Color3.fromRGB(68, 98, 152) },
 		SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.9 },
 		DOF = { Enabled = false },
 	},
@@ -678,15 +678,15 @@ local PRESETS = {
 		OutdoorAmbient = Color3.fromRGB(200, 200, 210),
 		ColorShiftTop = Color3.fromRGB(0, 0, 0),
 		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
-		FogColor = Color3.fromRGB(192, 192, 204),
-		FogStart = 0,
+		FogColor = Color3.fromRGB(168, 156, 198),
+		FogStart = 350,
 		FogEnd = 100000,
 		ShadowSoftness = 0.2,
 		Sky = "Dreamy Galaxy",
 		StarCount = 3000,
 		Bloom = { Enabled = true, Intensity = 0.3, Size = 24, Threshold = 0.8 },
 		CC = { Enabled = true, Saturation = 0.45, Contrast = 0.22, Brightness = 0.03, Tint = Color3.fromRGB(240, 220, 255) },
-		Atmo = { Enabled = true, Density = 0.22, Haze = 0.4, Glare = 0, Color = Color3.fromRGB(92, 68, 152), Decay = Color3.fromRGB(108, 78, 92) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.4, Glare = 0, Color = Color3.fromRGB(118, 96, 168), Decay = Color3.fromRGB(112, 86, 128) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
@@ -699,7 +699,7 @@ local PRESETS = {
 		ColorShiftTop = Color3.fromRGB(250, 250, 250),
 		ColorShiftBottom = Color3.fromRGB(250, 250, 250),
 		FogColor = Color3.fromRGB(198, 218, 242),
-		FogStart = 0,
+		FogStart = 300,
 		FogEnd = 10000,
 		ShadowSoftness = 0.08,
 		Sky = "Clear Day",
@@ -712,15 +712,15 @@ local PRESETS = {
 	},
 	["Sunset Inari"] = {
 		ClockTime = 6.7,
-		Brightness = 3.2,
-		Exposure = 0.28,
-		Ambient = Color3.fromRGB(88, 66, 82),
-		OutdoorAmbient = Color3.fromRGB(116, 82, 112),
-		ColorShiftTop = Color3.fromRGB(240, 127, 14),
-		ColorShiftBottom = Color3.fromRGB(44, 28, 56),
-		FogColor = Color3.fromRGB(118, 96, 132),
-		FogStart = 0,
-		FogEnd = 3800,
+		Brightness = 3.0,
+		Exposure = 0.26,
+		Ambient = Color3.fromRGB(96, 74, 84),
+		OutdoorAmbient = Color3.fromRGB(132, 98, 112),
+		ColorShiftTop = Color3.fromRGB(240, 138, 52),
+		ColorShiftBottom = Color3.fromRGB(92, 68, 86),
+		FogColor = Color3.fromRGB(204, 162, 148), -- Теплый горизонт под утреннее небо Clear Day
+		FogStart = 240,
+		FogEnd = 6500,
 		ShadowSoftness = 0.12,
 		Sky = "Clear Day",
 		StarCount = 3000,
@@ -738,29 +738,29 @@ local PRESETS = {
 		OutdoorAmbient = Color3.fromRGB(120, 130, 148),
 		ColorShiftTop = Color3.fromRGB(0, 0, 0),
 		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
-		FogColor = Color3.fromRGB(172, 180, 194),
-		FogStart = 0,
-		FogEnd = 4200,
+		FogColor = Color3.fromRGB(172, 180, 194), -- Точное совпадение с низом Overcast Rain
+		FogStart = 180,
+		FogEnd = 6200,
 		ShadowSoftness = 0.45,
 		Sky = "Overcast Rain",
 		StarCount = 0,
 		Bloom = { Enabled = true, Intensity = 0.28, Size = 18, Threshold = 0.8 },
 		CC = { Enabled = true, Saturation = -0.24, Contrast = 0.14, Brightness = 0.02, Tint = Color3.fromRGB(210, 218, 255) },
-		Atmo = { Enabled = true, Density = 0.28, Haze = 1.4, Glare = 0.25, Color = Color3.fromRGB(168, 174, 182), Decay = Color3.fromRGB(224, 228, 236) },
+		Atmo = { Enabled = true, Density = 0.24, Haze = 1.15, Glare = 0.18, Color = Color3.fromRGB(172, 180, 192), Decay = Color3.fromRGB(205, 212, 224) },
 		SunRays = { Enabled = false },
-		DOF = { Enabled = true, FocusDistance = 24, InFocusRadius = 26, FarIntensity = 0.16 },
+		DOF = { Enabled = true, FocusDistance = 28, InFocusRadius = 30, FarIntensity = 0.14 },
 	},
 	["Desert Mirage"] = {
 		ClockTime = 7.0,
 		Brightness = 2.5,
-		Exposure = 0.45,
-		Ambient = Color3.fromRGB(108, 80, 68),
-		OutdoorAmbient = Color3.fromRGB(142, 106, 82),
-		ColorShiftTop = Color3.fromRGB(240, 127, 14),
-		ColorShiftBottom = Color3.fromRGB(240, 120, 20),
-		FogColor = Color3.fromRGB(158, 112, 76),
-		FogStart = 0,
-		FogEnd = 3800,
+		Exposure = 0.42,
+		Ambient = Color3.fromRGB(114, 92, 78),
+		OutdoorAmbient = Color3.fromRGB(152, 122, 98),
+		ColorShiftTop = Color3.fromRGB(240, 148, 54),
+		ColorShiftBottom = Color3.fromRGB(195, 142, 96),
+		FogColor = Color3.fromRGB(214, 182, 150), -- Плавный песчано-небесный горизонт
+		FogStart = 260,
+		FogEnd = 6800,
 		ShadowSoftness = 0.12,
 		Sky = "Clear Day",
 		StarCount = 1500,
@@ -773,20 +773,20 @@ local PRESETS = {
 	["Sakura Blossom"] = {
 		ClockTime = 16.4,
 		Brightness = 2.3,
-		Exposure = 0.3,
+		Exposure = 0.28,
 		Ambient = Color3.fromRGB(106, 82, 98),
 		OutdoorAmbient = Color3.fromRGB(172, 134, 154),
 		ColorShiftTop = Color3.fromRGB(255, 175, 210),
-		ColorShiftBottom = Color3.fromRGB(95, 55, 85),
-		FogColor = Color3.fromRGB(255, 210, 228),
-		FogStart = 0,
-		FogEnd = 4500,
+		ColorShiftBottom = Color3.fromRGB(115, 72, 102),
+		FogColor = Color3.fromRGB(236, 176, 212), -- Слияние с горизонтом Pink Galaxy
+		FogStart = 240,
+		FogEnd = 6800,
 		ShadowSoftness = 0.3,
 		Sky = "Pink Galaxy",
 		StarCount = 2200,
 		Bloom = { Enabled = true, Intensity = 0.36, Size = 46, Threshold = 0.7 },
 		CC = { Enabled = true, Saturation = 0.18, Contrast = 0.08, Brightness = 0.03, Tint = Color3.fromRGB(255, 232, 242) },
-		Atmo = { Enabled = true, Density = 0.24, Haze = 1.1, Glare = 0.25, Color = Color3.fromRGB(255, 195, 220), Decay = Color3.fromRGB(215, 130, 175) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.0, Glare = 0.2, Color = Color3.fromRGB(242, 186, 216), Decay = Color3.fromRGB(210, 134, 176) },
 		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.9 },
 		DOF = { Enabled = false },
 	},
@@ -797,16 +797,16 @@ local PRESETS = {
 		Ambient = Color3.fromRGB(64, 72, 112),
 		OutdoorAmbient = Color3.fromRGB(88, 102, 152),
 		ColorShiftTop = Color3.fromRGB(0, 235, 255),
-		ColorShiftBottom = Color3.fromRGB(255, 0, 140),
-		FogColor = Color3.fromRGB(32, 42, 78),
-		FogStart = 0,
-		FogEnd = 4800,
+		ColorShiftBottom = Color3.fromRGB(140, 32, 120),
+		FogColor = Color3.fromRGB(26, 32, 62), -- В цвет нижней грани Nebula Space
+		FogStart = 260,
+		FogEnd = 7200,
 		ShadowSoftness = 0.2,
 		Sky = "Nebula Space",
 		StarCount = 5000,
 		Bloom = { Enabled = true, Intensity = 0.5, Size = 48, Threshold = 0.65 },
 		CC = { Enabled = true, Saturation = 0.34, Contrast = 0.18, Brightness = 0.04, Tint = Color3.fromRGB(220, 238, 255) },
-		Atmo = { Enabled = true, Density = 0.22, Haze = 1.2, Glare = 0.1, Color = Color3.fromRGB(54, 90, 158), Decay = Color3.fromRGB(108, 42, 132) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.95, Glare = 0.08, Color = Color3.fromRGB(46, 72, 134), Decay = Color3.fromRGB(86, 42, 118) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
@@ -817,16 +817,16 @@ local PRESETS = {
 		Ambient = Color3.fromRGB(128, 148, 178),
 		OutdoorAmbient = Color3.fromRGB(178, 202, 232),
 		ColorShiftTop = Color3.fromRGB(210, 235, 255),
-		ColorShiftBottom = Color3.fromRGB(130, 165, 205),
-		FogColor = Color3.fromRGB(220, 236, 255),
-		FogStart = 0,
-		FogEnd = 4200,
+		ColorShiftBottom = Color3.fromRGB(152, 182, 218),
+		FogColor = Color3.fromRGB(216, 232, 250),
+		FogStart = 240,
+		FogEnd = 6800,
 		ShadowSoftness = 0.35,
 		Sky = "Cloudy Soft",
 		StarCount = 1000,
 		Bloom = { Enabled = true, Intensity = 0.32, Size = 52, Threshold = 0.78 },
 		CC = { Enabled = true, Saturation = -0.1, Contrast = 0.12, Brightness = 0.04, Tint = Color3.fromRGB(228, 242, 255) },
-		Atmo = { Enabled = true, Density = 0.26, Haze = 1.4, Glare = 0.2, Color = Color3.fromRGB(210, 232, 255), Decay = Color3.fromRGB(155, 190, 230) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.15, Glare = 0.16, Color = Color3.fromRGB(212, 232, 252), Decay = Color3.fromRGB(168, 196, 228) },
 		SunRays = { Enabled = true, Intensity = 0.05, Spread = 0.8 },
 		DOF = { Enabled = false },
 	},
@@ -837,17 +837,17 @@ local PRESETS = {
 		Ambient = Color3.fromRGB(96, 66, 128),
 		OutdoorAmbient = Color3.fromRGB(144, 86, 172),
 		ColorShiftTop = Color3.fromRGB(255, 65, 195),
-		ColorShiftBottom = Color3.fromRGB(0, 225, 255),
-		FogColor = Color3.fromRGB(82, 42, 118),
-		FogStart = 0,
-		FogEnd = 4200,
+		ColorShiftBottom = Color3.fromRGB(84, 138, 188),
+		FogColor = Color3.fromRGB(162, 92, 164), -- Плавный переход в Pink Galaxy без темной рамки
+		FogStart = 240,
+		FogEnd = 6800,
 		ShadowSoftness = 0.22,
 		Sky = "Pink Galaxy",
 		StarCount = 4200,
 		Bloom = { Enabled = true, Intensity = 0.46, Size = 44, Threshold = 0.68 },
 		CC = { Enabled = true, Saturation = 0.4, Contrast = 0.16, Brightness = 0.03, Tint = Color3.fromRGB(250, 214, 255) },
-		Atmo = { Enabled = true, Density = 0.24, Haze = 1.25, Glare = 0.25, Color = Color3.fromRGB(190, 58, 168), Decay = Color3.fromRGB(48, 198, 238) },
-		SunRays = { Enabled = true, Intensity = 0.09, Spread = 1.0 },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.05, Glare = 0.18, Color = Color3.fromRGB(186, 84, 172), Decay = Color3.fromRGB(92, 168, 214) },
+		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.95 },
 		DOF = { Enabled = false },
 	},
 	["Deep Nebula"] = {
@@ -858,15 +858,15 @@ local PRESETS = {
 		OutdoorAmbient = Color3.fromRGB(96, 94, 150),
 		ColorShiftTop = Color3.fromRGB(120, 100, 255),
 		ColorShiftBottom = Color3.fromRGB(42, 42, 82),
-		FogColor = Color3.fromRGB(34, 32, 68),
-		FogStart = 0,
-		FogEnd = 7500,
+		FogColor = Color3.fromRGB(42, 40, 78),
+		FogStart = 280,
+		FogEnd = 8200,
 		ShadowSoftness = 0.25,
 		Sky = "Evening Clouds",
 		StarCount = 5000,
 		Bloom = { Enabled = true, Intensity = 0.38, Size = 36, Threshold = 0.74 },
 		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.16, Brightness = 0.04, Tint = Color3.fromRGB(224, 228, 255) },
-		Atmo = { Enabled = true, Density = 0.2, Haze = 0.85, Glare = 0.1, Color = Color3.fromRGB(72, 68, 136), Decay = Color3.fromRGB(42, 40, 88) },
+		Atmo = { Enabled = true, Density = 0.18, Haze = 0.8, Glare = 0.08, Color = Color3.fromRGB(68, 64, 128), Decay = Color3.fromRGB(44, 42, 86) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
@@ -880,18 +880,18 @@ local PRESETS = {
 		OutdoorAmbient = Color3.fromRGB(114, 126, 148),
 		ColorShiftTop = Color3.fromRGB(255, 247, 237),
 		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
-		FogColor = Color3.fromRGB(215, 232, 255),
-		FogStart = 0,
-		FogEnd = 5500,
+		FogColor = Color3.fromRGB(212, 230, 252),
+		FogStart = 260,
+		FogEnd = 7500,
 		ShadowSoftness = 0.14,
 		Sky = "Clear Day",
 		StarCount = 1500,
 		Clouds = { Cover = 0.72, Density = 0.32, Color = Color3.fromRGB(255, 255, 255) },
 		Bloom = { Enabled = true, Intensity = 0.32, Size = 18, Threshold = 0.8 },
 		CC = { Enabled = true, Saturation = -0.14, Contrast = 0.26, Brightness = 0.04, Tint = Color3.fromRGB(244, 246, 250) },
-		Atmo = { Enabled = true, Density = 0.26, Haze = 0.75, Glare = 0.35, Color = Color3.fromRGB(175, 221, 255), Decay = Color3.fromRGB(45, 122, 182) },
+		Atmo = { Enabled = true, Density = 0.24, Haze = 0.75, Glare = 0.28, Color = Color3.fromRGB(182, 222, 255), Decay = Color3.fromRGB(92, 152, 205) },
 		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.9 },
-		DOF = { Enabled = true, FocusDistance = 26, InFocusRadius = 24, FarIntensity = 0.18 },
+		DOF = { Enabled = true, FocusDistance = 28, InFocusRadius = 28, FarIntensity = 0.16 },
 	},
 	["RTX Golden Evening"] = {
 		ClockTime = 17.3,
@@ -902,19 +902,19 @@ local PRESETS = {
 		Ambient = Color3.fromRGB(84, 68, 80),
 		OutdoorAmbient = Color3.fromRGB(126, 98, 92),
 		ColorShiftTop = Color3.fromRGB(255, 168, 95),
-		ColorShiftBottom = Color3.fromRGB(42, 28, 38),
-		FogColor = Color3.fromRGB(210, 165, 145),
-		FogStart = 0,
-		FogEnd = 4500,
+		ColorShiftBottom = Color3.fromRGB(64, 48, 56),
+		FogColor = Color3.fromRGB(212, 170, 150),
+		FogStart = 240,
+		FogEnd = 6800,
 		ShadowSoftness = 0.18,
 		Sky = "Clear Day",
 		StarCount = 2000,
 		Clouds = { Cover = 0.64, Density = 0.48, Color = Color3.fromRGB(255, 176, 138) },
 		Bloom = { Enabled = true, Intensity = 0.36, Size = 32, Threshold = 0.76 },
 		CC = { Enabled = true, Saturation = -0.1, Contrast = 0.26, Brightness = 0.04, Tint = Color3.fromRGB(255, 218, 198) },
-		Atmo = { Enabled = true, Density = 0.26, Haze = 1.4, Glare = 0.35, Color = Color3.fromRGB(215, 168, 148), Decay = Color3.fromRGB(82, 58, 52) },
-		SunRays = { Enabled = true, Intensity = 0.12, Spread = 1.0 },
-		DOF = { Enabled = true, FocusDistance = 26, InFocusRadius = 22, FarIntensity = 0.18 },
+		Atmo = { Enabled = true, Density = 0.24, Haze = 1.15, Glare = 0.28, Color = Color3.fromRGB(215, 172, 152), Decay = Color3.fromRGB(124, 92, 84) },
+		SunRays = { Enabled = true, Intensity = 0.10, Spread = 0.95 },
+		DOF = { Enabled = true, FocusDistance = 28, InFocusRadius = 26, FarIntensity = 0.16 },
 	},
 	["Tokyowami Shader"] = {
 		ClockTime = 6.7,
@@ -922,13 +922,13 @@ local PRESETS = {
 		Exposure = 0.28,
 		EnvDiffuse = 0.6,
 		EnvSpecular = 0.85,
-		Ambient = Color3.fromRGB(86, 68, 84),
-		OutdoorAmbient = Color3.fromRGB(112, 84, 120),
-		ColorShiftTop = Color3.fromRGB(240, 127, 14),
-		ColorShiftBottom = Color3.fromRGB(36, 22, 48),
-		FogColor = Color3.fromRGB(114, 92, 126),
-		FogStart = 0,
-		FogEnd = 3800,
+		Ambient = Color3.fromRGB(92, 74, 88),
+		OutdoorAmbient = Color3.fromRGB(122, 94, 122),
+		ColorShiftTop = Color3.fromRGB(240, 136, 48),
+		ColorShiftBottom = Color3.fromRGB(78, 58, 82),
+		FogColor = Color3.fromRGB(198, 160, 152), -- Согласован с утренним горизонтом Clear Day
+		FogStart = 240,
+		FogEnd = 6500,
 		ShadowSoftness = 0.1,
 		Sky = "Clear Day",
 		StarCount = 2800,
@@ -941,27 +941,27 @@ local PRESETS = {
 		DOF = { Enabled = false },
 	},
 	["Pale Frost Shader"] = {
-		ClockTime = 0.2,
-		Brightness = 1.85,
-		Exposure = 0.45,
-		EnvDiffuse = 1.0,
-		EnvSpecular = 1.0,
+		ClockTime = 10.8,
+		Brightness = 1.95,
+		Exposure = 0.32,
+		EnvDiffuse = 0.9,
+		EnvSpecular = 0.95,
 		Ambient = Color3.fromRGB(150, 170, 200),
 		OutdoorAmbient = Color3.fromRGB(185, 205, 232),
 		ColorShiftTop = Color3.fromRGB(215, 232, 255),
-		ColorShiftBottom = Color3.fromRGB(120, 145, 180),
-		FogColor = Color3.fromRGB(228, 238, 255),
-		FogStart = 120,
-		FogEnd = 3800,
+		ColorShiftBottom = Color3.fromRGB(152, 176, 206),
+		FogColor = Color3.fromRGB(214, 228, 246), -- Совпадает со светлым небом Cloudy Soft (убран куб ночного белого тумана)
+		FogStart = 200,
+		FogEnd = 6500,
 		ShadowSoftness = 0.35,
 		Sky = "Cloudy Soft",
-		StarCount = 1800,
+		StarCount = 1200,
 		Clouds = { Cover = 0.8, Density = 0.58, Color = Color3.fromRGB(220, 234, 255) },
-		Bloom = { Enabled = true, Intensity = 0.52, Size = 52, Threshold = 0.72 },
-		CC = { Enabled = true, Saturation = -0.42, Contrast = 0.14, Brightness = 0.03, Tint = Color3.fromRGB(235, 242, 255) },
-		Atmo = { Enabled = true, Density = 0.26, Haze = 1.8, Glare = 0.08, Color = Color3.fromRGB(226, 236, 255), Decay = Color3.fromRGB(178, 198, 224) },
-		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.85 },
-		DOF = { Enabled = true, FocusDistance = 42, InFocusRadius = 32, FarIntensity = 0.22 },
+		Bloom = { Enabled = true, Intensity = 0.45, Size = 48, Threshold = 0.74 },
+		CC = { Enabled = true, Saturation = -0.38, Contrast = 0.12, Brightness = 0.02, Tint = Color3.fromRGB(235, 242, 255) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.2, Glare = 0.08, Color = Color3.fromRGB(218, 230, 248), Decay = Color3.fromRGB(182, 200, 224) },
+		SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.85 },
+		DOF = { Enabled = true, FocusDistance = 45, InFocusRadius = 36, FarIntensity = 0.18 },
 	},
 	["Dreamy Night Shader"] = {
 		ClockTime = 0.0,
@@ -972,18 +972,18 @@ local PRESETS = {
 		Ambient = Color3.fromRGB(76, 84, 132),
 		OutdoorAmbient = Color3.fromRGB(102, 112, 168),
 		ColorShiftTop = Color3.fromRGB(165, 180, 255),
-		ColorShiftBottom = Color3.fromRGB(52, 58, 102),
-		FogColor = Color3.fromRGB(52, 60, 108),
-		FogStart = 0,
-		FogEnd = 5000,
+		ColorShiftBottom = Color3.fromRGB(58, 66, 112),
+		FogColor = Color3.fromRGB(68, 74, 122),
+		FogStart = 260,
+		FogEnd = 7200,
 		ShadowSoftness = 0.35,
 		Sky = "Dreamy Galaxy",
 		StarCount = 5000,
-		SoftBlur = 2.0,
+		SoftBlur = 1.6,
 		Clouds = { Cover = 0.48, Density = 0.35, Color = Color3.fromRGB(145, 160, 255) },
-		Bloom = { Enabled = true, Intensity = 0.68, Size = 68, Threshold = 0.85 },
-		CC = { Enabled = true, Saturation = 0.24, Contrast = 0.06, Brightness = 0.06, Tint = Color3.fromRGB(214, 224, 255) },
-		Atmo = { Enabled = true, Density = 0.24, Haze = 1.4, Glare = 0.2, Color = Color3.fromRGB(152, 166, 245), Decay = Color3.fromRGB(98, 112, 172) },
+		Bloom = { Enabled = true, Intensity = 0.62, Size = 62, Threshold = 0.82 },
+		CC = { Enabled = true, Saturation = 0.24, Contrast = 0.06, Brightness = 0.05, Tint = Color3.fromRGB(214, 224, 255) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 1.1, Glare = 0.14, Color = Color3.fromRGB(128, 142, 218), Decay = Color3.fromRGB(86, 98, 158) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
@@ -996,10 +996,10 @@ local PRESETS = {
 		Ambient = Color3.fromRGB(72, 78, 98),
 		OutdoorAmbient = Color3.fromRGB(96, 106, 128),
 		ColorShiftTop = Color3.fromRGB(118, 142, 182),
-		ColorShiftBottom = Color3.fromRGB(42, 48, 66),
-		FogColor = Color3.fromRGB(72, 82, 104),
-		FogStart = 0,
-		FogEnd = 3800,
+		ColorShiftBottom = Color3.fromRGB(56, 64, 84),
+		FogColor = Color3.fromRGB(88, 98, 118), -- Сглаженный шов с Overcast Rain
+		FogStart = 200,
+		FogEnd = 6200,
 		ShadowSoftness = 0.45,
 		Sky = "Overcast Rain",
 		StarCount = 0,
@@ -1007,7 +1007,7 @@ local PRESETS = {
 		Lightning = true,
 		Bloom = { Enabled = true, Intensity = 0.4, Size = 38, Threshold = 0.72 },
 		CC = { Enabled = true, Saturation = -0.26, Contrast = 0.18, Brightness = 0.03, Tint = Color3.fromRGB(198, 214, 242) },
-		Atmo = { Enabled = true, Density = 0.28, Haze = 1.6, Glare = 0.12, Color = Color3.fromRGB(88, 98, 122), Decay = Color3.fromRGB(58, 66, 86) },
+		Atmo = { Enabled = true, Density = 0.24, Haze = 1.25, Glare = 0.10, Color = Color3.fromRGB(92, 102, 124), Decay = Color3.fromRGB(68, 76, 96) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
@@ -1022,7 +1022,22 @@ local TempoEffects = {
 	SunRays = nil,
 	SoftBlur = nil,
 	MotionBlur = nil,
+	LastAtmoWarnAt = 0,
 }
+
+-- Проверка технологии рендера: Atmosphere в Voxel / ShadowMap рисует видимый куб вокруг игрока
+local function isFutureLightingTechnology()
+	local ok, tech = pcall(function()
+		if type(gethiddenproperty) == "function" then
+			local okHidden, hiddenTech = pcall(gethiddenproperty, Lighting, "Technology")
+			if okHidden and hiddenTech ~= nil then
+				return hiddenTech
+			end
+		end
+		return Lighting.Technology
+	end)
+	return ok and tech == Enum.Technology.Future
+end
 
 local function setNativeLightingChildrenSuppressed(suppressed)
 	for child, meta in pairs(OriginalLighting.Children) do
@@ -1064,7 +1079,7 @@ end
 
 local function destroyAllTempoLightingEffects()
 	for k, obj in pairs(TempoEffects) do
-		if k ~= "MotionBlur" then
+		if k ~= "MotionBlur" and k ~= "LastAtmoWarnAt" then
 			safeDestroy(obj)
 			TempoEffects[k] = nil
 		end
@@ -1155,25 +1170,48 @@ local function syncPostEffects()
 		TempoEffects.CC.Enabled = false
 	end
 
+	-- Защита от артефакта куба Atmosphere в режимах Voxel / ShadowMap / Compatibility
 	if State.AtmoEnabled then
-		local atmo = ensureEffect("Atmo", "Atmosphere")
-		atmo.Density = State.AtmoDensity
-		atmo.Haze = State.AtmoHaze
-		atmo.Glare = State.AtmoGlare
-		atmo.Color = State.AtmoColor
-		atmo.Decay = State.AtmoDecay
+		if isFutureLightingTechnology() then
+			local atmo = ensureEffect("Atmo", "Atmosphere")
+			atmo.Density = State.AtmoDensity
+			atmo.Haze = State.AtmoHaze
+			atmo.Glare = State.AtmoGlare
+			atmo.Color = State.AtmoColor
+			atmo.Decay = State.AtmoDecay
+		else
+			local nowWarn = tick()
+			if nowWarn - (TempoEffects.LastAtmoWarnAt or 0) >= 2.0 then
+				TempoEffects.LastAtmoWarnAt = nowWarn
+				warn("[Tempo] Для пресетов с Atmosphere нужен Future рендер")
+			end
+			State.AtmoEnabled = false
+			if TempoEffects.Atmo then
+				pcall(function()
+					TempoEffects.Atmo.Density = 0
+					TempoEffects.Atmo.Haze = 0
+					TempoEffects.Atmo.Glare = 0
+				end)
+				safeDestroy(TempoEffects.Atmo)
+				TempoEffects.Atmo = nil
+			end
+		end
 	else
 		safeDestroy(TempoEffects.Atmo)
 		TempoEffects.Atmo = nil
 	end
 
+	-- Защита DOF: ограничиваем FarIntensity <= 0.3 (в темных пресетах <= 0.25), чтобы не было эффекта рамки
 	if State.DOFEnabled then
 		local dof = ensureEffect("DOF", "DepthOfFieldEffect")
+		local ct = Lighting.ClockTime
+		local isDarkScene = (ct >= 18.0 or ct <= 6.0) or (State.Brightness < 2.0)
+		local safeFar = isDarkScene and math.clamp(State.DOFFarIntensity, 0, 0.25) or math.clamp(State.DOFFarIntensity, 0, 0.3)
 		dof.Enabled = true
 		dof.FocusDistance = State.DOFFocusDistance
 		dof.InFocusRadius = State.DOFInFocusRadius
-		dof.FarIntensity = State.DOFFarIntensity
-		dof.NearIntensity = 0.08
+		dof.FarIntensity = safeFar
+		dof.NearIntensity = 0.05
 	elseif TempoEffects.DOF then
 		TempoEffects.DOF.Enabled = false
 	end
@@ -1181,8 +1219,8 @@ local function syncPostEffects()
 	if State.SunRaysEnabled then
 		local sr = ensureEffect("SunRays", "SunRaysEffect")
 		sr.Enabled = true
-		sr.Intensity = State.SunRaysIntensity
-		sr.Spread = State.SunRaysSpread
+		sr.Intensity = math.clamp(State.SunRaysIntensity, 0, 0.14)
+		sr.Spread = math.clamp(State.SunRaysSpread, 0.1, 1.0)
 	elseif TempoEffects.SunRays then
 		TempoEffects.SunRays.Enabled = false
 	end
@@ -1208,8 +1246,11 @@ local function applyLightingTechnology(techChoice)
 		pcall(function()
 			if type(sethiddenproperty) == "function" then
 				sethiddenproperty(Lighting, "Technology", target)
+			else
+				Lighting.Technology = target
 			end
 		end)
+		syncPostEffects()
 	end
 end
 
@@ -1942,13 +1983,13 @@ local WEATHER_PROFILES = {
 }
 
 local function syncSnowHaze(activeSnow)
-	if activeSnow and not State.AtmoEnabled and not State.NoFog then
+	if activeSnow and not State.AtmoEnabled and not State.NoFog and isFutureLightingTechnology() then
 		if not SnowHazeEffect or not SnowHazeEffect.Parent then
 			local atmo = Instance.new("Atmosphere")
 			atmo.Name = "_Tempo_SnowHaze"
-			atmo.Density = 0.26
-			atmo.Haze = 1.55
-			atmo.Glare = 0.12
+			atmo.Density = 0.22
+			atmo.Haze = 1.15
+			atmo.Glare = 0.10
 			atmo.Color = Color3.fromRGB(220, 232, 248)
 			atmo.Decay = Color3.fromRGB(165, 182, 210)
 			atmo.Parent = Lighting
@@ -2634,10 +2675,9 @@ local function spawnGrabSnapBurst(burstPos)
 	local now = tick()
 	local burstCol = State.GrabRainbow and Color3.fromHSV((now * 0.25 * State.GrabRainbowSpeed) % 1, 0.88, 1) or State.GrabColor1
 	local burstCol2 = State.GrabRainbow and Color3.fromHSV(((now * 0.25 * State.GrabRainbowSpeed) + 0.18) % 1, 0.88, 1) or State.GrabColor2
-	local whiteHot = Color3.new(1, 1, 1)
 	local style = State.GrabSnapStyle or "Supernova Burst"
 
-	local function makeRingMeshPart(name, cframe, color, initScale, initTrans)
+	local function makeRingMeshPart(name, cframe, color, initScale, initTrans, initPartSize)
 		local p = Instance.new("Part")
 		p.Name = name
 		p.Anchored = true
@@ -2649,7 +2689,7 @@ local function spawnGrabSnapBurst(burstPos)
 		p.Material = Enum.Material.Neon
 		p.Color = color
 		p.Transparency = initTrans
-		p.Size = Vector3.new(1, 1, 1)
+		p.Size = initPartSize or Vector3.new(1, 1, 1)
 		p.CFrame = cframe
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.FileMesh
@@ -2660,315 +2700,190 @@ local function spawnGrabSnapBurst(burstPos)
 		return p, mesh
 	end
 
-	if style == "Supernova Burst" then
-		-- 0) Мягкий Impact Frame (0.05 сек без задирания Brightness, чтобы не засвечивать экран)
-		pcall(function()
-			local prevImpact = Lighting:FindFirstChild("_Tempo_SupernovaImpactCC")
-			if prevImpact then
-				prevImpact:Destroy()
-			end
-			local impactCC = Instance.new("ColorCorrectionEffect")
-			impactCC.Name = "_Tempo_SupernovaImpactCC"
-			impactCC.Contrast = 0.10
-			impactCC.Saturation = 0.16
-			impactCC.Brightness = 0
-			impactCC.TintColor = whiteHot
-			impactCC.Parent = Lighting
-
-			task.delay(0.05, function()
-				if impactCC and impactCC.Parent then
-					TweenService:Create(impactCC, TweenInfo.new(0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-						Contrast = 0,
-						Saturation = 0,
-						Brightness = 0,
-					}):Play()
-				end
-			end)
-			Debris:AddItem(impactCC, 0.20)
-		end)
-
-		-- 1) 3D-ядро сверхновой (SpecialMesh Sphere) + 2 объемных 3D-тора (rbxassetid://3270017)
-		-- Тайминги: 0.05с вспышка -> 0.15с резкое расширение (Expo) -> 0.20с плавное затухание
-		local core = Instance.new("Part")
-		core.Name = "_Tempo_SupernovaCore"
-		core.Material = Enum.Material.Neon
-		core.Color = burstCol
-		core.Anchored = true
-		core.CanCollide = false
-		core.CanTouch = false
-		core.CanQuery = false
-		core.Massless = true
-		core.CastShadow = false
-		core.Transparency = 0.32
-		core.Size = Vector3.new(1, 1, 1)
-		core.CFrame = CFrame.new(burstPos)
-		local coreMesh = Instance.new("SpecialMesh")
-		coreMesh.MeshType = Enum.MeshType.Sphere
-		coreMesh.Scale = Vector3.new(0.25, 0.25, 0.25)
-		coreMesh.Parent = core
-		core.Parent = Workspace
-
-		local ringCF1 = CFrame.new(burstPos) * CFrame.Angles(math.rad(90), 0, 0)
-		local ringCF2 = CFrame.new(burstPos) * CFrame.Angles(math.rad(62), math.rad(34), math.rad(-24))
-		local ring1, ringMesh1 = makeRingMeshPart("_Tempo_SupernovaRing1", ringCF1, burstCol, Vector3.new(0.35, 0.35, 0.45), 0.28)
-		local ring2, ringMesh2 = makeRingMeshPart("_Tempo_SupernovaRing2", ringCF2, burstCol2, Vector3.new(0.25, 0.25, 0.35), 0.35)
-
-		-- Фаза 1: Вспышка (0.05 сек, Back.Out — без белого пересвета)
-		TweenService:Create(core, TweenInfo.new(0.05, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Transparency = 0.22,
-			Color = burstCol,
-		}):Play()
-		TweenService:Create(coreMesh, TweenInfo.new(0.05, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Scale = Vector3.new(1.15, 1.15, 1.15),
-		}):Play()
-		TweenService:Create(ring1, TweenInfo.new(0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Transparency = 0.20,
-		}):Play()
-		TweenService:Create(ringMesh1, TweenInfo.new(0.05, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Scale = Vector3.new(1.75, 1.75, 0.85),
-		}):Play()
-		TweenService:Create(ringMesh2, TweenInfo.new(0.05, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Scale = Vector3.new(1.35, 1.35, 0.65),
-		}):Play()
-
-		-- Фаза 2: Резкое взрывное расширение (0.15 сек, Expo.Out)
-		task.delay(0.05, function()
-			if core and core.Parent then
-				TweenService:Create(core, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-					Color = burstCol2,
-					Transparency = 0.48,
-				}):Play()
-				TweenService:Create(coreMesh, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(3.2, 3.2, 3.2),
-				}):Play()
-			end
-			if ring1 and ring1.Parent then
-				TweenService:Create(ring1, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-					Color = burstCol,
-					Transparency = 0.42,
-				}):Play()
-				TweenService:Create(ringMesh1, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(8.2, 8.2, 1.15),
-				}):Play()
-			end
-			if ring2 and ring2.Parent then
-				TweenService:Create(ring2, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-					Color = burstCol2,
-					Transparency = 0.48,
-				}):Play()
-				TweenService:Create(ringMesh2, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(6.0, 6.0, 0.85),
-				}):Play()
-			end
-		end)
-
-		-- Фаза 3: Медленное послесвечение и затухание (0.20 сек, Sine.InOut)
-		task.delay(0.20, function()
-			if core and core.Parent then
-				TweenService:Create(core, TweenInfo.new(0.20, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-					Color = burstCol2,
-					Transparency = 1,
-				}):Play()
-				TweenService:Create(coreMesh, TweenInfo.new(0.20, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(3.8, 3.8, 3.8),
-				}):Play()
-			end
-			if ring1 and ring1.Parent then
-				TweenService:Create(ring1, TweenInfo.new(0.20, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-					Color = burstCol2,
-					Transparency = 1,
-				}):Play()
-				TweenService:Create(ringMesh1, TweenInfo.new(0.20, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(9.8, 9.8, 0.25),
-				}):Play()
-			end
-			if ring2 and ring2.Parent then
-				TweenService:Create(ring2, TweenInfo.new(0.20, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-					Transparency = 1,
-				}):Play()
-				TweenService:Create(ringMesh2, TweenInfo.new(0.20, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(7.2, 7.2, 0.22),
-				}):Play()
-			end
-		end)
-
-		Debris:AddItem(core, 0.45)
-		Debris:AddItem(ring1, 0.45)
-		Debris:AddItem(ring2, 0.45)
-
-		-- Хост для 3 разлетающихся Beam, атмосферного взрыва частиц и мягкого PointLight
-		local host = Instance.new("Part")
-		host.Name = "_Tempo_SupernovaHost"
-		host.Anchored = true
-		host.CanCollide = false
-		host.CanTouch = false
-		host.CanQuery = false
-		host.Massless = true
-		host.CastShadow = false
-		host.Transparency = 1
-		host.Size = Vector3.new(0.2, 0.2, 0.2)
-		host.CFrame = CFrame.new(burstPos)
-		host.Parent = Workspace
-
-		-- 2) 3 энергетических Beam-луча с текстурой 1316045217, разлетающихся по фазам
-		local centerAtt = Instance.new("Attachment")
-		centerAtt.Name = "SupernovaCenterAtt"
-		centerAtt.Parent = host
-
-		for rayIdx = 1, 3 do
-			local theta = (rayIdx - 1) * (math.pi * 2 / 3) + (math.random() * 0.9)
-			local elev = (math.random() - 0.5) * 1.4
-			local dir = Vector3.new(math.cos(theta), elev, math.sin(theta)).Unit
-			local reach = 5.2 + math.random() * 2.8
-
-			local outAtt = Instance.new("Attachment")
-			outAtt.Name = "SupernovaOutAtt" .. rayIdx
-			outAtt.Position = dir * 0.3
-			outAtt.Parent = host
-
-			local rayBeam = Instance.new("Beam")
-			rayBeam.Name = "SupernovaRay" .. rayIdx
-			rayBeam.Attachment0 = centerAtt
-			rayBeam.Attachment1 = outAtt
-			rayBeam.Texture = "rbxassetid://1316045217"
-			rayBeam.TextureMode = Enum.TextureMode.Stretch
-			rayBeam.TextureLength = 1
-			rayBeam.TextureSpeed = 6.5 + rayIdx
-			rayBeam.Segments = 16
-			rayBeam.Color = ColorSequence.new(burstCol, burstCol2)
-			rayBeam.LightEmission = 0.75
-			rayBeam.LightInfluence = 0
-			rayBeam.FaceCamera = true
-			rayBeam.Width0 = 0.14
-			rayBeam.Width1 = 0.04
-			rayBeam.CurveSize0 = (math.random() - 0.5) * 3.4
-			rayBeam.CurveSize1 = (math.random() - 0.5) * 3.4
-			rayBeam.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.18),
-				NumberSequenceKeypoint.new(0.65, 0.42),
-				NumberSequenceKeypoint.new(1, 0.92),
-			})
-			rayBeam.Parent = host
-
-			TweenService:Create(rayBeam, TweenInfo.new(0.05, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				Width0 = 0.48,
-				Width1 = 0.10,
-			}):Play()
-			task.delay(0.05, function()
-				if outAtt and outAtt.Parent then
-					TweenService:Create(outAtt, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-						Position = dir * reach,
-					}):Play()
-				end
-			end)
-			task.delay(0.20, function()
-				if rayBeam and rayBeam.Parent then
-					TweenService:Create(rayBeam, TweenInfo.new(0.20, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-						Width0 = 0,
-						Width1 = 0,
-					}):Play()
-				end
-			end)
-		end
-
-		-- 3) Атмосферный выброс свечения и вспышек (rbxassetid://5833323391) без слепящего белого ядра
-		local sparks = Instance.new("ParticleEmitter")
-		sparks.Name = "_Tempo_SupernovaSparks"
-		sparks.Texture = "rbxassetid://5833323391"
-		sparks.Rate = 0
-		sparks.Color = ColorSequence.new(burstCol, burstCol2)
-		sparks.LightEmission = 0.65
-		sparks.LightInfluence = 0
-		sparks.Lifetime = NumberRange.new(0.32, 0.62)
-		sparks.Speed = NumberRange.new(15, 32)
-		sparks.SpreadAngle = Vector2.new(180, 180)
-		sparks.Drag = 4.8
-		sparks.Rotation = NumberRange.new(0, 360)
-		sparks.RotSpeed = NumberRange.new(-140, 140)
-		sparks.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.12),
-			NumberSequenceKeypoint.new(0.2, 0.62),
-			NumberSequenceKeypoint.new(0.65, 0.32),
-			NumberSequenceKeypoint.new(1, 0),
-		})
-		sparks.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.22),
-			NumberSequenceKeypoint.new(0.3, 0.36),
-			NumberSequenceKeypoint.new(0.7, 0.72),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		sparks.Parent = centerAtt
-
-		pcall(function()
-			sparks:Emit(30)
-		end)
-
-		-- 4) Мягкая вспышка PointLight (Brightness = 2, Range = 10 -> затухание за 0.16с до Brightness = 0)
-		local flash = Instance.new("PointLight")
-		flash.Name = "_Tempo_SupernovaLight"
-		flash.Color = burstCol
-		flash.Brightness = 2
-		flash.Range = 10
-		flash.Shadows = false
-		flash.Parent = host
-
-		TweenService:Create(flash, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Brightness = 0,
-			Range = 0,
-		}):Play()
-
-		Debris:AddItem(host, 0.75)
-		return
-	end
-
+	-- 1. FLASH: короткий хлесткий световой щелчок (0.08с PointLight + 0.10с Neon Ball 2x2x2, без белого экрана)
 	if style == "Flash" then
-		local flashHost = Instance.new("Part")
-		flashHost.Name = "_Tempo_GrabSnapFlash"
-		flashHost.Anchored = true
-		flashHost.CanCollide = false
-		flashHost.CanTouch = false
-		flashHost.CanQuery = false
-		flashHost.Massless = true
-		flashHost.CastShadow = false
-		flashHost.Transparency = 1
-		flashHost.Size = Vector3.new(0.2, 0.2, 0.2)
-		flashHost.CFrame = CFrame.new(burstPos)
-		flashHost.Parent = Workspace
+		local flashSphere = Instance.new("Part")
+		flashSphere.Name = "_Tempo_GrabSnapFlash"
+		flashSphere.Shape = Enum.PartType.Ball
+		flashSphere.Material = Enum.Material.Neon
+		flashSphere.Color = burstCol
+		flashSphere.Anchored = true
+		flashSphere.CanCollide = false
+		flashSphere.CanTouch = false
+		flashSphere.CanQuery = false
+		flashSphere.Massless = true
+		flashSphere.CastShadow = false
+		flashSphere.Transparency = 0.5
+		flashSphere.Size = Vector3.new(0.45, 0.45, 0.45)
+		flashSphere.CFrame = CFrame.new(burstPos)
+		flashSphere.Parent = Workspace
 
 		local light = Instance.new("PointLight")
 		light.Name = "_Tempo_GrabFlashLight"
 		light.Color = burstCol
-		light.Brightness = 2
-		light.Range = 10
+		light.Brightness = 2.5
+		light.Range = 12
 		light.Shadows = false
-		light.Parent = flashHost
+		light.Parent = flashSphere
 
-		TweenService:Create(light, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		TweenService:Create(light, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Brightness = 0,
 			Range = 0,
 		}):Play()
-		Debris:AddItem(flashHost, 0.20)
-		return
-	end
-
-	if style == "Shockwave" then
-		local ring, ringMesh = makeRingMeshPart(
-			"_Tempo_GrabSnapShockwave",
-			CFrame.new(burstPos) * CFrame.Angles(math.rad(90), 0, 0),
-			burstCol,
-			Vector3.new(0.7, 0.7, 0.85),
-			0.06
-		)
-		TweenService:Create(ringMesh, TweenInfo.new(0.32, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-			Scale = Vector3.new(9.2, 9.2, 0.28),
-		}):Play()
-		TweenService:Create(ring, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		TweenService:Create(flashSphere, TweenInfo.new(0.10, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
+			Size = Vector3.new(2, 2, 2),
 			Transparency = 1,
 		}):Play()
-		Debris:AddItem(ring, 0.36)
+
+		Debris:AddItem(flashSphere, 0.14)
 		return
 	end
 
+	-- 2. SHOCKWAVE: 2 объемных 3D-кольца (rbxassetid://3270017) — горизонтальное + вертикальное, 1 -> 6 за 0.25с с пружиной Back.Out
+	if style == "Shockwave" then
+		local horizCF = CFrame.new(burstPos) * CFrame.Angles(math.rad(90), 0, 0)
+		local vertCF = CFrame.new(burstPos) * CFrame.Angles(0, math.rad(math.random(0, 180)), 0)
+
+		local ringH, meshH = makeRingMeshPart(
+			"_Tempo_GrabSnapShockH",
+			horizCF,
+			burstCol,
+			Vector3.new(1, 1, 1.15),
+			0.12,
+			Vector3.new(1, 1, 1)
+		)
+		local ringV, meshV = makeRingMeshPart(
+			"_Tempo_GrabSnapShockV",
+			vertCF,
+			burstCol2,
+			Vector3.new(1, 1, 1.15),
+			0.18,
+			Vector3.new(1, 1, 1)
+		)
+
+		local springInfo = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		local fadeInfo = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+		TweenService:Create(meshH, springInfo, {
+			Scale = Vector3.new(6, 6, 1.45),
+		}):Play()
+		TweenService:Create(ringH, springInfo, {
+			Size = Vector3.new(6, 0.6, 6),
+		}):Play()
+		TweenService:Create(ringH, fadeInfo, {
+			Transparency = 1,
+		}):Play()
+
+		TweenService:Create(meshV, springInfo, {
+			Scale = Vector3.new(6, 6, 1.35),
+		}):Play()
+		TweenService:Create(ringV, springInfo, {
+			Size = Vector3.new(6, 6, 0.6),
+		}):Play()
+		TweenService:Create(ringV, fadeInfo, {
+			Transparency = 1,
+		}):Play()
+
+		Debris:AddItem(ringH, 0.30)
+		Debris:AddItem(ringV, 0.30)
+		return
+	end
+
+	-- 3. NEON BURST: сфера Ball (Neon, 0.5 -> 4, Transparency 0 -> 1 за 0.30с) + :Emit(40) мягких искр (8983307836, Speed 30, Drag 5) + PointLight 0.20с
+	if style == "Neon Burst" then
+		local sphere = Instance.new("Part")
+		sphere.Name = "_Tempo_GrabSnapNeonSphere"
+		sphere.Shape = Enum.PartType.Ball
+		sphere.Material = Enum.Material.Neon
+		sphere.Color = burstCol
+		sphere.Anchored = true
+		sphere.CanCollide = false
+		sphere.CanTouch = false
+		sphere.CanQuery = false
+		sphere.Massless = true
+		sphere.CastShadow = false
+		sphere.Transparency = 0
+		sphere.Size = Vector3.new(0.5, 0.5, 0.5)
+		sphere.CFrame = CFrame.new(burstPos)
+		sphere.Parent = Workspace
+
+		TweenService:Create(sphere, TweenInfo.new(0.30, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
+			Size = Vector3.new(4, 4, 4),
+			Transparency = 1,
+			Color = burstCol2,
+		}):Play()
+		Debris:AddItem(sphere, 0.34)
+
+		local burstHost = Instance.new("Part")
+		burstHost.Name = "_Tempo_GrabSnapNeonHost"
+		burstHost.Shape = Enum.PartType.Ball
+		burstHost.Anchored = true
+		burstHost.CanCollide = false
+		burstHost.CanTouch = false
+		burstHost.CanQuery = false
+		burstHost.Massless = true
+		burstHost.CastShadow = false
+		burstHost.Transparency = 1
+		burstHost.Size = Vector3.new(0.5, 0.5, 0.5)
+		burstHost.CFrame = CFrame.new(burstPos)
+		burstHost.Parent = Workspace
+
+		local burstAtt = Instance.new("Attachment")
+		burstAtt.Name = "NeonBurstAttachment"
+		burstAtt.Parent = burstHost
+
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Name = "_Tempo_GrabSnapNeonSparks"
+		sparks.Texture = "rbxassetid://8983307836"
+		sparks.Rate = 0
+		sparks.Color = ColorSequence.new(burstCol, burstCol2)
+		sparks.LightEmission = 0.85
+		sparks.LightInfluence = 0
+		sparks.Lifetime = NumberRange.new(0.22, 0.38)
+		sparks.Speed = NumberRange.new(25, 30)
+		sparks.SpreadAngle = Vector2.new(180, 180)
+		sparks.Drag = 5
+		pcall(function()
+			sparks.Orientation = Enum.ParticleOrientation.VelocityParallel
+			sparks.Squash = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, -0.35),
+				NumberSequenceKeypoint.new(1, -0.75),
+			})
+		end)
+		sparks.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.22),
+			NumberSequenceKeypoint.new(0.25, 0.44),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		sparks.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.55, 0.38),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		sparks.Parent = burstAtt
+
+		local light = Instance.new("PointLight")
+		light.Name = "_Tempo_GrabSnapNeonLight"
+		light.Color = burstCol
+		light.Brightness = 2.2
+		light.Range = 11
+		light.Shadows = false
+		light.Parent = burstHost
+
+		TweenService:Create(light, TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Brightness = 0,
+			Range = 0,
+		}):Play()
+
+		pcall(function()
+			sparks:Emit(40)
+		end)
+
+		Debris:AddItem(burstHost, 0.45)
+		return
+	end
+
+	-- 4. IMPLOSION: вакуумное схлопывание сферы Ball + частицы внутрь (полная очистка <= 0.42с)
 	if style == "Implosion" then
 		local shell = Instance.new("Part")
 		shell.Name = "_Tempo_GrabSnapImplodeSphere"
@@ -2981,16 +2896,16 @@ local function spawnGrabSnapBurst(burstPos)
 		shell.CanQuery = false
 		shell.Massless = true
 		shell.CastShadow = false
-		shell.Transparency = 0.45
+		shell.Transparency = 0.38
 		shell.Size = Vector3.new(4.2, 4.2, 4.2)
 		shell.CFrame = CFrame.new(burstPos)
 		shell.Parent = Workspace
 
-		TweenService:Create(shell, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
-			Size = Vector3.new(0.2, 0.2, 0.2),
+		TweenService:Create(shell, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+			Size = Vector3.new(0.25, 0.25, 0.25),
 			Transparency = 1,
 		}):Play()
-		Debris:AddItem(shell, 0.32)
+		Debris:AddItem(shell, 0.28)
 
 		local implodeHost = Instance.new("Part")
 		implodeHost.Name = "_Tempo_GrabSnapImplodeHost"
@@ -3002,107 +2917,156 @@ local function spawnGrabSnapBurst(burstPos)
 		implodeHost.Massless = true
 		implodeHost.CastShadow = false
 		implodeHost.Transparency = 1
-		implodeHost.Size = Vector3.new(4.6, 4.6, 4.6)
+		implodeHost.Size = Vector3.new(4.4, 4.4, 4.4)
 		implodeHost.CFrame = CFrame.new(burstPos)
 		implodeHost.Parent = Workspace
 
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Name = "_Tempo_GrabSnapImplodeParticles"
-		emitter.Texture = "rbxassetid://5833323391"
+		emitter.Texture = "rbxassetid://8983307836"
 		emitter.Rate = 0
 		emitter.Color = ColorSequence.new(burstCol2, burstCol)
-		emitter.LightEmission = 1
+		emitter.LightEmission = 0.9
+		emitter.LightInfluence = 0
 		emitter.LockedToPart = true
 		pcall(function()
 			emitter.Shape = Enum.ParticleEmitterShape.Sphere
 			emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
 			emitter.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
 		end)
-		emitter.Lifetime = NumberRange.new(0.22, 0.28)
-		emitter.Speed = NumberRange.new(13, 18)
+		emitter.Lifetime = NumberRange.new(0.18, 0.26)
+		emitter.Speed = NumberRange.new(14, 18)
 		emitter.SpreadAngle = Vector2.new(0, 0)
-		emitter.Drag = 0
+		emitter.Drag = 1.5
 		emitter.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.38),
-			NumberSequenceKeypoint.new(0.75, 0.22),
+			NumberSequenceKeypoint.new(0, 0.34),
+			NumberSequenceKeypoint.new(0.75, 0.20),
 			NumberSequenceKeypoint.new(1, 0),
 		})
 		emitter.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.25),
-			NumberSequenceKeypoint.new(0.65, 0.05),
+			NumberSequenceKeypoint.new(0, 0.22),
+			NumberSequenceKeypoint.new(0.65, 0.08),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		emitter.Parent = implodeHost
 
 		pcall(function()
-			emitter:Emit(26)
+			emitter:Emit(28)
 		end)
-		Debris:AddItem(implodeHost, 0.45)
+		Debris:AddItem(implodeHost, 0.40)
 		return
 	end
 
-	-- "Neon Burst"
-	local sphere = Instance.new("Part")
-	sphere.Name = "_Tempo_GrabSnapSphere"
-	sphere.Shape = Enum.PartType.Ball
-	sphere.Material = Enum.Material.Neon
-	sphere.Color = burstCol
-	sphere.Anchored = true
-	sphere.CanCollide = false
-	sphere.CanTouch = false
-	sphere.CanQuery = false
-	sphere.Massless = true
-	sphere.CastShadow = false
-	sphere.Transparency = 0.05
-	sphere.Size = Vector3.new(0.5, 0.5, 0.5)
-	sphere.CFrame = CFrame.new(burstPos)
-	sphere.Parent = Workspace
+	-- 5. SUPERNOVA BURST (по умолчанию): компактное 3D-ядро Ball + 2 скрещенных 3D-тора (3270017) + искры, строгий лимит жизни <= 0.45с
+	local core = Instance.new("Part")
+	core.Name = "_Tempo_SupernovaCore"
+	core.Shape = Enum.PartType.Ball
+	core.Material = Enum.Material.Neon
+	core.Color = burstCol
+	core.Anchored = true
+	core.CanCollide = false
+	core.CanTouch = false
+	core.CanQuery = false
+	core.Massless = true
+	core.CastShadow = false
+	core.Transparency = 0.18
+	core.Size = Vector3.new(0.5, 0.5, 0.5)
+	core.CFrame = CFrame.new(burstPos)
+	core.Parent = Workspace
 
-	TweenService:Create(sphere, TweenInfo.new(0.22, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-		Size = Vector3.new(2.8, 2.8, 2.8),
+	local ringCF1 = CFrame.new(burstPos) * CFrame.Angles(math.rad(90), 0, 0)
+	local ringCF2 = CFrame.new(burstPos) * CFrame.Angles(math.rad(58), math.rad(36), math.rad(-24))
+	local ring1, ringMesh1 = makeRingMeshPart("_Tempo_SupernovaRing1", ringCF1, burstCol, Vector3.new(0.8, 0.8, 1.05), 0.16)
+	local ring2, ringMesh2 = makeRingMeshPart("_Tempo_SupernovaRing2", ringCF2, burstCol2, Vector3.new(0.65, 0.65, 0.95), 0.22)
+
+	TweenService:Create(core, TweenInfo.new(0.32, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
+		Size = Vector3.new(3.6, 3.6, 3.6),
+		Color = burstCol2,
 		Transparency = 1,
 	}):Play()
-	Debris:AddItem(sphere, 0.26)
+	TweenService:Create(ringMesh1, TweenInfo.new(0.32, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
+		Scale = Vector3.new(5.6, 5.6, 1.35),
+	}):Play()
+	TweenService:Create(ring1, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Transparency = 1,
+	}):Play()
+	TweenService:Create(ringMesh2, TweenInfo.new(0.30, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Scale = Vector3.new(4.6, 4.6, 1.20),
+	}):Play()
+	TweenService:Create(ring2, TweenInfo.new(0.30, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Transparency = 1,
+	}):Play()
 
-	local emitterHost = Instance.new("Part")
-	emitterHost.Name = "_Tempo_GrabSnapHost"
-	emitterHost.Anchored = true
-	emitterHost.CanCollide = false
-	emitterHost.CanTouch = false
-	emitterHost.CanQuery = false
-	emitterHost.Massless = true
-	emitterHost.CastShadow = false
-	emitterHost.Transparency = 1
-	emitterHost.Size = Vector3.new(0.2, 0.2, 0.2)
-	emitterHost.CFrame = CFrame.new(burstPos)
-	emitterHost.Parent = Workspace
+	Debris:AddItem(core, 0.36)
+	Debris:AddItem(ring1, 0.36)
+	Debris:AddItem(ring2, 0.36)
 
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Name = "_Tempo_GrabSnapSparks"
-	emitter.Texture = "rbxassetid://5833323391"
-	emitter.Rate = 0
-	emitter.Color = ColorSequence.new(burstCol, burstCol2)
-	emitter.LightEmission = 1
-	emitter.Lifetime = NumberRange.new(0.28, 0.6)
-	emitter.Speed = NumberRange.new(12, 26)
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	emitter.Drag = 4.5
-	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.14),
-		NumberSequenceKeypoint.new(0.22, 0.52),
+	local host = Instance.new("Part")
+	host.Name = "_Tempo_SupernovaHost"
+	host.Shape = Enum.PartType.Ball
+	host.Anchored = true
+	host.CanCollide = false
+	host.CanTouch = false
+	host.CanQuery = false
+	host.Massless = true
+	host.CastShadow = false
+	host.Transparency = 1
+	host.Size = Vector3.new(0.4, 0.4, 0.4)
+	host.CFrame = CFrame.new(burstPos)
+	host.Parent = Workspace
+
+	local centerAtt = Instance.new("Attachment")
+	centerAtt.Name = "SupernovaCenterAtt"
+	centerAtt.Parent = host
+
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Name = "_Tempo_SupernovaSparks"
+	sparks.Texture = "rbxassetid://8983307836"
+	sparks.Rate = 0
+	sparks.Color = ColorSequence.new(burstCol, burstCol2)
+	sparks.LightEmission = 0.85
+	sparks.LightInfluence = 0
+	sparks.Lifetime = NumberRange.new(0.20, 0.36)
+	sparks.Speed = NumberRange.new(22, 30)
+	sparks.SpreadAngle = Vector2.new(180, 180)
+	sparks.Drag = 5
+	pcall(function()
+		sparks.Orientation = Enum.ParticleOrientation.VelocityParallel
+		sparks.Squash = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, -0.35),
+			NumberSequenceKeypoint.new(1, -0.75),
+		})
+	end)
+	sparks.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.20),
+		NumberSequenceKeypoint.new(0.25, 0.48),
 		NumberSequenceKeypoint.new(1, 0),
 	})
-	emitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.05),
-		NumberSequenceKeypoint.new(0.6, 0.45),
+	sparks.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.08),
+		NumberSequenceKeypoint.new(0.55, 0.40),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	emitter.Parent = emitterHost
+	sparks.Parent = centerAtt
+
+	local flash = Instance.new("PointLight")
+	flash.Name = "_Tempo_SupernovaLight"
+	flash.Color = burstCol
+	flash.Brightness = 2.4
+	flash.Range = 12
+	flash.Shadows = false
+	flash.Parent = host
+
+	TweenService:Create(flash, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Brightness = 0,
+		Range = 0,
+	}):Play()
 
 	pcall(function()
-		emitter:Emit(20)
+		sparks:Emit(36)
 	end)
-	Debris:AddItem(emitter.Parent, 1)
+
+	Debris:AddItem(host, 0.45)
 end
 
 local function clearGrabFX(restoreBeam, suppressBurst)
@@ -4361,13 +4325,33 @@ local function spawnJumpRing(position, isLanding)
 
 	local col = State.CosmeticRainbow and Color3.fromHSV((now * 0.25) % 1, 0.85, 1) or State.RingColor
 	local col2 = State.CosmeticRainbow and Color3.fromHSV(((now * 0.25) + 0.18) % 1, 0.85, 1) or State.CosmeticColor2
-	local thick = math.clamp(State.RingThickness, 0.04, 0.6)
-	local radius = math.clamp(State.RingRadius, 1.0, 20.0)
-	local groundPos = position - Vector3.new(0, 2.55, 0)
-	local flatRingCF = CFrame.new(groundPos) * CFrame.Angles(math.rad(90), 0, 0)
-	local torusDepth = math.clamp(thick * 6.0, 0.32, 2.2)
+	local thick = math.clamp(State.RingThickness, 0.08, 0.6)
+	-- Строгое ограничение финального диаметра (макс. 10-12 стадов, никаких гигантских блинов на полкарты)
+	local targetDiam = math.clamp(State.RingRadius * 1.35, 4.5, 11.5)
+	local torusDepth = math.clamp(thick * 6.5, 0.95, 2.15)
 
-	local function registerJumpTorusRing(name, cf, ringColor, startDiam, endDiam, startDepth, endDepth, startTrans, delayOffset, duration, easingStyle)
+	-- Позиционируем строго чуть выше пола (+0.18 стада по Y), чтобы объемный 3D-тор не утопал в текстуре земли
+	local groundPos = position - Vector3.new(0, 2.62, 0)
+	pcall(function()
+		local rp = RaycastParams.new()
+		rp.FilterType = Enum.RaycastFilterType.Exclude
+		rp.FilterDescendantsInstances = char and { char } or {}
+		local hit = Workspace:Raycast(position, Vector3.new(0, -5.2, 0), rp)
+		if hit and hit.Position then
+			groundPos = hit.Position + Vector3.new(0, 0.18, 0)
+		else
+			groundPos = (position - Vector3.new(0, 2.8, 0)) + Vector3.new(0, 0.18, 0)
+		end
+	end)
+	local flatRingCF = CFrame.new(groundPos) * CFrame.Angles(math.rad(90), 0, 0)
+
+	-- MeshId 3270017 имеет базовый диаметр ~2 стада при Scale = (1,1,1), поэтому Scale.X/Y = diam * 0.5 дает точный мировой диаметр <= 11.5
+	local function registerJumpTorusRing(name, cf, ringColor, startDiam, endDiam, startDepth, endDepth, startTrans, delaySec, duration, easingStyle)
+		local safeEndDiam = math.clamp(endDiam, 1.5, 11.8)
+		local safeStartDiam = math.clamp(startDiam, 0.5, safeEndDiam)
+		local startScaleXY = safeStartDiam * 0.5
+		local endScaleXY = safeEndDiam * 0.5
+
 		local p = Instance.new("Part")
 		p.Name = name
 		p.Anchored = true
@@ -4378,28 +4362,38 @@ local function spawnJumpRing(position, isLanding)
 		p.CastShadow = false
 		p.Material = Enum.Material.Neon
 		p.Color = ringColor
-		p.Transparency = (delayOffset < 0) and 1 or startTrans
-		p.Size = Vector3.new(startDiam, startDepth, startDiam)
+		p.Transparency = (delaySec > 0) and 1 or startTrans
+		p.Size = Vector3.new(safeStartDiam, 0.45, safeStartDiam)
 		p.CFrame = cf
 
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.FileMesh
 		mesh.MeshId = "rbxassetid://3270017"
-		mesh.Scale = Vector3.new(startDiam, startDiam, startDepth)
+		mesh.Scale = Vector3.new(startScaleXY, startScaleXY, startDepth)
 		mesh.Parent = p
 
 		p.Parent = Workspace
-		Debris:AddItem(p, duration + math.abs(delayOffset) + 0.25)
+		local totalLife = math.min(0.48, delaySec + duration + 0.06)
+		Debris:AddItem(p, totalLife)
+
+		if delaySec <= 0 then
+			TweenService:Create(mesh, TweenInfo.new(duration, easingStyle or Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
+				Scale = Vector3.new(endScaleXY, endScaleXY, endDepth),
+			}):Play()
+			TweenService:Create(p, TweenInfo.new(duration, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
+				Size = Vector3.new(safeEndDiam, 0.45, safeEndDiam),
+				Transparency = 1,
+			}):Play()
+		end
 
 		table.insert(CosmeticObjects.ActiveJumpRings, {
 			Part = p,
 			Mesh = mesh,
-			Elapsed = delayOffset,
+			Elapsed = -delaySec,
 			Duration = duration,
-			TweenStarted = false,
-			StartDiam = startDiam,
-			EndDiam = endDiam,
-			StartDepth = startDepth,
+			TweenStarted = (delaySec <= 0),
+			EndDiam = safeEndDiam,
+			EndScaleXY = endScaleXY,
 			EndDepth = endDepth,
 			StartTrans = startTrans,
 			Easing = easingStyle or Enum.EasingStyle.Expo,
@@ -4408,23 +4402,23 @@ local function spawnJumpRing(position, isLanding)
 	end
 
 	if style == "Quantum Leap" then
-		-- 0) Микро-тряска камеры (CameraShake 0.10 сек с крошечной амплитудой через Humanoid.CameraOffset без мутации Camera.CFrame)
+		-- Микро-импульс камеры через Humanoid.CameraOffset (0.09с, строго без изменения Camera.CFrame)
 		if hum and not hum.Sit then
 			CosmeticObjects.CamShakeId = (CosmeticObjects.CamShakeId or 0) + 1
 			local myShakeId = CosmeticObjects.CamShakeId
 			task.spawn(function()
 				local startT = tick()
-				local dur = 0.10
+				local dur = 0.09
 				while tick() - startT < dur do
 					if CosmeticObjects.CamShakeId ~= myShakeId or not hum.Parent or hum.Sit then
 						break
 					end
 					local progress = math.clamp((tick() - startT) / dur, 0, 1)
-					local amp = (isLanding and 0.14 or 0.10) * ((1 - progress) ^ 2)
+					local amp = (isLanding and 0.12 or 0.08) * ((1 - progress) ^ 2)
 					hum.CameraOffset = Vector3.new(
 						(math.random() * 2 - 1) * amp,
-						(math.random() * 2 - 1) * amp * 1.25,
-						(math.random() * 2 - 1) * amp * 0.5
+						(math.random() * 2 - 1) * amp * 1.2,
+						(math.random() * 2 - 1) * amp * 0.45
 					)
 					task.wait(0.016)
 				end
@@ -4434,37 +4428,39 @@ local function spawnJumpRing(position, isLanding)
 			end)
 		end
 
-		-- 1) Два объемных 3D-тора (SpecialMesh rbxassetid://3270017), управляемых главным циклом Heartbeat (0.34с - 0.38с)
+		-- 1) Два объемных 3D-тора (SpecialMesh rbxassetid://3270017) над самым полом, макс диаметр 10.5 стадов, Expo.Out за 0.34с
+		local mainDiam = math.clamp(targetDiam, 5.5, 10.8)
 		registerJumpTorusRing(
 			"_Tempo_QuantumRing1",
 			flatRingCF,
 			col,
-			0.65,
-			radius * 1.32,
+			1.2,
+			mainDiam,
 			torusDepth * 1.25,
-			torusDepth * 0.30,
-			0.22,
+			torusDepth * 0.85,
+			0.14,
 			0,
 			0.34,
 			Enum.EasingStyle.Expo
 		)
 		registerJumpTorusRing(
 			"_Tempo_QuantumRing2",
-			CFrame.new(groundPos + Vector3.new(0, 0.15, 0)) * CFrame.Angles(math.rad(90), 0, 0),
+			CFrame.new(groundPos + Vector3.new(0, 0.22, 0)) * CFrame.Angles(math.rad(90), 0, 0),
 			col2,
-			0.35,
-			radius * 0.80,
-			torusDepth * 1.05,
-			torusDepth * 0.42,
-			0.28,
-			-0.07,
-			0.38,
-			Enum.EasingStyle.Back
+			0.85,
+			mainDiam * 0.72,
+			torusDepth * 1.10,
+			torusDepth * 0.75,
+			0.22,
+			0.05,
+			0.32,
+			Enum.EasingStyle.Expo
 		)
 
-		-- 2) Атмосферные энергетические вспышки (8983307836 + мягкое свечение 5860841663) без белого пересвета
+		-- 2) 3D-искры (ParticleEmitter), разлетающиеся вверх и в стороны, с полной очисткой за 0.45с
 		local qHost = Instance.new("Part")
 		qHost.Name = "_Tempo_QuantumLeapHost"
+		qHost.Shape = Enum.PartType.Ball
 		qHost.Anchored = true
 		qHost.CanCollide = false
 		qHost.CanTouch = false
@@ -4472,97 +4468,71 @@ local function spawnJumpRing(position, isLanding)
 		qHost.Massless = true
 		qHost.CastShadow = false
 		qHost.Transparency = 1
-		qHost.Size = Vector3.new(0.8, 0.2, 0.8)
+		qHost.Size = Vector3.new(0.6, 0.6, 0.6)
 		qHost.CFrame = CFrame.new(groundPos)
 		qHost.Parent = Workspace
+
+		local qAtt = Instance.new("Attachment")
+		qAtt.Name = "QuantumLeapAtt"
+		qAtt.Parent = qHost
 
 		local sparks = Instance.new("ParticleEmitter")
 		sparks.Name = "_Tempo_QuantumLeapSparks"
 		sparks.Texture = "rbxassetid://8983307836"
 		sparks.Rate = 0
 		sparks.Color = ColorSequence.new(col, col2)
-		sparks.LightEmission = 0.65
+		sparks.LightEmission = 0.85
 		sparks.LightInfluence = 0
 		sparks.EmissionDirection = Enum.NormalId.Top
-		sparks.SpreadAngle = Vector2.new(38, 38)
-		sparks.Speed = NumberRange.new(15, 28)
-		sparks.Acceleration = Vector3.new(0, -26, 0)
-		sparks.Drag = 3.6
-		sparks.Lifetime = NumberRange.new(0.30, 0.56)
+		sparks.SpreadAngle = Vector2.new(62, 62) -- Разлет вверх и в стороны конусом 3D-искр
+		sparks.Speed = NumberRange.new(16, 28)
+		sparks.Acceleration = Vector3.new(0, -24, 0)
+		sparks.Drag = 4.5
+		sparks.Lifetime = NumberRange.new(0.20, 0.36)
 		pcall(function()
 			sparks.Orientation = Enum.ParticleOrientation.VelocityParallel
 			sparks.Squash = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, -0.45),
-				NumberSequenceKeypoint.new(1, -0.85),
+				NumberSequenceKeypoint.new(0, -0.38),
+				NumberSequenceKeypoint.new(1, -0.78),
 			})
 		end)
 		sparks.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.10),
-			NumberSequenceKeypoint.new(0.22, 0.48),
-			NumberSequenceKeypoint.new(0.65, 0.24),
+			NumberSequenceKeypoint.new(0, 0.16),
+			NumberSequenceKeypoint.new(0.25, 0.42),
 			NumberSequenceKeypoint.new(1, 0),
 		})
 		sparks.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.18),
-			NumberSequenceKeypoint.new(0.3, 0.34),
-			NumberSequenceKeypoint.new(0.7, 0.72),
+			NumberSequenceKeypoint.new(0, 0.08),
+			NumberSequenceKeypoint.new(0.55, 0.38),
 			NumberSequenceKeypoint.new(1, 1),
 		})
-		sparks.Parent = qHost
+		sparks.Parent = qAtt
 
-		local glowMist = Instance.new("ParticleEmitter")
-		glowMist.Name = "_Tempo_QuantumLeapMist"
-		glowMist.Texture = "rbxassetid://5860841663"
-		glowMist.Rate = 0
-		glowMist.Color = ColorSequence.new(col, col2)
-		glowMist.LightEmission = 0.55
-		glowMist.LightInfluence = 0
-		glowMist.EmissionDirection = Enum.NormalId.Top
-		glowMist.SpreadAngle = Vector2.new(72, 72)
-		glowMist.Speed = NumberRange.new(4, 11)
-		glowMist.Drag = 5.5
-		glowMist.Rotation = NumberRange.new(0, 360)
-		glowMist.RotSpeed = NumberRange.new(-90, 90)
-		glowMist.Lifetime = NumberRange.new(0.32, 0.58)
-		glowMist.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.42),
-			NumberSequenceKeypoint.new(0.45, 1.35),
-			NumberSequenceKeypoint.new(1, 2.0),
-		})
-		glowMist.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.45),
-			NumberSequenceKeypoint.new(0.5, 0.68),
-			NumberSequenceKeypoint.new(0.85, 0.88),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		glowMist.Parent = qHost
-
-		pcall(function()
-			sparks:Emit(15)
-			glowMist:Emit(8)
-		end)
-
-		-- 3) Аккуратная вспышка света PointLight (Brightness = 2, Range = 10 -> затухание за 0.15с до Brightness = 0)
 		local flash = Instance.new("PointLight")
 		flash.Name = "_Tempo_QuantumLeapLight"
 		flash.Color = col
-		flash.Brightness = 2
+		flash.Brightness = 2.0
 		flash.Range = 10
 		flash.Shadows = false
 		flash.Parent = qHost
 
-		TweenService:Create(flash, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		TweenService:Create(flash, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Brightness = 0,
 			Range = 0,
 		}):Play()
 
-		Debris:AddItem(qHost, 0.70)
+		pcall(function()
+			sparks:Emit(24)
+		end)
+
+		Debris:AddItem(qHost, 0.45)
 		return
 	end
 
 	if style == "Dust" then
 		local dustHost = Instance.new("Part")
 		dustHost.Name = "_Tempo_JumpDustHost"
+		dustHost.Shape = Enum.PartType.Ball
 		dustHost.Anchored = true
 		dustHost.CanCollide = false
 		dustHost.CanTouch = false
@@ -4570,7 +4540,7 @@ local function spawnJumpRing(position, isLanding)
 		dustHost.Massless = true
 		dustHost.CastShadow = false
 		dustHost.Transparency = 1
-		dustHost.Size = Vector3.new(1.4, 0.2, 1.4)
+		dustHost.Size = Vector3.new(0.8, 0.8, 0.8)
 		dustHost.CFrame = CFrame.new(groundPos)
 		dustHost.Parent = Workspace
 
@@ -4585,21 +4555,21 @@ local function spawnJumpRing(position, isLanding)
 		dustEmitter.LightEmission = 0.35
 		dustEmitter.LightInfluence = 0.25
 		dustEmitter.EmissionDirection = Enum.NormalId.Top
-		dustEmitter.SpreadAngle = Vector2.new(88, 88)
-		dustEmitter.Speed = NumberRange.new(10, 20)
-		dustEmitter.Drag = 5
-		dustEmitter.Acceleration = Vector3.new(0, -12, 0)
-		dustEmitter.Lifetime = NumberRange.new(0.38, 0.68)
+		dustEmitter.SpreadAngle = Vector2.new(82, 82)
+		dustEmitter.Speed = NumberRange.new(12, 22)
+		dustEmitter.Drag = 5.5
+		dustEmitter.Acceleration = Vector3.new(0, -14, 0)
+		dustEmitter.Lifetime = NumberRange.new(0.22, 0.38)
 		dustEmitter.RotSpeed = NumberRange.new(-90, 90)
 		dustEmitter.Rotation = NumberRange.new(0, 360)
 		dustEmitter.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.55),
-			NumberSequenceKeypoint.new(0.45, 1.45),
-			NumberSequenceKeypoint.new(1, 2.25),
+			NumberSequenceKeypoint.new(0, 0.45),
+			NumberSequenceKeypoint.new(0.45, 1.25),
+			NumberSequenceKeypoint.new(1, 1.85),
 		})
 		dustEmitter.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.32),
-			NumberSequenceKeypoint.new(0.5, 0.62),
+			NumberSequenceKeypoint.new(0, 0.28),
+			NumberSequenceKeypoint.new(0.55, 0.62),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		dustEmitter.Parent = dustHost
@@ -4607,53 +4577,55 @@ local function spawnJumpRing(position, isLanding)
 		pcall(function()
 			dustEmitter:Emit(isLanding and 20 or 14)
 		end)
-		Debris:AddItem(dustHost, 0.85)
+		Debris:AddItem(dustHost, 0.46)
 		return
 	end
 
 	if style == "Shockwave" then
+		local shockDiam = math.clamp(targetDiam * 1.05, 6.0, 11.8)
 		registerJumpTorusRing(
 			"_Tempo_JumpShockwaveStyle",
 			flatRingCF,
 			col,
-			0.9,
-			math.max(radius * 2.15, 12.0),
+			1.2,
+			shockDiam,
 			torusDepth * 1.35,
-			torusDepth * 0.26,
-			0.20,
+			torusDepth * 0.90,
+			0.14,
 			0,
-			0.36,
-			Enum.EasingStyle.Expo
+			0.32,
+			Enum.EasingStyle.Back
 		)
 		return
 	end
 
-	-- "Rings": объемные концентрические 3D-торы (SpecialMesh rbxassetid://3270017) через Heartbeat + TweenService
+	-- "Rings": два объемных концентрических 3D-тора (SpecialMesh rbxassetid://3270017), макс диаметр <= 11.0, жизнь <= 0.44с
+	local ringDiam = math.clamp(targetDiam, 5.0, 10.5)
 	registerJumpTorusRing(
-		"_Tempo_JumpRing",
+		"_Tempo_JumpRing1",
 		flatRingCF,
 		col,
-		0.65,
-		radius,
-		torusDepth * 1.15,
-		torusDepth * 0.32,
-		0.22,
+		1.1,
+		ringDiam,
+		torusDepth * 1.18,
+		torusDepth * 0.80,
+		0.16,
 		0,
-		0.36,
+		0.34,
 		Enum.EasingStyle.Expo
 	)
 	registerJumpTorusRing(
-		"_Tempo_JumpRing",
-		flatRingCF,
+		"_Tempo_JumpRing2",
+		CFrame.new(groundPos + Vector3.new(0, 0.14, 0)) * CFrame.Angles(math.rad(90), 0, 0),
 		col2,
-		0.40,
-		radius * 0.76,
-		torusDepth * 0.95,
-		torusDepth * 0.32,
-		0.28,
-		-0.06,
-		0.38,
-		Enum.EasingStyle.Back
+		0.8,
+		ringDiam * 0.74,
+		torusDepth * 1.0,
+		torusDepth * 0.72,
+		0.24,
+		0.05,
+		0.32,
+		Enum.EasingStyle.Expo
 	)
 end
 
@@ -5816,16 +5788,17 @@ trackConn(RunService.Heartbeat:Connect(function(dt)
 					table.remove(jumpRings, i)
 				elseif item.Elapsed >= 0 and not item.TweenStarted then
 					item.TweenStarted = true
-					local remDur = math.max(0.06, item.Duration - item.Elapsed)
+					local remDur = math.clamp(item.Duration - item.Elapsed, 0.06, 0.42)
 					local ease = item.Easing or Enum.EasingStyle.Expo
-					part.Transparency = item.StartTrans or 0.22
+					local endScaleXY = item.EndScaleXY or ((item.EndDiam or 8) * 0.5)
+					part.Transparency = item.StartTrans or 0.18
 					if item.Mesh and item.Mesh.Parent then
 						TweenService:Create(item.Mesh, TweenInfo.new(remDur, ease, Enum.EasingDirection.Out), {
-							Scale = Vector3.new(item.EndDiam, item.EndDiam, item.EndDepth),
+							Scale = Vector3.new(endScaleXY, endScaleXY, item.EndDepth),
 						}):Play()
 					end
-					TweenService:Create(part, TweenInfo.new(remDur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-						Size = Vector3.new(item.EndDiam, item.EndDepth, item.EndDiam),
+					TweenService:Create(part, TweenInfo.new(remDur, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
+						Size = Vector3.new(item.EndDiam, 0.45, item.EndDiam),
 						Transparency = 1,
 					}):Play()
 				end
