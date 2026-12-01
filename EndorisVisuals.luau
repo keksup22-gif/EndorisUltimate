@@ -356,19 +356,24 @@ local State = {
 	PalletOnlyMine = true,
 	PalletAnim = nil,
 
+	-- Атмосферные парящие частицы (Vibecode Ambient Particles)
+	AmbientParticlesEnabled = false,
+	AmbientParticlesRate = 28,
+	AmbientParticlesColor = Color3.fromRGB(255, 185, 225),
+
 	-- Луч граба FTAP (Grab Beam)
-	GrabEnabled = false,
-	GrabSkin = "Default",
-	GrabColor1 = Color3.fromRGB(130, 80, 255),
-	GrabColor2 = Color3.fromRGB(0, 225, 255),
+	GrabEnabled = true,
+	GrabSkin = "Soft Glow (Vibecode)",
+	GrabColor1 = Color3.fromRGB(255, 150, 205),
+	GrabColor2 = Color3.fromRGB(255, 255, 255),
 	GrabRainbow = false,
 	GrabRainbowSpeed = 1.0,
 	GrabSyncServer = false,
-	GrabWidth = 0.35,
-	GrabTextureSpeed = 2.0,
+	GrabWidth = 2.0,
+	GrabTextureSpeed = 1.4,
 	GrabCurve = 0,
 	GrabLightEmission = 1.0,
-	GrabTransparency = 0.05,
+	GrabTransparency = 0.5,
 	GrabHandView = false,
 	GrabHandSide = "Правая рука",
 	GrabSoundMode = "Стандартный",
@@ -614,6 +619,37 @@ local SKYBOX_CATALOG = {
 }
 
 local PRESETS = {
+	["Vibecode Pink"] = {
+		ClockTime = 17.6,
+		Brightness = 1.45,
+		Exposure = -0.12,
+		EnvDiffuse = 0.65,
+		EnvSpecular = 0.85,
+		Ambient = Color3.fromRGB(116, 74, 108),
+		OutdoorAmbient = Color3.fromRGB(156, 102, 142),
+		ColorShiftTop = Color3.fromRGB(255, 168, 214),
+		ColorShiftBottom = Color3.fromRGB(96, 50, 90),
+		FogColor = Color3.fromRGB(255, 150, 200),
+		FogStart = 0,
+		FogEnd = 3000,
+		ShadowSoftness = 0.32,
+		Sky = "Pink Galaxy",
+		StarCount = 3200,
+		Clouds = { Cover = 0.66, Density = 0.44, Color = Color3.fromRGB(255, 175, 220) },
+		AmbientParticles = true,
+		Bloom = { Enabled = true, Intensity = 2.5, Size = 60, Threshold = 0.5 },
+		CC = { Enabled = true, Saturation = 0.4, Contrast = 0.2, Brightness = -0.02, Tint = Color3.fromRGB(255, 200, 230) },
+		Atmo = {
+			Enabled = true,
+			Density = 0.42,
+			Haze = 1.9,
+			Glare = 0.3,
+			Color = Color3.fromRGB(255, 155, 208),
+			Decay = Color3.fromRGB(235, 110, 180),
+		},
+		SunRays = { Enabled = true, Intensity = 0.14, Spread = 1.0 },
+		DOF = { Enabled = false },
+	},
 	["Tempo Aurora"] = {
 		ClockTime = 19.2,
 		Brightness = 2.4,
@@ -1520,6 +1556,8 @@ local function syncLightingProperties(useTween)
 	end
 end
 
+local SpawnAmbientParticles
+
 local function restoreOriginalLighting()
 	State.ActivePreset = "Стандарт (Сброс)"
 	State.CustomLighting = false
@@ -1532,6 +1570,10 @@ local function restoreOriginalLighting()
 	State.SoftBlurEnabled = false
 	State.CloudsEnabled = false
 	State.StormLightningEnabled = false
+	State.AmbientParticlesEnabled = false
+	if type(SpawnAmbientParticles) == "function" then
+		SpawnAmbientParticles(false)
+	end
 
 	destroyAllTempoLightingEffects()
 	setNativeLightingChildrenSuppressed(false)
@@ -1631,9 +1673,110 @@ local function applyPreset(presetName)
 		State.SunRaysSpread = p.SunRays.Spread
 	end
 
+	if p.AmbientParticles ~= nil then
+		State.AmbientParticlesEnabled = (p.AmbientParticles == true)
+		if type(SpawnAmbientParticles) == "function" then
+			SpawnAmbientParticles(State.AmbientParticlesEnabled)
+		end
+	end
+
 	applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
 	syncPostEffects()
 	syncLightingProperties(true)
+end
+
+-- Парящие частицы вокруг камеры / игрока (Vibecode Ambient Particles)
+SpawnAmbientParticles = function(enabled)
+	if enabled ~= nil then
+		State.AmbientParticlesEnabled = (enabled == true)
+	end
+
+	if not State.AmbientParticlesEnabled then
+		if CosmeticObjects and CosmeticObjects.AmbientBox then
+			safeDestroy(CosmeticObjects.AmbientBox)
+			CosmeticObjects.AmbientBox = nil
+			CosmeticObjects.AmbientEmitter = nil
+		end
+		local leftover = Workspace:FindFirstChild("_Tempo_AmbientParticlesBox")
+		if leftover then
+			safeDestroy(leftover)
+		end
+		return nil
+	end
+
+	local box = CosmeticObjects and CosmeticObjects.AmbientBox
+	if not box or not box.Parent then
+		local existing = Workspace:FindFirstChild("_Tempo_AmbientParticlesBox")
+		if existing then
+			safeDestroy(existing)
+		end
+		box = Instance.new("Part")
+		box.Name = "_Tempo_AmbientParticlesBox"
+		box.Anchored = true
+		box.CanCollide = false
+		box.CanTouch = false
+		box.CanQuery = false
+		box.Massless = true
+		box.CastShadow = false
+		box.Transparency = 1
+		box.Size = Vector3.new(75, 42, 75)
+
+		local cam = Workspace.CurrentCamera
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local centerPos = (cam and cam.CFrame.Position) or (hrp and hrp.Position) or Vector3.new(0, 15, 0)
+		box.CFrame = CFrame.new(centerPos + Vector3.new(0, 6, 0))
+		box.Parent = Workspace
+		trackInst(box)
+
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "_Tempo_AmbientParticlesEmitter"
+		pe.Texture = "rbxassetid://8983307836"
+		pe.LockedToPart = false
+		pe.LightEmission = 0.8
+		pe.LightInfluence = 0
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Speed = NumberRange.new(0.7, 2.2)
+		pe.Acceleration = Vector3.new(0, 0.22, 0)
+		pe.Drag = 0.8
+		pe.Lifetime = NumberRange.new(5.5, 9.5)
+		pe.Rotation = NumberRange.new(0, 360)
+		pe.RotSpeed = NumberRange.new(-25, 25)
+		pe.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.2, 0.24),
+			NumberSequenceKeypoint.new(0.75, 0.18),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		pe.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.18, 0.24),
+			NumberSequenceKeypoint.new(0.8, 0.34),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		pe.Parent = box
+
+		if CosmeticObjects then
+			CosmeticObjects.AmbientBox = box
+			CosmeticObjects.AmbientEmitter = pe
+		end
+	end
+
+	local emitter = (CosmeticObjects and CosmeticObjects.AmbientEmitter) or box:FindFirstChildOfClass("ParticleEmitter")
+	if emitter then
+		local pinkTint = State.AmbientParticlesColor or Color3.fromRGB(255, 185, 225)
+		local softWhite = Color3.fromRGB(255, 246, 252)
+		local deepPink = pinkTint:Lerp(Color3.fromRGB(255, 130, 195), 0.45)
+		emitter.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, softWhite),
+			ColorSequenceKeypoint.new(0.5, pinkTint),
+			ColorSequenceKeypoint.new(1, deepPink),
+		})
+		emitter.Rate = math.clamp(tonumber(State.AmbientParticlesRate) or 28, 4, 80)
+		emitter.Enabled = true
+	end
+
+	return box
 end
 
 -- ============================================================================
@@ -2449,6 +2592,7 @@ end
 -- 8. МОДУЛЬ КАСТОМИЗАЦИИ ЛУЧА ГРАБА FTAP (GRAB BEAM SUITE)
 -- ============================================================================
 local GRAB_SKIN_TEXTURES = {
+	["Soft Glow (Vibecode)"] = "rbxassetid://243660364",
 	["Default"] = "rbxassetid://103833941356941",
 	["Gamepass"] = "rbxassetid://90641888604848",
 	["Wave"] = "rbxassetid://133861607819149",
@@ -2463,6 +2607,7 @@ local GRAB_SKIN_TEXTURES = {
 local ActiveGrabFX = {
 	Model = nil,
 	Beam = nil,
+	SoftCoreBeam = nil,
 	OrigBeamProps = nil,
 	GrabPart = nil,
 	DragPart = nil,
@@ -3004,6 +3149,8 @@ local function clearGrabFX(restoreBeam, suppressBurst)
 			end
 		end)
 	end
+	safeDestroy(ActiveGrabFX.SoftCoreBeam)
+	ActiveGrabFX.SoftCoreBeam = nil
 	for i = 1, #ActiveGrabFX.WindBeams do
 		safeDestroy(ActiveGrabFX.WindBeams[i])
 	end
@@ -3514,31 +3661,91 @@ local function stepGrabVisuals(now)
 		ActiveGrabFX.Beam = beam
 	end
 
-	-- 1) Основной луч (только если включен GrabEnabled; физика натяжения не затрагивается)
+	-- 1) Основной луч (мягкая широкая струя света Vibecode без вмешательства в физику натяжения)
 	if State.GrabEnabled and beam and beam.Parent then
 		pcall(function()
+			local isSoftGlow = (State.GrabSkin == "Soft Glow (Vibecode)")
 			local skinTex = GRAB_SKIN_TEXTURES[State.GrabSkin]
 			if skinTex == nil then
-				skinTex = GRAB_SKIN_TEXTURES["Default"]
+				skinTex = GRAB_SKIN_TEXTURES["Soft Glow (Vibecode)"]
 			end
 
-			beam.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, c1),
-				ColorSequenceKeypoint.new(1, c2),
-			})
-			beam.Width0 = State.GrabWidth
-			beam.Width1 = State.GrabWidth
-			if beam.Texture ~= skinTex then
-				beam.Texture = skinTex
-				if skinTex ~= "" then
+			if isSoftGlow then
+				-- Мягкая широкая струя света (rbxassetid://243660364), градиент от белого центра к розовым краям
+				local edgePink = c1
+				local centerWhite = Color3.new(1, 1, 1):Lerp(c2, 0.2)
+				local w0 = math.clamp(State.GrabWidth, 1.5, 3.0)
+				local w1 = math.clamp(w0 * 1.35, 1.5, 3.0)
+				local baseTrans = math.clamp(State.GrabTransparency, 0.35, 0.85)
+
+				beam.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, edgePink),
+					ColorSequenceKeypoint.new(0.5, centerWhite),
+					ColorSequenceKeypoint.new(1, edgePink),
+				})
+				beam.Width0 = w0
+				beam.Width1 = w1
+				if beam.Texture ~= skinTex then
+					beam.Texture = skinTex
 					beam.TextureMode = Enum.TextureMode.Wrap
-					beam.TextureLength = 2.4
+					beam.TextureLength = 3.8
 				end
+				beam.TextureSpeed = State.GrabTextureSpeed
+				beam.LightInfluence = 0
+				beam.LightEmission = 1
+				beam.FaceCamera = true
+				beam.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, math.clamp(baseTrans + 0.08, 0, 0.95)),
+					NumberSequenceKeypoint.new(0.5, baseTrans),
+					NumberSequenceKeypoint.new(1, math.clamp(baseTrans + 0.12, 0, 0.95)),
+				})
+
+				-- Белая сердцевина внутри широкого розового ореола (от белого в центре к розовому по краям поперек струи)
+				local coreBeam = ActiveGrabFX.SoftCoreBeam
+				if not coreBeam or not coreBeam.Parent then
+					coreBeam = Instance.new("Beam")
+					coreBeam.Name = "_Tempo_GrabSoftCore"
+					coreBeam.Texture = "rbxassetid://243660364"
+					coreBeam.TextureMode = Enum.TextureMode.Wrap
+					coreBeam.TextureLength = 3.4
+					coreBeam.FaceCamera = true
+					coreBeam.LightEmission = 1
+					coreBeam.LightInfluence = 0
+					coreBeam.Segments = 24
+					coreBeam.Parent = beam.Parent
+					ActiveGrabFX.SoftCoreBeam = trackInst(coreBeam)
+				end
+				coreBeam.Attachment0 = beam.Attachment0
+				coreBeam.Attachment1 = beam.Attachment1
+				coreBeam.Width0 = w0 * 0.42
+				coreBeam.Width1 = w1 * 0.42
+				coreBeam.TextureSpeed = State.GrabTextureSpeed * 1.25
+				coreBeam.Color = ColorSequence.new(Color3.new(1, 1, 1), centerWhite)
+				coreBeam.Transparency = NumberSequence.new(math.clamp(baseTrans - 0.06, 0.28, 0.85))
+			else
+				if ActiveGrabFX.SoftCoreBeam then
+					safeDestroy(ActiveGrabFX.SoftCoreBeam)
+					ActiveGrabFX.SoftCoreBeam = nil
+				end
+
+				beam.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, c1),
+					ColorSequenceKeypoint.new(1, c2),
+				})
+				beam.Width0 = State.GrabWidth
+				beam.Width1 = State.GrabWidth
+				if beam.Texture ~= skinTex then
+					beam.Texture = skinTex
+					if skinTex ~= "" then
+						beam.TextureMode = Enum.TextureMode.Wrap
+						beam.TextureLength = 2.4
+					end
+				end
+				beam.TextureSpeed = State.GrabTextureSpeed
+				beam.LightInfluence = 0
+				beam.LightEmission = State.GrabLightEmission
+				beam.Transparency = NumberSequence.new(State.GrabTransparency)
 			end
-			beam.TextureSpeed = State.GrabTextureSpeed
-			beam.LightInfluence = 0
-			beam.LightEmission = State.GrabLightEmission
-			beam.Transparency = NumberSequence.new(State.GrabTransparency)
 
 			if State.GrabHandView then
 				local handAtt = getHandAttachment(LocalPlayer.Character)
@@ -3547,6 +3754,9 @@ local function stepGrabVisuals(now)
 				end
 			end
 		end)
+	elseif ActiveGrabFX.SoftCoreBeam then
+		safeDestroy(ActiveGrabFX.SoftCoreBeam)
+		ActiveGrabFX.SoftCoreBeam = nil
 	end
 
 	-- 2) Wind Streams VFX (Потоки ветра на линии с динамической реакцией на скорость полета)
@@ -5622,6 +5832,23 @@ trackConn(RunService.Heartbeat:Connect(function(dt)
 		if LowCloudRateSyncAccum >= 0.5 then
 			LowCloudRateSyncAccum = 0
 			syncLowCloudsLayer()
+		end
+	end
+
+	-- 1B) Следование бокса парящих частиц (Ambient Particles) за камерой / игроком
+	if State.AmbientParticlesEnabled then
+		local ambBox = CosmeticObjects and CosmeticObjects.AmbientBox
+		if not ambBox or not ambBox.Parent then
+			ambBox = SpawnAmbientParticles(true)
+		end
+		if ambBox and ambBox.Parent then
+			local cam = Workspace.CurrentCamera
+			local cChar = LocalPlayer.Character
+			local cHrp = cChar and cChar:FindFirstChild("HumanoidRootPart")
+			local anchorPos = (cam and cam.CFrame.Position) or (cHrp and cHrp.Position)
+			if anchorPos then
+				ambBox.CFrame = CFrame.new(anchorPos + Vector3.new(0, 6, 0))
+			end
 		end
 	end
 
@@ -7941,6 +8168,8 @@ end
 		local surfaceGui = Instance.new("SurfaceGui")
 		surfaceGui.Name = guiName
 		surfaceGui.Face = face
+		surfaceGui.LightInfluence = 0
+		surfaceGui.Brightness = 1.25
 		surfaceGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		surfaceGui.PixelsPerStud = 70
 
@@ -8019,8 +8248,14 @@ end
 		end
 
 		if model and model.Parent then
+			local customHL = model:FindFirstChild("_Tempo_PalletCustomHighlight")
+			if customHL then
+				customHL:Destroy()
+			end
 			for _, d in ipairs(model:GetDescendants()) do
-				if d:IsA("SurfaceGui") and table.find(PALLET_GUI_NAMES, d.Name) then
+				if d.Name == "_Tempo_PalletCustomLight" and d:IsA("PointLight") then
+					d:Destroy()
+				elseif d:IsA("SurfaceGui") and table.find(PALLET_GUI_NAMES, d.Name) then
 					for _, child in ipairs(d:GetDescendants()) do
 						if child:IsA("ImageLabel") then
 							animLabels[child] = nil
@@ -8051,7 +8286,8 @@ end
 		snapshotOriginal(model)
 		local snap = originals[model]
 
-		local hide = State.PalletTransparent and resolvedImageId ~= ""
+		local hasLoadedImg = (resolvedImageId ~= "")
+		local hide = State.PalletTransparent and hasLoadedImg
 
 		local mainPart = nil
 		for _, d in ipairs(model:GetDescendants()) do
@@ -8062,7 +8298,8 @@ end
 					snap.parts[d] = orig
 				end
 				d.Color = State.PalletColor
-				d.Transparency = hide and 1 or orig.Transparency
+				-- При загруженной картинке доска почти невидимая (0.95), сохраняя силуэт для Highlight
+				d.Transparency = hide and 0.95 or orig.Transparency
 				if not mainPart or d.Size.Magnitude > mainPart.Size.Magnitude then
 					mainPart = d
 				end
@@ -8070,6 +8307,44 @@ end
 		end
 		if not mainPart then
 			return
+		end
+
+		-- Свечение доски с картинкой (Highlight + мягкий PointLight вниз на землю)
+		local customHL = model:FindFirstChild("_Tempo_PalletCustomHighlight")
+		local customLight = mainPart:FindFirstChild("_Tempo_PalletCustomLight")
+		if hasLoadedImg then
+			mainPart.Transparency = State.PalletTransparent and 0.95 or (snap.parts[mainPart] and snap.parts[mainPart].Transparency or 0)
+
+			if not customHL then
+				customHL = Instance.new("Highlight")
+				customHL.Name = "_Tempo_PalletCustomHighlight"
+				customHL.Adornee = model
+				customHL.DepthMode = Enum.HighlightDepthMode.Occluded
+				customHL.Parent = model
+			end
+			customHL.Enabled = true
+			customHL.FillColor = Color3.fromRGB(255, 185, 225)
+			customHL.FillTransparency = 0.8
+			customHL.OutlineColor = Color3.new(1, 1, 1)
+			customHL.OutlineTransparency = 0.15
+
+			if not customLight then
+				customLight = Instance.new("PointLight")
+				customLight.Name = "_Tempo_PalletCustomLight"
+				customLight.Shadows = false
+				customLight.Parent = mainPart
+			end
+			customLight.Enabled = true
+			customLight.Brightness = 2
+			customLight.Range = 8
+			customLight.Color = Color3.fromRGB(255, 195, 230)
+		else
+			if customHL then
+				customHL:Destroy()
+			end
+			if customLight then
+				customLight:Destroy()
+			end
 		end
 
 		local guis = {
@@ -9075,6 +9350,8 @@ local function resetAllVisuals()
 
 	State.WeatherEnabled = false
 	syncWeatherEngine()
+	State.AmbientParticlesEnabled = false
+	SpawnAmbientParticles(false)
 
 	State.WetMapEnabled = false
 	applyWetMapShader()
@@ -9232,6 +9509,7 @@ end)()
 
 	local presetNames = {
 		"Стандарт (Сброс)",
+		"Vibecode Pink",
 		"Tempo Aurora",
 		"RTX Realistic Midday",
 		"RTX Golden Evening",
@@ -9290,6 +9568,7 @@ end)()
 	})
 
 	local quickScenes = {
+		{ Name = "Vibecode Pink", Desc = "Розово-фиолетовый монохром, мягкий Bloom, облака Pink Galaxy и парящие частицы", Color = "#FF69B4" },
 		{ Name = "Tempo Aurora", Desc = "Фирменное северное сияние и глубокие фиолетово-голубые тона", Color = "#7C3AED" },
 		{ Name = "RTX Realistic Midday", Desc = "Фотореалистичный день с объёмными облаками, бликами и боке", Color = "#0EA5E9" },
 		{ Name = "Tokyowami Shader", Desc = "Японский закатный шейдер с мягким блюром и тёплыми облаками", Color = "#EA580C" },
@@ -9785,6 +10064,43 @@ end)()
 		Callback = function(c)
 			State.WeatherColor = c
 			syncWeatherEngine()
+		end,
+	})
+
+	secWeatherTime:Divider()
+
+	secWeatherTime:Toggle({
+		Flag = "AmbientParticlesEnabled",
+		Title = "Парящие частицы в воздухе (Ambient Particles)",
+		Desc = "Мягкие розовые и белые светящиеся пылинки вокруг камеры",
+		Value = State.AmbientParticlesEnabled,
+		Callback = function(v)
+			SpawnAmbientParticles(v)
+		end,
+	})
+
+	secWeatherTime:Slider({
+		Flag = "AmbientParticlesRate",
+		Title = "Плотность парящих частиц",
+		Step = 2,
+		Value = { Min = 6, Max = 70, Default = State.AmbientParticlesRate },
+		Callback = function(v)
+			State.AmbientParticlesRate = tonumber(v) or 28
+			if State.AmbientParticlesEnabled then
+				SpawnAmbientParticles(true)
+			end
+		end,
+	})
+
+	addColorpicker(secWeatherTime, {
+		Flag = "AmbientParticlesColor",
+		Title = "Оттенок парящих частиц",
+		Default = State.AmbientParticlesColor,
+		Callback = function(c)
+			State.AmbientParticlesColor = c
+			if State.AmbientParticlesEnabled then
+				SpawnAmbientParticles(true)
+			end
 		end,
 	})
 
@@ -11049,13 +11365,13 @@ end)()
 		Flag = "GrabEnabled",
 		Title = "Включить кастомизацию луча граба",
 		Desc = "Заменяет цвет, текстуру, форму и эффекты луча в FTAP",
-		Value = false,
+		Value = State.GrabEnabled,
 		Callback = function(v)
 			State.GrabEnabled = v
 			if not v then
 				clearGrabFX(true)
 			elseif Workspace:FindFirstChild("GrabParts") then
-				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"), true)
 			end
 		end,
 	})
@@ -11064,6 +11380,7 @@ end)()
 		Flag = "GrabSkin",
 		Title = "Текстура / Скин луча",
 		Values = {
+			"Soft Glow (Vibecode)",
 			"Default",
 			"Gamepass",
 			"Wave",
@@ -11074,7 +11391,7 @@ end)()
 			"Audio Visualizer",
 			"No Texture (Чистый неон)",
 		},
-		Value = "Default",
+		Value = State.GrabSkin,
 		Callback = function(v)
 			State.GrabSkin = v
 			stepGrabVisuals(tick())
@@ -11136,9 +11453,9 @@ end)()
 		Flag = "GrabWidth",
 		Title = "Толщина луча",
 		Step = 0.05,
-		Value = { Min = 0.05, Max = 2.2, Default = 0.35 },
+		Value = { Min = 0.05, Max = 3.5, Default = State.GrabWidth },
 		Callback = function(v)
-			State.GrabWidth = tonumber(v) or 0.35
+			State.GrabWidth = tonumber(v) or 2.0
 			stepGrabVisuals(tick())
 		end,
 	})
@@ -11147,9 +11464,9 @@ end)()
 		Flag = "GrabTextureSpeed",
 		Title = "Скорость движения текстуры",
 		Step = 0.2,
-		Value = { Min = 0, Max = 10, Default = 2.0 },
+		Value = { Min = 0, Max = 10, Default = State.GrabTextureSpeed },
 		Callback = function(v)
-			State.GrabTextureSpeed = tonumber(v) or 2.0
+			State.GrabTextureSpeed = tonumber(v) or 1.4
 			stepGrabVisuals(tick())
 		end,
 	})
@@ -11169,9 +11486,9 @@ end)()
 		Flag = "GrabTransparency",
 		Title = "Прозрачность луча",
 		Step = 0.05,
-		Value = { Min = 0, Max = 0.95, Default = 0.05 },
+		Value = { Min = 0, Max = 0.95, Default = State.GrabTransparency },
 		Callback = function(v)
-			State.GrabTransparency = tonumber(v) or 0.05
+			State.GrabTransparency = tonumber(v) or 0.5
 			stepGrabVisuals(tick())
 		end,
 	})
