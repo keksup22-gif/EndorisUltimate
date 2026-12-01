@@ -6201,6 +6201,36 @@ CosmeticObjects.ClearIdleAndFootstepVFX = function()
 	FootstepVFX.LastThemeKey = nil
 end
 
+CosmeticObjects.IsCharacterRagdolled = function(char, hum)
+	if not hum then
+		return true
+	end
+	if hum.PlatformStand == true then
+		return true
+	end
+	if hum.GetState then
+		local ok, humState = pcall(function()
+			return hum:GetState()
+		end)
+		if ok and (
+			humState == Enum.HumanoidStateType.Physics
+			or humState == Enum.HumanoidStateType.FallingDown
+			or humState == Enum.HumanoidStateType.Ragdoll
+			or humState == Enum.HumanoidStateType.GettingUp
+			or humState == Enum.HumanoidStateType.Dead
+		) then
+			return true
+		end
+	end
+	if char then
+		local ragFlag = char:FindFirstChild("Ragdolled")
+		if ragFlag and ragFlag:IsA("BoolValue") and ragFlag.Value == true then
+			return true
+		end
+	end
+	return false
+end
+
 CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 	local char = LocalPlayer.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -6225,8 +6255,32 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 	end
 	FootstepVFX.LastHRPPos = curPos
 
-	-- 1) IDLE VFX: если скорость < 2, накапливаем IdleTime; когда IdleTime > 5 — вызываем Emitter:Emit(1) в Heartbeat
-	if State.IdleVFXEnabled and velMag < 2 then
+	-- Строгая проверка состояния персонажа (исключаем рагдолл Physics / FallingDown / Ragdoll, воздух и сидение на доске)
+	local humState = nil
+	if hum.GetState then
+		pcall(function()
+			humState = hum:GetState()
+		end)
+	end
+	local isRagdolled = (humState == Enum.HumanoidStateType.Physics)
+		or (humState == Enum.HumanoidStateType.FallingDown)
+		or (humState == Enum.HumanoidStateType.Ragdoll)
+		or (humState == Enum.HumanoidStateType.GettingUp)
+		or (humState == Enum.HumanoidStateType.Dead)
+		or (hum.PlatformStand == true)
+	if not isRagdolled and char then
+		local ragFlag = char:FindFirstChild("Ragdolled")
+		if ragFlag and ragFlag:IsA("BoolValue") and ragFlag.Value == true then
+			isRagdolled = true
+		end
+	end
+
+	local isStandingOnFeet = (not isRagdolled)
+		and (hum.FloorMaterial ~= Enum.Material.Air)
+		and (hum.Sit == false)
+
+	-- 1) IDLE VFX: работает ТОЛЬКО когда персонаж стоит на ногах на полу (без рагдолла, не в воздухе, не сидит) и скорость < 2
+	if State.IdleVFXEnabled and isStandingOnFeet and velMag < 2 then
 		State.IdleTime += dt
 		if State.IdleTime > 5 then
 			local em = ensureIdleEmitter(hrp)
@@ -6263,11 +6317,22 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 			end
 		end
 	else
+		-- Любое нарушение условий (рагдолл, падение, воздух, сидение или движение) мгновенно сбрасывает IdleTime и гасит эмиттер
 		State.IdleTime = 0
+		if IdleVFX.Emitter and IdleVFX.Emitter.Parent then
+			IdleVFX.Emitter.Enabled = false
+		end
 		if IdleVFX.Active and IdleVFX.Emitter and IdleVFX.Emitter.Parent then
 			IdleVFX.Active = false
-			IdleVFX.Emitter.Enabled = false
-			if IdleVFX.FadeValue then
+			if isRagdolled then
+				if IdleVFX.FadeValue then
+					IdleVFX.FadeValue.Value = 1
+				end
+				applyIdleEmitterFade(1)
+				pcall(function()
+					IdleVFX.Emitter:Clear()
+				end)
+			elseif IdleVFX.FadeValue then
 				pcall(function()
 					TweenService:Create(IdleVFX.FadeValue, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 						Value = 1,
@@ -6280,10 +6345,9 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 		end
 	end
 
-	-- 2) ELEMENTAL FOOTSTEPS: когда персонаж бежит по земле — вызываем Emitter:Emit(1) в Heartbeat из кэшированного эмиттера
+	-- 2) ELEMENTAL FOOTSTEPS: строго БЕЗ рагдолла, не сидя и только на полу при беге -> Emitter:Emit(1)
 	local moveMag = (hum.MoveDirection and hum.MoveDirection.Magnitude) or 0
-	local isRunningOnGround = (hum.Sit == false)
-		and (hum.FloorMaterial ~= Enum.Material.Air)
+	local isRunningOnGround = isStandingOnFeet
 		and (velMag > 10 or (moveMag > 0.15 and (hum.WalkSpeed or 16) > 10))
 
 	if State.ElementalFootstepsEnabled and isRunningOnGround then
@@ -6771,7 +6835,8 @@ local function updateCameraAndVisuals(dt)
 	if State.FootstepRipples and now - LastFootstepAt >= 0.28 and LocalPlayer.Character then
 		local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 		local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-		if hum and hrp and hum.MoveDirection and hum.MoveDirection.Magnitude > 0.1 and hum.FloorMaterial ~= Enum.Material.Air then
+		local isRag = CosmeticObjects.IsCharacterRagdolled and CosmeticObjects.IsCharacterRagdolled(LocalPlayer.Character, hum)
+		if hum and hrp and not isRag and hum.Sit == false and hum.MoveDirection and hum.MoveDirection.Magnitude > 0.1 and hum.FloorMaterial ~= Enum.Material.Air then
 			LastFootstepAt = now
 			local stepCol = State.CosmeticRainbow and Color3.fromHSV((now * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
 			local rip = Instance.new("Part")
