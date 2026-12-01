@@ -2517,7 +2517,7 @@ local function spawnGrabSnapBurst(burstPos)
 	end
 
 	if style == "Supernova Burst" then
-		-- 0) Impact Frame: короткий импульс ColorCorrectionEffect (0.05 сек) без конфликта с основными шейдерами
+		-- 0) Мягкий Impact Frame (0.05 сек без задирания Brightness, чтобы не засвечивать экран)
 		pcall(function()
 			local prevImpact = Lighting:FindFirstChild("_Tempo_SupernovaImpactCC")
 			if prevImpact then
@@ -2525,23 +2525,22 @@ local function spawnGrabSnapBurst(burstPos)
 			end
 			local impactCC = Instance.new("ColorCorrectionEffect")
 			impactCC.Name = "_Tempo_SupernovaImpactCC"
-			impactCC.Contrast = 0.52
-			impactCC.Saturation = 0.65
-			impactCC.Brightness = 0.07
-			impactCC.TintColor = whiteHot:Lerp(burstCol, 0.18)
+			impactCC.Contrast = 0.10
+			impactCC.Saturation = 0.16
+			impactCC.Brightness = 0
+			impactCC.TintColor = whiteHot
 			impactCC.Parent = Lighting
 
 			task.delay(0.05, function()
 				if impactCC and impactCC.Parent then
-					TweenService:Create(impactCC, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					TweenService:Create(impactCC, TweenInfo.new(0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 						Contrast = 0,
 						Saturation = 0,
 						Brightness = 0,
-						TintColor = whiteHot,
 					}):Play()
 				end
 			end)
-			Debris:AddItem(impactCC, 0.24)
+			Debris:AddItem(impactCC, 0.20)
 		end)
 
 		-- 1) 3D-ядро сверхновой (SpecialMesh Sphere) + 2 объемных 3D-тора (rbxassetid://3270017)
@@ -2549,14 +2548,14 @@ local function spawnGrabSnapBurst(burstPos)
 		local core = Instance.new("Part")
 		core.Name = "_Tempo_SupernovaCore"
 		core.Material = Enum.Material.Neon
-		core.Color = whiteHot
+		core.Color = burstCol
 		core.Anchored = true
 		core.CanCollide = false
 		core.CanTouch = false
 		core.CanQuery = false
 		core.Massless = true
 		core.CastShadow = false
-		core.Transparency = 0.2
+		core.Transparency = 0.32
 		core.Size = Vector3.new(1, 1, 1)
 		core.CFrame = CFrame.new(burstPos)
 		local coreMesh = Instance.new("SpecialMesh")
@@ -2567,54 +2566,54 @@ local function spawnGrabSnapBurst(burstPos)
 
 		local ringCF1 = CFrame.new(burstPos) * CFrame.Angles(math.rad(90), 0, 0)
 		local ringCF2 = CFrame.new(burstPos) * CFrame.Angles(math.rad(62), math.rad(34), math.rad(-24))
-		local ring1, ringMesh1 = makeRingMeshPart("_Tempo_SupernovaRing1", ringCF1, whiteHot, Vector3.new(0.35, 0.35, 0.45), 0.15)
-		local ring2, ringMesh2 = makeRingMeshPart("_Tempo_SupernovaRing2", ringCF2, burstCol, Vector3.new(0.25, 0.25, 0.35), 0.25)
+		local ring1, ringMesh1 = makeRingMeshPart("_Tempo_SupernovaRing1", ringCF1, burstCol, Vector3.new(0.35, 0.35, 0.45), 0.28)
+		local ring2, ringMesh2 = makeRingMeshPart("_Tempo_SupernovaRing2", ringCF2, burstCol2, Vector3.new(0.25, 0.25, 0.35), 0.35)
 
-		-- Фаза 1: Вспышка (0.05 сек, Back.Out)
+		-- Фаза 1: Вспышка (0.05 сек, Back.Out — без белого пересвета)
 		TweenService:Create(core, TweenInfo.new(0.05, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Transparency = 0,
-			Color = whiteHot,
+			Transparency = 0.22,
+			Color = burstCol,
 		}):Play()
 		TweenService:Create(coreMesh, TweenInfo.new(0.05, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Scale = Vector3.new(1.35, 1.35, 1.35),
+			Scale = Vector3.new(1.15, 1.15, 1.15),
 		}):Play()
 		TweenService:Create(ring1, TweenInfo.new(0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Transparency = 0.02,
+			Transparency = 0.20,
 		}):Play()
 		TweenService:Create(ringMesh1, TweenInfo.new(0.05, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Scale = Vector3.new(1.85, 1.85, 0.95),
+			Scale = Vector3.new(1.75, 1.75, 0.85),
 		}):Play()
 		TweenService:Create(ringMesh2, TweenInfo.new(0.05, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Scale = Vector3.new(1.45, 1.45, 0.75),
+			Scale = Vector3.new(1.35, 1.35, 0.65),
 		}):Play()
 
 		-- Фаза 2: Резкое взрывное расширение (0.15 сек, Expo.Out)
 		task.delay(0.05, function()
 			if core and core.Parent then
 				TweenService:Create(core, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-					Color = burstCol,
-					Transparency = 0.28,
+					Color = burstCol2,
+					Transparency = 0.48,
 				}):Play()
 				TweenService:Create(coreMesh, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(3.9, 3.9, 3.9),
+					Scale = Vector3.new(3.2, 3.2, 3.2),
 				}):Play()
 			end
 			if ring1 and ring1.Parent then
 				TweenService:Create(ring1, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
 					Color = burstCol,
-					Transparency = 0.22,
+					Transparency = 0.42,
 				}):Play()
 				TweenService:Create(ringMesh1, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(9.4, 9.4, 1.45),
+					Scale = Vector3.new(8.2, 8.2, 1.15),
 				}):Play()
 			end
 			if ring2 and ring2.Parent then
 				TweenService:Create(ring2, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
 					Color = burstCol2,
-					Transparency = 0.3,
+					Transparency = 0.48,
 				}):Play()
 				TweenService:Create(ringMesh2, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(6.8, 6.8, 1.05),
+					Scale = Vector3.new(6.0, 6.0, 0.85),
 				}):Play()
 			end
 		end)
@@ -2627,7 +2626,7 @@ local function spawnGrabSnapBurst(burstPos)
 					Transparency = 1,
 				}):Play()
 				TweenService:Create(coreMesh, TweenInfo.new(0.20, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(4.6, 4.6, 4.6),
+					Scale = Vector3.new(3.8, 3.8, 3.8),
 				}):Play()
 			end
 			if ring1 and ring1.Parent then
@@ -2636,7 +2635,7 @@ local function spawnGrabSnapBurst(burstPos)
 					Transparency = 1,
 				}):Play()
 				TweenService:Create(ringMesh1, TweenInfo.new(0.20, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(11.2, 11.2, 0.35),
+					Scale = Vector3.new(9.8, 9.8, 0.25),
 				}):Play()
 			end
 			if ring2 and ring2.Parent then
@@ -2644,7 +2643,7 @@ local function spawnGrabSnapBurst(burstPos)
 					Transparency = 1,
 				}):Play()
 				TweenService:Create(ringMesh2, TweenInfo.new(0.20, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(8.2, 8.2, 0.28),
+					Scale = Vector3.new(7.2, 7.2, 0.22),
 				}):Play()
 			end
 		end)
@@ -2653,7 +2652,7 @@ local function spawnGrabSnapBurst(burstPos)
 		Debris:AddItem(ring1, 0.45)
 		Debris:AddItem(ring2, 0.45)
 
-		-- Хост для 3 разлетающихся Beam, атмосферного взрыва частиц и вспышки PointLight
+		-- Хост для 3 разлетающихся Beam, атмосферного взрыва частиц и мягкого PointLight
 		local host = Instance.new("Part")
 		host.Name = "_Tempo_SupernovaHost"
 		host.Anchored = true
@@ -2676,7 +2675,7 @@ local function spawnGrabSnapBurst(burstPos)
 			local theta = (rayIdx - 1) * (math.pi * 2 / 3) + (math.random() * 0.9)
 			local elev = (math.random() - 0.5) * 1.4
 			local dir = Vector3.new(math.cos(theta), elev, math.sin(theta)).Unit
-			local reach = 5.6 + math.random() * 3.2
+			local reach = 5.2 + math.random() * 2.8
 
 			local outAtt = Instance.new("Attachment")
 			outAtt.Name = "SupernovaOutAtt" .. rayIdx
@@ -2692,29 +2691,24 @@ local function spawnGrabSnapBurst(burstPos)
 			rayBeam.TextureLength = 1
 			rayBeam.TextureSpeed = 6.5 + rayIdx
 			rayBeam.Segments = 16
-			rayBeam.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, whiteHot),
-				ColorSequenceKeypoint.new(0.35, burstCol),
-				ColorSequenceKeypoint.new(1, burstCol2),
-			})
-			rayBeam.LightEmission = 1
+			rayBeam.Color = ColorSequence.new(burstCol, burstCol2)
+			rayBeam.LightEmission = 0.75
 			rayBeam.LightInfluence = 0
 			rayBeam.FaceCamera = true
-			rayBeam.Width0 = 0.18
+			rayBeam.Width0 = 0.14
 			rayBeam.Width1 = 0.04
 			rayBeam.CurveSize0 = (math.random() - 0.5) * 3.4
 			rayBeam.CurveSize1 = (math.random() - 0.5) * 3.4
 			rayBeam.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.02),
-				NumberSequenceKeypoint.new(0.65, 0.25),
-				NumberSequenceKeypoint.new(1, 0.85),
+				NumberSequenceKeypoint.new(0, 0.18),
+				NumberSequenceKeypoint.new(0.65, 0.42),
+				NumberSequenceKeypoint.new(1, 0.92),
 			})
 			rayBeam.Parent = host
 
-			-- Вспышка ширины луча (0.05с) -> резкий выброс (0.15с Expo) -> плавное сужение (0.20с)
 			TweenService:Create(rayBeam, TweenInfo.new(0.05, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				Width0 = 0.68,
-				Width1 = 0.12,
+				Width0 = 0.48,
+				Width1 = 0.10,
 			}):Play()
 			task.delay(0.05, function()
 				if outAtt and outAtt.Parent then
@@ -2733,34 +2727,30 @@ local function spawnGrabSnapBurst(burstPos)
 			end)
 		end
 
-		-- 3) Атмосферный выброс свечения и вспышек (rbxassetid://5833323391) с плавной кривой растворения
+		-- 3) Атмосферный выброс свечения и вспышек (rbxassetid://5833323391) без слепящего белого ядра
 		local sparks = Instance.new("ParticleEmitter")
 		sparks.Name = "_Tempo_SupernovaSparks"
 		sparks.Texture = "rbxassetid://5833323391"
 		sparks.Rate = 0
-		sparks.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, whiteHot),
-			ColorSequenceKeypoint.new(0.3, burstCol),
-			ColorSequenceKeypoint.new(1, burstCol2),
-		})
-		sparks.LightEmission = 1
+		sparks.Color = ColorSequence.new(burstCol, burstCol2)
+		sparks.LightEmission = 0.65
 		sparks.LightInfluence = 0
-		sparks.Lifetime = NumberRange.new(0.34, 0.68)
-		sparks.Speed = NumberRange.new(16, 36)
+		sparks.Lifetime = NumberRange.new(0.32, 0.62)
+		sparks.Speed = NumberRange.new(15, 32)
 		sparks.SpreadAngle = Vector2.new(180, 180)
 		sparks.Drag = 4.8
 		sparks.Rotation = NumberRange.new(0, 360)
 		sparks.RotSpeed = NumberRange.new(-140, 140)
 		sparks.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.16),
-			NumberSequenceKeypoint.new(0.18, 0.86),
-			NumberSequenceKeypoint.new(0.62, 0.44),
+			NumberSequenceKeypoint.new(0, 0.12),
+			NumberSequenceKeypoint.new(0.2, 0.62),
+			NumberSequenceKeypoint.new(0.65, 0.32),
 			NumberSequenceKeypoint.new(1, 0),
 		})
 		sparks.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.04),
-			NumberSequenceKeypoint.new(0.22, 0.14),
-			NumberSequenceKeypoint.new(0.68, 0.58),
+			NumberSequenceKeypoint.new(0, 0.22),
+			NumberSequenceKeypoint.new(0.3, 0.36),
+			NumberSequenceKeypoint.new(0.7, 0.72),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		sparks.Parent = centerAtt
@@ -2769,38 +2759,21 @@ local function spawnGrabSnapBurst(burstPos)
 			sparks:Emit(30)
 		end)
 
-		-- 4) Трехфазная вспышка PointLight (0.05с пик -> 0.15с спад -> 0.20с полное затухание)
+		-- 4) Мягкая вспышка PointLight (Brightness = 2, Range = 10 -> затухание за 0.16с до Brightness = 0)
 		local flash = Instance.new("PointLight")
 		flash.Name = "_Tempo_SupernovaLight"
-		flash.Color = whiteHot
-		flash.Brightness = 4
-		flash.Range = 12
+		flash.Color = burstCol
+		flash.Brightness = 2
+		flash.Range = 10
 		flash.Shadows = false
 		flash.Parent = host
 
-		TweenService:Create(flash, TweenInfo.new(0.05, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-			Brightness = 12,
-			Range = 28,
-			Color = burstCol,
+		TweenService:Create(flash, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Brightness = 0,
+			Range = 0,
 		}):Play()
-		task.delay(0.05, function()
-			if flash and flash.Parent then
-				TweenService:Create(flash, TweenInfo.new(0.15, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-					Brightness = 4.5,
-					Range = 18,
-				}):Play()
-			end
-		end)
-		task.delay(0.20, function()
-			if flash and flash.Parent then
-				TweenService:Create(flash, TweenInfo.new(0.20, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-					Brightness = 0,
-					Range = 4,
-				}):Play()
-			end
-		end)
 
-		Debris:AddItem(host, 0.85)
+		Debris:AddItem(host, 0.75)
 		return
 	end
 
@@ -2821,16 +2794,16 @@ local function spawnGrabSnapBurst(burstPos)
 		local light = Instance.new("PointLight")
 		light.Name = "_Tempo_GrabFlashLight"
 		light.Color = burstCol
-		light.Brightness = 8
-		light.Range = 22
+		light.Brightness = 2
+		light.Range = 10
 		light.Shadows = false
 		light.Parent = flashHost
 
-		TweenService:Create(light, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		TweenService:Create(light, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Brightness = 0,
-			Range = 4,
+			Range = 0,
 		}):Play()
-		Debris:AddItem(flashHost, 0.14)
+		Debris:AddItem(flashHost, 0.20)
 		return
 	end
 
@@ -4162,14 +4135,13 @@ local function spawnJumpRing(position, isLanding)
 
 	local col = State.CosmeticRainbow and Color3.fromHSV((now * 0.25) % 1, 0.85, 1) or State.RingColor
 	local col2 = State.CosmeticRainbow and Color3.fromHSV(((now * 0.25) + 0.18) % 1, 0.85, 1) or State.CosmeticColor2
-	local whiteHot = Color3.new(1, 1, 1)
 	local thick = math.clamp(State.RingThickness, 0.04, 0.6)
 	local radius = math.clamp(State.RingRadius, 1.0, 20.0)
 	local groundPos = position - Vector3.new(0, 2.55, 0)
 	local flatRingCF = CFrame.new(groundPos) * CFrame.Angles(math.rad(90), 0, 0)
-	local torusDepth = math.clamp(thick * 6.5, 0.35, 2.4)
+	local torusDepth = math.clamp(thick * 6.0, 0.32, 2.2)
 
-	local function createTorusRing(name, cf, ringColor, initScale, initTrans)
+	local function registerJumpTorusRing(name, cf, ringColor, startDiam, endDiam, startDepth, endDepth, startTrans, delayOffset, duration, easingStyle)
 		local p = Instance.new("Part")
 		p.Name = name
 		p.Anchored = true
@@ -4180,17 +4152,32 @@ local function spawnJumpRing(position, isLanding)
 		p.CastShadow = false
 		p.Material = Enum.Material.Neon
 		p.Color = ringColor
-		p.Transparency = initTrans
-		p.Size = Vector3.new(1, 1, 1)
+		p.Transparency = (delayOffset < 0) and 1 or startTrans
+		p.Size = Vector3.new(startDiam, startDepth, startDiam)
 		p.CFrame = cf
 
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.FileMesh
 		mesh.MeshId = "rbxassetid://3270017"
-		mesh.Scale = initScale
+		mesh.Scale = Vector3.new(startDiam, startDiam, startDepth)
 		mesh.Parent = p
 
 		p.Parent = Workspace
+		Debris:AddItem(p, duration + math.abs(delayOffset) + 0.25)
+
+		table.insert(CosmeticObjects.ActiveJumpRings, {
+			Part = p,
+			Mesh = mesh,
+			Elapsed = delayOffset,
+			Duration = duration,
+			TweenStarted = false,
+			StartDiam = startDiam,
+			EndDiam = endDiam,
+			StartDepth = startDepth,
+			EndDepth = endDepth,
+			StartTrans = startTrans,
+			Easing = easingStyle or Enum.EasingStyle.Expo,
+		})
 		return p, mesh
 	end
 
@@ -4221,44 +4208,35 @@ local function spawnJumpRing(position, isLanding)
 			end)
 		end
 
-		-- 1) Два объемных 3D-кольца (SpecialMesh rbxassetid://3270017): быстрое Expo + второе с задержкой и Back-отдачей
-		local ring1, mesh1 = createTorusRing(
+		-- 1) Два объемных 3D-тора (SpecialMesh rbxassetid://3270017), управляемых главным циклом Heartbeat (0.34с - 0.38с)
+		registerJumpTorusRing(
 			"_Tempo_QuantumRing1",
 			flatRingCF,
-			whiteHot:Lerp(col, 0.45),
-			Vector3.new(0.65, 0.65, torusDepth * 1.35),
-			0.02
+			col,
+			0.65,
+			radius * 1.32,
+			torusDepth * 1.25,
+			torusDepth * 0.30,
+			0.22,
+			0,
+			0.34,
+			Enum.EasingStyle.Expo
 		)
-		TweenService:Create(mesh1, TweenInfo.new(0.32, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-			Scale = Vector3.new(radius * 1.35, radius * 1.35, torusDepth * 0.32),
-		}):Play()
-		TweenService:Create(ring1, TweenInfo.new(0.34, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			Color = col,
-			Transparency = 1,
-		}):Play()
-		Debris:AddItem(ring1, 0.40)
-
-		local ring2, mesh2 = createTorusRing(
+		registerJumpTorusRing(
 			"_Tempo_QuantumRing2",
-			CFrame.new(groundPos + Vector3.new(0, 0.16, 0)) * CFrame.Angles(math.rad(90), 0, 0),
+			CFrame.new(groundPos + Vector3.new(0, 0.15, 0)) * CFrame.Angles(math.rad(90), 0, 0),
 			col2,
-			Vector3.new(0.35, 0.35, torusDepth * 1.1),
-			1
+			0.35,
+			radius * 0.80,
+			torusDepth * 1.05,
+			torusDepth * 0.42,
+			0.28,
+			-0.07,
+			0.38,
+			Enum.EasingStyle.Back
 		)
-		task.delay(0.075, function()
-			if ring2 and ring2.Parent and mesh2 and mesh2.Parent then
-				ring2.Transparency = 0.08
-				TweenService:Create(mesh2, TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-					Scale = Vector3.new(radius * 0.82, radius * 0.82, torusDepth * 0.48),
-				}):Play()
-				TweenService:Create(ring2, TweenInfo.new(0.38, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {
-					Transparency = 1,
-				}):Play()
-			end
-		end)
-		Debris:AddItem(ring2, 0.52)
 
-		-- 2) Атмосферные энергетические вспышки (8983307836 + мягкое свечение 5860841663) с плавным исчезновением
+		-- 2) Атмосферные энергетические вспышки (8983307836 + мягкое свечение 5860841663) без белого пересвета
 		local qHost = Instance.new("Part")
 		qHost.Name = "_Tempo_QuantumLeapHost"
 		qHost.Anchored = true
@@ -4276,19 +4254,15 @@ local function spawnJumpRing(position, isLanding)
 		sparks.Name = "_Tempo_QuantumLeapSparks"
 		sparks.Texture = "rbxassetid://8983307836"
 		sparks.Rate = 0
-		sparks.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, whiteHot),
-			ColorSequenceKeypoint.new(0.35, col),
-			ColorSequenceKeypoint.new(1, col2),
-		})
-		sparks.LightEmission = 1
+		sparks.Color = ColorSequence.new(col, col2)
+		sparks.LightEmission = 0.65
 		sparks.LightInfluence = 0
 		sparks.EmissionDirection = Enum.NormalId.Top
 		sparks.SpreadAngle = Vector2.new(38, 38)
 		sparks.Speed = NumberRange.new(15, 28)
 		sparks.Acceleration = Vector3.new(0, -26, 0)
 		sparks.Drag = 3.6
-		sparks.Lifetime = NumberRange.new(0.32, 0.62)
+		sparks.Lifetime = NumberRange.new(0.30, 0.56)
 		pcall(function()
 			sparks.Orientation = Enum.ParticleOrientation.VelocityParallel
 			sparks.Squash = NumberSequence.new({
@@ -4297,15 +4271,15 @@ local function spawnJumpRing(position, isLanding)
 			})
 		end)
 		sparks.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.12),
-			NumberSequenceKeypoint.new(0.22, 0.56),
-			NumberSequenceKeypoint.new(0.65, 0.30),
+			NumberSequenceKeypoint.new(0, 0.10),
+			NumberSequenceKeypoint.new(0.22, 0.48),
+			NumberSequenceKeypoint.new(0.65, 0.24),
 			NumberSequenceKeypoint.new(1, 0),
 		})
 		sparks.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.04),
-			NumberSequenceKeypoint.new(0.25, 0.18),
-			NumberSequenceKeypoint.new(0.7, 0.64),
+			NumberSequenceKeypoint.new(0, 0.18),
+			NumberSequenceKeypoint.new(0.3, 0.34),
+			NumberSequenceKeypoint.new(0.7, 0.72),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		sparks.Parent = qHost
@@ -4315,7 +4289,7 @@ local function spawnJumpRing(position, isLanding)
 		glowMist.Texture = "rbxassetid://5860841663"
 		glowMist.Rate = 0
 		glowMist.Color = ColorSequence.new(col, col2)
-		glowMist.LightEmission = 0.9
+		glowMist.LightEmission = 0.55
 		glowMist.LightInfluence = 0
 		glowMist.EmissionDirection = Enum.NormalId.Top
 		glowMist.SpreadAngle = Vector2.new(72, 72)
@@ -4323,16 +4297,16 @@ local function spawnJumpRing(position, isLanding)
 		glowMist.Drag = 5.5
 		glowMist.Rotation = NumberRange.new(0, 360)
 		glowMist.RotSpeed = NumberRange.new(-90, 90)
-		glowMist.Lifetime = NumberRange.new(0.35, 0.65)
+		glowMist.Lifetime = NumberRange.new(0.32, 0.58)
 		glowMist.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.45),
-			NumberSequenceKeypoint.new(0.45, 1.55),
-			NumberSequenceKeypoint.new(1, 2.35),
+			NumberSequenceKeypoint.new(0, 0.42),
+			NumberSequenceKeypoint.new(0.45, 1.35),
+			NumberSequenceKeypoint.new(1, 2.0),
 		})
 		glowMist.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.32),
-			NumberSequenceKeypoint.new(0.45, 0.58),
-			NumberSequenceKeypoint.new(0.82, 0.86),
+			NumberSequenceKeypoint.new(0, 0.45),
+			NumberSequenceKeypoint.new(0.5, 0.68),
+			NumberSequenceKeypoint.new(0.85, 0.88),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		glowMist.Parent = qHost
@@ -4342,21 +4316,21 @@ local function spawnJumpRing(position, isLanding)
 			glowMist:Emit(8)
 		end)
 
-		-- 3) Резкая вспышка света PointLight
+		-- 3) Аккуратная вспышка света PointLight (Brightness = 2, Range = 10 -> затухание за 0.15с до Brightness = 0)
 		local flash = Instance.new("PointLight")
 		flash.Name = "_Tempo_QuantumLeapLight"
-		flash.Color = whiteHot:Lerp(col, 0.55)
-		flash.Brightness = 6.5
-		flash.Range = 18
+		flash.Color = col
+		flash.Brightness = 2
+		flash.Range = 10
 		flash.Shadows = false
 		flash.Parent = qHost
 
-		TweenService:Create(flash, TweenInfo.new(0.26, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
+		TweenService:Create(flash, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Brightness = 0,
-			Range = 4,
+			Range = 0,
 		}):Play()
 
-		Debris:AddItem(qHost, 0.80)
+		Debris:AddItem(qHost, 0.70)
 		return
 	end
 
@@ -4412,57 +4386,49 @@ local function spawnJumpRing(position, isLanding)
 	end
 
 	if style == "Shockwave" then
-		local wave, waveMesh = createTorusRing(
+		registerJumpTorusRing(
 			"_Tempo_JumpShockwaveStyle",
 			flatRingCF,
 			col,
-			Vector3.new(0.9, 0.9, torusDepth * 1.45),
-			0.05
+			0.9,
+			math.max(radius * 2.15, 12.0),
+			torusDepth * 1.35,
+			torusDepth * 0.26,
+			0.20,
+			0,
+			0.36,
+			Enum.EasingStyle.Expo
 		)
-		local targetDiam = math.max(radius * 2.15, 12.0)
-		TweenService:Create(waveMesh, TweenInfo.new(0.38, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-			Scale = Vector3.new(targetDiam, targetDiam, torusDepth * 0.28),
-		}):Play()
-		TweenService:Create(wave, TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			Transparency = 1,
-		}):Play()
-		Debris:AddItem(wave, 0.44)
 		return
 	end
 
-	-- "Rings": объемные концентрические 3D-торы (SpecialMesh rbxassetid://3270017) на TweenService
-	for ringIdx = 1, 2 do
-		local isEcho = (ringIdx == 2)
-		local startDiam = isEcho and 0.4 or 0.65
-		local targetDiam = isEcho and (radius * 0.76) or radius
-		local ring, ringMesh = createTorusRing(
-			"_Tempo_JumpRing",
-			flatRingCF,
-			isEcho and col2 or col,
-			Vector3.new(startDiam, startDiam, torusDepth * (isEcho and 0.95 or 1.15)),
-			isEcho and 1 or 0.05
-		)
-
-		local function playRingTween()
-			if not ring or not ring.Parent or not ringMesh or not ringMesh.Parent then
-				return
-			end
-			ring.Transparency = isEcho and 0.14 or 0.05
-			TweenService:Create(ringMesh, TweenInfo.new(0.42, isEcho and Enum.EasingStyle.Back or Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
-				Scale = Vector3.new(targetDiam, targetDiam, torusDepth * 0.35),
-			}):Play()
-			TweenService:Create(ring, TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-				Transparency = 1,
-			}):Play()
-		end
-
-		if isEcho then
-			task.delay(0.065, playRingTween)
-		else
-			playRingTween()
-		end
-		Debris:AddItem(ring, 0.55)
-	end
+	-- "Rings": объемные концентрические 3D-торы (SpecialMesh rbxassetid://3270017) через Heartbeat + TweenService
+	registerJumpTorusRing(
+		"_Tempo_JumpRing",
+		flatRingCF,
+		col,
+		0.65,
+		radius,
+		torusDepth * 1.15,
+		torusDepth * 0.32,
+		0.22,
+		0,
+		0.36,
+		Enum.EasingStyle.Expo
+	)
+	registerJumpTorusRing(
+		"_Tempo_JumpRing",
+		flatRingCF,
+		col2,
+		0.40,
+		radius * 0.76,
+		torusDepth * 0.95,
+		torusDepth * 0.32,
+		0.28,
+		-0.06,
+		0.38,
+		Enum.EasingStyle.Back
+	)
 end
 
 local function stepGhostTrail(dt, now)
@@ -5600,8 +5566,40 @@ if UserInputService.InputChanged then
 	end))
 end
 
--- Основной цикл живого окружения и шлейфа призраков (RunService.Heartbeat)
+-- Основной цикл живого окружения, колец прыжка и шлейфа призраков (RunService.Heartbeat)
 trackConn(RunService.Heartbeat:Connect(function(dt)
+	-- 0) Обновление и удаление 3D-колец прыжка (выполняется ДО раннего выхода по скорости, т.к. при прыжке Velocity.Y == 50 > 30)
+	local jumpRings = CosmeticObjects.ActiveJumpRings
+	if jumpRings and #jumpRings > 0 then
+		for i = #jumpRings, 1, -1 do
+			local item = jumpRings[i]
+			local part = item and item.Part
+			if not part or not part.Parent then
+				table.remove(jumpRings, i)
+			else
+				item.Elapsed += dt
+				if item.Elapsed >= item.Duration then
+					safeDestroy(part)
+					table.remove(jumpRings, i)
+				elseif item.Elapsed >= 0 and not item.TweenStarted then
+					item.TweenStarted = true
+					local remDur = math.max(0.06, item.Duration - item.Elapsed)
+					local ease = item.Easing or Enum.EasingStyle.Expo
+					part.Transparency = item.StartTrans or 0.22
+					if item.Mesh and item.Mesh.Parent then
+						TweenService:Create(item.Mesh, TweenInfo.new(remDur, ease, Enum.EasingDirection.Out), {
+							Scale = Vector3.new(item.EndDiam, item.EndDiam, item.EndDepth),
+						}):Play()
+					end
+					TweenService:Create(part, TweenInfo.new(remDur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+						Size = Vector3.new(item.EndDiam, item.EndDepth, item.EndDiam),
+						Transparency = 1,
+					}):Play()
+				end
+			end
+		end
+	end
+
 	local char = LocalPlayer.Character
 	if char then
 		local hum = char:FindFirstChild("Humanoid")
@@ -6026,7 +6024,7 @@ local function updateCameraAndVisuals(dt)
 		spawnSkyLightningBolt(cam.CFrame.Position)
 	end
 
-	-- Неоновые круги при ходьбе (Footstep Ripples)
+	-- Неоновые 3D-круги при ходьбе (Footstep Ripples на объемном меше rbxassetid://3270017)
 	if State.FootstepRipples and now - LastFootstepAt >= 0.28 and LocalPlayer.Character then
 		local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 		local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
@@ -6034,16 +6032,22 @@ local function updateCameraAndVisuals(dt)
 			LastFootstepAt = now
 			local stepCol = State.CosmeticRainbow and Color3.fromHSV((now * 0.25) % 1, 0.85, 1) or State.CosmeticColor1
 			local rip = makeCosmeticPart("_Tempo_FootstepRipple", Workspace)
-			rip.Shape = Enum.PartType.Cylinder
 			rip.Color = stepCol
-			rip.Size = Vector3.new(0.06, 0.65, 0.65)
-			rip.Transparency = 0.2
-			rip.CFrame = CFrame.new(hrp.Position - Vector3.new(0, 2.85, 0)) * CFrame.Angles(0, 0, math.rad(90))
-			TweenService:Create(rip, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Size = Vector3.new(0.03, 4.4, 4.4),
+			rip.Size = Vector3.new(1, 1, 1)
+			rip.Transparency = 0.25
+			rip.CFrame = CFrame.new(hrp.Position - Vector3.new(0, 2.85, 0)) * CFrame.Angles(math.rad(90), 0, 0)
+			local ripMesh = Instance.new("SpecialMesh")
+			ripMesh.MeshType = Enum.MeshType.FileMesh
+			ripMesh.MeshId = "rbxassetid://3270017"
+			ripMesh.Scale = Vector3.new(0.65, 0.65, 0.35)
+			ripMesh.Parent = rip
+			TweenService:Create(ripMesh, TweenInfo.new(0.45, Enum.EasingStyle.Expo, Enum.EasingDirection.Out), {
+				Scale = Vector3.new(4.4, 4.4, 0.15),
+			}):Play()
+			TweenService:Create(rip, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 				Transparency = 1,
 			}):Play()
-			Debris:AddItem(rip, 0.6)
+			Debris:AddItem(rip, 0.5)
 		end
 	end
 
