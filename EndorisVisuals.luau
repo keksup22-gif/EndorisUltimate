@@ -390,6 +390,11 @@ local State = {
 	GrabSnapBurst = true,
 	GrabSnapStyle = "Supernova Burst",
 
+	-- Звуковое сопровождение (Soundscape)
+	WindSoundEnabled = true,
+	WindSoundVolume = 0.5,
+	SnapSoundEnabled = true,
+
 	-- Косметика персонажа
 	CosmeticColor1 = Color3.fromRGB(145, 95, 255),
 	CosmeticColor2 = Color3.fromRGB(56, 220, 255),
@@ -2821,7 +2826,7 @@ ActiveGrabFX.ScheduleVFXCleanup = function(part, lifetime)
 	if not part then
 		return
 	end
-	local life = math.clamp(lifetime or 0.4, 0.1, 0.5)
+	local life = math.clamp(lifetime or 0.4, 0.1, 1.2)
 	pcall(function()
 		Debris:AddItem(part, life)
 	end)
@@ -2834,8 +2839,218 @@ ActiveGrabFX.ScheduleVFXCleanup = function(part, lifetime)
 	end)
 end
 
+-- ============================================================================
+-- SOUNDSCAPE: SNAP SOUND (ОТПУСКАНИЕ ЛИНИИ) И WIND SOUND (СВИСТ ВЕТРА В ПОЛЕТЕ)
+-- ============================================================================
+do
+	local WindAudio = {
+		Sound = nil,
+		PlayingFlag = false,
+		LastHRPPos = nil,
+		LastSnapAt = 0,
+	}
+
+	local function resolveWindSoundParent()
+		if Workspace.CurrentCamera then
+			return Workspace.CurrentCamera
+		end
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			return hrp
+		end
+		return Workspace
+	end
+
+	-- Создаётся строго один раз (без дублей и эха); при смене камеры аккуратно перепривязывается
+	ActiveGrabFX.EnsureWindSound = function()
+		local host = resolveWindSoundParent()
+		if WindAudio.Sound and WindAudio.Sound.Parent then
+			if host and WindAudio.Sound.Parent ~= host then
+				pcall(function()
+					WindAudio.Sound.Parent = host
+				end)
+			end
+			return WindAudio.Sound
+		end
+
+		if host then
+			for _, ch in ipairs(host:GetChildren()) do
+				if ch:IsA("Sound") and ch.Name == "_Tempo_WindLoopSound" then
+					pcall(function()
+						ch:Stop()
+						ch:Destroy()
+					end)
+				end
+			end
+		end
+
+		local snd = Instance.new("Sound")
+		snd.Name = "_Tempo_WindLoopSound"
+		snd.SoundId = "rbxassetid://1839753063"
+		snd.Looped = true
+		snd.Volume = 0
+		snd.PlaybackSpeed = 0.8
+		snd.Parent = host
+		WindAudio.Sound = trackInst(snd)
+		WindAudio.PlayingFlag = false
+		return snd
+	end
+
+	ActiveGrabFX.StopAndClearWindSound = function()
+		if WindAudio.Sound then
+			pcall(function()
+				WindAudio.Sound.Volume = 0
+				WindAudio.Sound:Stop()
+				WindAudio.Sound:Destroy()
+			end)
+		end
+		WindAudio.Sound = nil
+		WindAudio.PlayingFlag = false
+		WindAudio.LastHRPPos = nil
+	end
+
+	-- Snap Sound: звук в точке отпускания линии (с защитой от двойного вызова / эха)
+	ActiveGrabFX.PlaySnapSound = function(burstPos)
+		if not State.SnapSoundEnabled then
+			return
+		end
+		if not burstPos then
+			return
+		end
+		local now = tick()
+		if now - (WindAudio.LastSnapAt or 0) < 0.08 then
+			return
+		end
+		WindAudio.LastSnapAt = now
+
+		local sndPart = Instance.new("Part")
+		sndPart.Name = "_Tempo_SnapSoundPart"
+		sndPart.Anchored = true
+		sndPart.CanCollide = false
+		sndPart.CanTouch = false
+		sndPart.CanQuery = false
+		sndPart.Massless = true
+		sndPart.CastShadow = false
+		sndPart.Transparency = 1
+		sndPart.Size = Vector3.new(0.2, 0.2, 0.2)
+		sndPart.CFrame = CFrame.new(burstPos)
+		sndPart.Parent = Workspace
+		ActiveGrabFX.ScheduleVFXCleanup(sndPart, 1.0)
+
+		local snd = Instance.new("Sound")
+		snd.Name = "_Tempo_SnapSound"
+		snd.SoundId = "rbxassetid://9120769331"
+		snd.Looped = false
+		snd.Volume = 0.8
+		snd.PlaybackSpeed = math.random(90, 110) / 100
+		snd.RollOffMaxDistance = 120
+		snd.RollOffMinDistance = 10
+		snd.Parent = sndPart
+
+		pcall(function()
+			snd:Play()
+		end)
+	end
+
+	-- Wind Sound: плавный свист ветра в Heartbeat при скорости полета > 30
+	ActiveGrabFX.StepWindSound = function(dt)
+		local flightSpeed = 0
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+
+		if hrp then
+			local vel = Vector3.zero
+			pcall(function()
+				vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
+			end)
+			flightSpeed = vel.Magnitude
+
+			local curPos = hrp.Position
+			if WindAudio.LastHRPPos and dt and dt > 0.001 then
+				local delta = curPos - WindAudio.LastHRPPos
+				if delta.Magnitude < 250 then
+					local deltaSpd = (delta / dt).Magnitude
+					if deltaSpd > flightSpeed then
+						flightSpeed = deltaSpd
+					end
+				end
+			end
+			WindAudio.LastHRPPos = curPos
+		else
+			WindAudio.LastHRPPos = nil
+		end
+
+		-- Учитываем также скорость доски, если игрок летит на ней
+		local boardPart = ActiveGrabFX.WindBoardPart
+		if boardPart and boardPart.Parent and hrp and (boardPart.Position - hrp.Position).Magnitude < 30 then
+			pcall(function()
+				local bv = boardPart.AssemblyLinearVelocity or boardPart.Velocity or Vector3.zero
+				if bv.Magnitude > flightSpeed then
+					flightSpeed = bv.Magnitude
+				end
+			end)
+		end
+
+		local lerpIn = math.clamp((dt or 0.016) * 6.5, 0, 1)
+		local lerpOut = math.clamp((dt or 0.016) * 8.5, 0, 1)
+
+		if State.WindSoundEnabled == true and flightSpeed > 30 then
+			local snd = ActiveGrabFX.EnsureWindSound()
+			if not snd then
+				return
+			end
+
+			local isPlayingNow = WindAudio.PlayingFlag
+			pcall(function()
+				if snd.IsPlaying ~= nil then
+					isPlayingNow = (snd.IsPlaying == true) or WindAudio.PlayingFlag
+				end
+			end)
+			if not isPlayingNow then
+				WindAudio.PlayingFlag = true
+				pcall(function()
+					snd:Play()
+				end)
+			end
+
+			local speedAlpha = math.clamp((flightSpeed - 30) / 95, 0, 1)
+			local maxVol = math.clamp(State.WindSoundVolume or 0.5, 0, 1)
+			local targetVol = math.lerp(0, maxVol, math.clamp(0.25 + speedAlpha * 0.75, 0, 1))
+			local targetPitch = math.lerp(0.8, 1.5, speedAlpha)
+
+			snd.Volume = math.lerp(snd.Volume, targetVol, lerpIn)
+			snd.PlaybackSpeed = math.lerp(snd.PlaybackSpeed, targetPitch, lerpIn)
+		else
+			local snd = WindAudio.Sound
+			if snd and snd.Parent then
+				snd.Volume = math.lerp(snd.Volume, 0, lerpOut)
+				snd.PlaybackSpeed = math.lerp(snd.PlaybackSpeed, 0.8, lerpOut)
+				if snd.Volume < 0.05 then
+					snd.Volume = 0
+					if WindAudio.PlayingFlag or snd.IsPlaying then
+						WindAudio.PlayingFlag = false
+						pcall(function()
+							snd:Stop()
+						end)
+					end
+				end
+			end
+		end
+	end
+
+	-- Инициализируем единственный экземпляр звука ветра при старте скрипта
+	pcall(ActiveGrabFX.EnsureWindSound)
+end
+
 local function spawnGrabSnapBurst(burstPos)
-	if not State.GrabSnapBurst or not burstPos then
+	if not burstPos then
+		return
+	end
+	if ActiveGrabFX.PlaySnapSound then
+		ActiveGrabFX.PlaySnapSound(burstPos)
+	end
+	if not State.GrabSnapBurst then
 		return
 	end
 
@@ -6094,7 +6309,7 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 end
 end
 
--- Основной цикл живого окружения, ветра от доски и партиклов шагов / Idle (RunService.Heartbeat)
+-- Основной цикл живого окружения, ветра от доски, звука полета и партиклов шагов / Idle (RunService.Heartbeat)
 trackConn(RunService.Heartbeat:Connect(function(dt)
 	local now = tick()
 
@@ -6103,7 +6318,12 @@ trackConn(RunService.Heartbeat:Connect(function(dt)
 		pcall(ActiveGrabFX.StepBoardAerodynamics, dt, now)
 	end
 
-	-- 0B) Idle VFX (:Emit(1) при IdleTime > 5) и Elemental Footsteps (:Emit(1) при беге)
+	-- 0B) Свист ветра при полете (Wind Sound, выполняется ДО раннего выхода по скорости > 30 и Sit!)
+	if ActiveGrabFX and ActiveGrabFX.StepWindSound then
+		pcall(ActiveGrabFX.StepWindSound, dt)
+	end
+
+	-- 0C) Idle VFX (:Emit(1) при IdleTime > 5) и Elemental Footsteps (:Emit(1) при беге)
 	if CosmeticObjects.StepIdleAndFootstepVFX then
 		pcall(CosmeticObjects.StepIdleAndFootstepVFX, dt)
 	end
@@ -9690,6 +9910,11 @@ local function resetAllVisuals()
 	State.GrabWindEnabled = false
 	State.GrabTargetHighlight = false
 	State.GrabSnapBurst = false
+	State.WindSoundEnabled = false
+	State.SnapSoundEnabled = false
+	if ActiveGrabFX and ActiveGrabFX.StopAndClearWindSound then
+		ActiveGrabFX.StopAndClearWindSound()
+	end
 	clearGrabFX(true, true)
 
 	TogglePalletEnabled(false)
@@ -11524,6 +11749,48 @@ end)()
 				safeDestroy(ActiveGrabFX.TargetHL)
 				ActiveGrabFX.TargetHL = nil
 			end
+		end,
+	})
+
+	-- 3B. Sounds (Звуковое сопровождение полета и отпускания линии)
+	local secSounds = T:Section({
+		Title = "Sounds",
+		Icon = "lucide:volume-2",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secSounds:Toggle({
+		Flag = "WindSoundEnabled",
+		Title = "Wind Sound (Свист ветра при полете)",
+		Desc = "Плавный нарастающий свист ветра при скорости полета > 30",
+		Value = State.WindSoundEnabled,
+		Callback = function(v)
+			State.WindSoundEnabled = v
+			if not v and ActiveGrabFX and ActiveGrabFX.StepWindSound then
+				pcall(ActiveGrabFX.StepWindSound, 1)
+			end
+		end,
+	})
+
+	secSounds:Slider({
+		Flag = "WindSoundVolume",
+		Title = "Wind Volume (Громкость ветра)",
+		Step = 0.1,
+		Value = { Min = 0, Max = 1, Default = State.WindSoundVolume },
+		Callback = function(v)
+			State.WindSoundVolume = math.clamp(tonumber(v) or 0.5, 0, 1)
+		end,
+	})
+
+	secSounds:Toggle({
+		Flag = "SnapSoundEnabled",
+		Title = "Snap Sound (Звук отпускания линии)",
+		Desc = "Звуковой импульс с рандомизацией высоты тона в точке отпускания объекта",
+		Value = State.SnapSoundEnabled,
+		Callback = function(v)
+			State.SnapSoundEnabled = v
 		end,
 	})
 
