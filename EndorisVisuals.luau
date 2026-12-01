@@ -379,8 +379,10 @@ local State = {
 	Grab3DStyle = "Энергетические кольца",
 	GrabSparks = false,
 	GrabTargetHighlight = false,
+	GrabWindEnabled = true,
+	GrabWindStreams = 3,
 	GrabSnapBurst = true,
-	GrabSnapStyle = "Neon Burst",
+	GrabSnapStyle = "Supernova Burst",
 
 	-- Косметика персонажа
 	CosmeticColor1 = Color3.fromRGB(145, 95, 255),
@@ -411,7 +413,7 @@ local State = {
 
 	JumpWaveEnabled = false,
 	JumpRingsEnabled = true,
-	JumpEffectStyle = "Rings",
+	JumpEffectStyle = "Quantum Leap",
 	RingColor = Color3.fromRGB(145, 95, 255),
 	RingRadius = 5.5,
 	RingThickness = 0.14,
@@ -445,6 +447,7 @@ local State = {
 	FOVValue = 85,
 	FOVSmoothness = true,
 	OptifineZoomEnabled = true,
+	OptifineZoomFOV = 30,
 	ZoomKey = Enum.KeyCode.C,
 	SpeedLinesKey = Enum.KeyCode.V,
 	SpeedLinesActive = false,
@@ -2469,6 +2472,9 @@ local ActiveGrabFX = {
 	TargetHL = nil,
 	LinksFolder = nil,
 	Links = {},
+	WindBeams = {},
+	WindParticle = nil,
+	LastWindEmitAt = 0,
 	SnapConn = nil,
 	DescConn = nil,
 	WasGrabActive = false,
@@ -2483,7 +2489,131 @@ local function spawnGrabSnapBurst(burstPos)
 	local now = tick()
 	local burstCol = State.GrabRainbow and Color3.fromHSV((now * 0.25 * State.GrabRainbowSpeed) % 1, 0.88, 1) or State.GrabColor1
 	local burstCol2 = State.GrabRainbow and Color3.fromHSV(((now * 0.25 * State.GrabRainbowSpeed) + 0.18) % 1, 0.88, 1) or State.GrabColor2
-	local style = State.GrabSnapStyle or "Neon Burst"
+	local style = State.GrabSnapStyle or "Supernova Burst"
+
+	if style == "Supernova Burst" then
+		-- 1) Ядро сверхновой (расширяющаяся сфера)
+		local core = Instance.new("Part")
+		core.Name = "_Tempo_SupernovaCore"
+		core.Shape = Enum.PartType.Ball
+		core.Material = Enum.Material.Neon
+		core.Color = burstCol
+		core.Anchored = true
+		core.CanCollide = false
+		core.CanTouch = false
+		core.CanQuery = false
+		core.Massless = true
+		core.CastShadow = false
+		core.Transparency = 0.05
+		core.Size = Vector3.new(0.55, 0.55, 0.55)
+		core.CFrame = CFrame.new(burstPos)
+		core.Parent = Workspace
+
+		TweenService:Create(core, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Size = Vector3.new(3.4, 3.4, 3.4),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(core, 0.34)
+
+		-- Хост для 3 разлетающихся Beam, взрыва искр Emit(30) и яркой вспышки PointLight
+		local host = Instance.new("Part")
+		host.Name = "_Tempo_SupernovaHost"
+		host.Anchored = true
+		host.CanCollide = false
+		host.CanTouch = false
+		host.CanQuery = false
+		host.Massless = true
+		host.CastShadow = false
+		host.Transparency = 1
+		host.Size = Vector3.new(0.2, 0.2, 0.2)
+		host.CFrame = CFrame.new(burstPos)
+		host.Parent = Workspace
+
+		-- 2) 3 случайных Beam, разлетающихся в стороны
+		local centerAtt = Instance.new("Attachment")
+		centerAtt.Name = "SupernovaCenterAtt"
+		centerAtt.Parent = host
+
+		for rayIdx = 1, 3 do
+			local theta = (rayIdx - 1) * (math.pi * 2 / 3) + (math.random() * 0.9)
+			local elev = (math.random() - 0.5) * 1.4
+			local dir = Vector3.new(math.cos(theta), elev, math.sin(theta)).Unit
+			local reach = 4.8 + math.random() * 2.8
+
+			local outAtt = Instance.new("Attachment")
+			outAtt.Name = "SupernovaOutAtt" .. rayIdx
+			outAtt.Position = dir * 0.35
+			outAtt.Parent = host
+
+			local rayBeam = Instance.new("Beam")
+			rayBeam.Name = "SupernovaRay" .. rayIdx
+			rayBeam.Attachment0 = centerAtt
+			rayBeam.Attachment1 = outAtt
+			rayBeam.Color = ColorSequence.new(burstCol, burstCol2)
+			rayBeam.LightEmission = 1
+			rayBeam.LightInfluence = 0
+			rayBeam.FaceCamera = true
+			rayBeam.Width0 = 0.42
+			rayBeam.Width1 = 0.05
+			rayBeam.CurveSize0 = (math.random() - 0.5) * 3.2
+			rayBeam.CurveSize1 = (math.random() - 0.5) * 3.2
+			rayBeam.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.05),
+				NumberSequenceKeypoint.new(1, 0.75),
+			})
+			rayBeam.Parent = host
+
+			TweenService:Create(outAtt, TweenInfo.new(0.26, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+				Position = dir * reach,
+			}):Play()
+			TweenService:Create(rayBeam, TweenInfo.new(0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Width0 = 0,
+				Width1 = 0,
+			}):Play()
+		end
+
+		-- 3) Взрыв искр Emit(30)
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Name = "_Tempo_SupernovaSparks"
+		sparks.Texture = "rbxassetid://243098098"
+		sparks.Rate = 0
+		sparks.Color = ColorSequence.new(burstCol, burstCol2)
+		sparks.LightEmission = 1
+		sparks.Lifetime = NumberRange.new(0.32, 0.68)
+		sparks.Speed = NumberRange.new(16, 34)
+		sparks.SpreadAngle = Vector2.new(180, 180)
+		sparks.Drag = 4
+		sparks.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.38),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		sparks.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		sparks.Parent = host
+
+		pcall(function()
+			sparks:Emit(30)
+		end)
+
+		-- 4) Яркая вспышка света
+		local flash = Instance.new("PointLight")
+		flash.Name = "_Tempo_SupernovaLight"
+		flash.Color = burstCol
+		flash.Brightness = 9
+		flash.Range = 24
+		flash.Shadows = false
+		flash.Parent = host
+
+		TweenService:Create(flash, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Brightness = 0,
+			Range = 4,
+		}):Play()
+
+		Debris:AddItem(host, 0.85)
+		return
+	end
 
 	if style == "Flash" then
 		local flashHost = Instance.new("Part")
@@ -2717,6 +2847,14 @@ local function clearGrabFX(restoreBeam, suppressBurst)
 			end
 		end)
 	end
+	for i = 1, #ActiveGrabFX.WindBeams do
+		safeDestroy(ActiveGrabFX.WindBeams[i])
+	end
+	ActiveGrabFX.WindBeams = {}
+	safeDestroy(ActiveGrabFX.WindParticle)
+	ActiveGrabFX.WindParticle = nil
+	ActiveGrabFX.LastWindEmitAt = 0
+
 	safeDestroy(ActiveGrabFX.Orb)
 	safeDestroy(ActiveGrabFX.Light)
 	safeDestroy(ActiveGrabFX.SparkEmitter)
@@ -2728,6 +2866,72 @@ local function clearGrabFX(restoreBeam, suppressBurst)
 	ActiveGrabFX.TargetHL = nil
 	ActiveGrabFX.LinksFolder = nil
 	ActiveGrabFX.Links = {}
+end
+
+ActiveGrabFX.SyncWindStreams = function(grabBeam)
+	for i = 1, #ActiveGrabFX.WindBeams do
+		safeDestroy(ActiveGrabFX.WindBeams[i])
+	end
+	ActiveGrabFX.WindBeams = {}
+	safeDestroy(ActiveGrabFX.WindParticle)
+	ActiveGrabFX.WindParticle = nil
+
+	if not State.GrabWindEnabled or not grabBeam or not grabBeam.Parent then
+		return
+	end
+
+	local streamCount = math.clamp(math.round(State.GrabWindStreams or 3), 2, 3)
+	local widthPresets = {
+		{ w0 = 0.16, w1 = 0.08, trans = 0.34, len = 3.0 },
+		{ w0 = 0.10, w1 = 0.19, trans = 0.46, len = 3.8 },
+		{ w0 = 0.07, w1 = 0.13, trans = 0.56, len = 4.6 },
+	}
+
+	for i = 1, streamCount do
+		local wp = widthPresets[i] or widthPresets[1]
+		local wb = Instance.new("Beam")
+		wb.Name = "WindStream" .. i
+		wb.Attachment0 = grabBeam.Attachment0
+		wb.Attachment1 = grabBeam.Attachment1
+		wb.Texture = "rbxassetid://1316045217"
+		wb.TextureMode = Enum.TextureMode.Wrap
+		wb.TextureLength = wp.len
+		wb.TextureSpeed = 2.0 + (i - 1) * 0.5
+		wb.Segments = 28
+		wb.FaceCamera = true
+		wb.LightEmission = 1
+		wb.LightInfluence = 0
+		wb.Width0 = wp.w0
+		wb.Width1 = wp.w1
+		wb.Color = ColorSequence.new(State.GrabColor1, State.GrabColor2)
+		wb.Transparency = NumberSequence.new(0.9)
+		wb.Parent = grabBeam.Parent
+		table.insert(ActiveGrabFX.WindBeams, trackInst(wb))
+	end
+
+	if grabBeam.Attachment1 then
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "_Tempo_WindSlipstreamParticles"
+		pe.Texture = "rbxassetid://243098098"
+		pe.Rate = 0
+		pe.EmissionDirection = Enum.NormalId.Back
+		pe.Color = ColorSequence.new(State.GrabColor1, State.GrabColor2)
+		pe.LightEmission = 1
+		pe.Lifetime = NumberRange.new(0.22, 0.46)
+		pe.Speed = NumberRange.new(10, 22)
+		pe.SpreadAngle = Vector2.new(28, 28)
+		pe.Drag = 3.5
+		pe.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.26),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		pe.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		pe.Parent = grabBeam.Attachment1
+		ActiveGrabFX.WindParticle = trackInst(pe)
+	end
 end
 
 local function pushServerLineGradient(c1, c2)
@@ -2773,11 +2977,11 @@ local function getHandAttachment(char)
 	return att
 end
 
-local function bindGrabPartsModel(model)
+local function bindGrabPartsModel(model, forceRebind)
 	if not model or model.Name ~= "GrabParts" then
 		return
 	end
-	if ActiveGrabFX.Model == model then
+	if ActiveGrabFX.Model == model and not forceRebind then
 		return
 	end
 	clearGrabFX(false, true)
@@ -2861,6 +3065,10 @@ local function bindGrabPartsModel(model)
 						end)
 					end
 				end
+			end
+
+			if State.GrabWindEnabled then
+				ActiveGrabFX.SyncWindStreams(grabBeam)
 			end
 		end
 
@@ -3017,7 +3225,7 @@ local function stepGrabVisuals(now)
 		ActiveGrabFX.WasGrabActive = true
 	end
 
-	if not State.GrabEnabled then
+	if not State.GrabEnabled and not State.GrabWindEnabled then
 		return
 	end
 	local model = ActiveGrabFX.Model
@@ -3043,7 +3251,9 @@ local function stepGrabVisuals(now)
 		beam = model:FindFirstChildWhichIsA("Beam", true)
 		ActiveGrabFX.Beam = beam
 	end
-	if beam and beam.Parent then
+
+	-- 1) Основной луч (только если включен GrabEnabled; физика натяжения не затрагивается)
+	if State.GrabEnabled and beam and beam.Parent then
 		pcall(function()
 			local skinTex = GRAB_SKIN_TEXTURES[State.GrabSkin]
 			if skinTex == nil then
@@ -3068,7 +3278,6 @@ local function stepGrabVisuals(now)
 			beam.LightEmission = State.GrabLightEmission
 			beam.Transparency = NumberSequence.new(State.GrabTransparency)
 
-			-- Не трогаем CurveSize0/CurveSize1, Attachment1 и Attachment0 (кроме явного режима GrabHandView)
 			if State.GrabHandView then
 				local handAtt = getHandAttachment(LocalPlayer.Character)
 				if handAtt and handAtt.Parent and beam.Attachment0 ~= handAtt then
@@ -3076,6 +3285,126 @@ local function stepGrabVisuals(now)
 				end
 			end
 		end)
+	end
+
+	-- 2) Wind Streams VFX (Потоки ветра на линии с динамической реакцией на скорость полета)
+	if State.GrabWindEnabled and beam and beam.Parent then
+		local desiredCount = math.clamp(math.round(State.GrabWindStreams or 3), 2, 3)
+		if #ActiveGrabFX.WindBeams ~= desiredCount then
+			ActiveGrabFX.SyncWindStreams(beam)
+		end
+
+		local playerVel = Vector3.zero
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			pcall(function()
+				playerVel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
+			end)
+		end
+
+		local objVel = Vector3.zero
+		if ActiveGrabFX.GrabPart and ActiveGrabFX.GrabPart.Parent then
+			pcall(function()
+				objVel = ActiveGrabFX.GrabPart.AssemblyLinearVelocity or ActiveGrabFX.GrabPart.Velocity or Vector3.zero
+			end)
+		end
+
+		local dominantVel = (objVel.Magnitude > playerVel.Magnitude) and objVel or playerVel
+		local speed = dominantVel.Magnitude
+		local baseAlphas = { 0.34, 0.46, 0.56 }
+
+		for i, wb in ipairs(ActiveGrabFX.WindBeams) do
+			if wb and wb.Parent then
+				pcall(function()
+					if wb.Attachment0 ~= beam.Attachment0 then
+						wb.Attachment0 = beam.Attachment0
+					end
+					if wb.Attachment1 ~= beam.Attachment1 then
+						wb.Attachment1 = beam.Attachment1
+					end
+
+					local phase = (i - 1) * 2.094
+					local baseAlpha = baseAlphas[i] or 0.45
+
+					if speed < 10 then
+						-- Низкая скорость (< 10): потоки почти исчезают (Transparency = 0.9)
+						local idleCurve = math.sin(now * 2.4 + phase) * 0.25
+						wb.TextureSpeed = 1.6 + (i - 1) * 0.35
+						wb.CurveSize0 = idleCurve
+						wb.CurveSize1 = -idleCurve
+						wb.Color = ColorSequence.new(c1, c2)
+						wb.Transparency = NumberSequence.new(0.9)
+					elseif speed > 40 then
+						-- Высокая скорость (> 40): ускорение потоков, изгиб назад (сопротивление воздуха), яркий цвет
+						local surge = math.clamp((speed - 40) / 55, 0, 1)
+						local dragBend = 1.65 + surge * 2.75
+						local flutter = math.sin(now * 12 + phase) * (0.65 + surge * 0.85)
+						local brightWind = c2:Lerp(Color3.new(1, 1, 1), 0.28 + surge * 0.22)
+						wb.TextureSpeed = 7.5 + surge * 9.0 + (i - 1) * 1.1
+						wb.CurveSize0 = -dragBend + flutter
+						wb.CurveSize1 = -dragBend - flutter
+						wb.Color = ColorSequence.new(c2, brightWind)
+						wb.Transparency = NumberSequence.new(math.lerp(baseAlpha, 0.14, surge))
+					else
+						-- Плавный переход (10..40)
+						local alpha = (speed - 10) / 30
+						local swirl = math.sin(now * 5.5 + phase) * math.lerp(0.3, 1.25, alpha)
+						wb.TextureSpeed = math.lerp(1.8, 6.2, alpha) + (i - 1) * 0.6
+						wb.CurveSize0 = swirl
+						wb.CurveSize1 = -swirl
+						wb.Color = ColorSequence.new(c1, c1:Lerp(c2, alpha))
+						wb.Transparency = NumberSequence.new(math.lerp(0.9, baseAlpha, alpha))
+					end
+				end)
+			end
+		end
+
+		-- Искры ветра на Attachment1 со стороны объекта
+		if beam.Attachment1 then
+			if not ActiveGrabFX.WindParticle or not ActiveGrabFX.WindParticle.Parent then
+				ActiveGrabFX.SyncWindStreams(beam)
+			elseif ActiveGrabFX.WindParticle.Parent ~= beam.Attachment1 then
+				pcall(function()
+					ActiveGrabFX.WindParticle.Parent = beam.Attachment1
+				end)
+			end
+
+			local wp = ActiveGrabFX.WindParticle
+			if wp and wp.Parent then
+				wp.Rate = 0
+				if speed > 40 then
+					pcall(function()
+						local dx, dy, dz = -dominantVel.X, -dominantVel.Y, -dominantVel.Z
+						if math.abs(dy) >= math.abs(dx) and math.abs(dy) >= math.abs(dz) then
+							wp.EmissionDirection = (dy >= 0) and Enum.NormalId.Top or Enum.NormalId.Bottom
+						elseif math.abs(dx) >= math.abs(dz) then
+							wp.EmissionDirection = (dx >= 0) and Enum.NormalId.Right or Enum.NormalId.Left
+						else
+							wp.EmissionDirection = (dz >= 0) and Enum.NormalId.Back or Enum.NormalId.Front
+						end
+						local brightSpark = c2:Lerp(Color3.new(1, 1, 1), 0.35)
+						wp.Color = ColorSequence.new(c2, brightSpark)
+						if now - (ActiveGrabFX.LastWindEmitAt or 0) >= 0.055 then
+							ActiveGrabFX.LastWindEmitAt = now
+							local emitCount = math.clamp(math.floor(2 + ((speed - 40) / 20)), 2, 6)
+							wp:Emit(emitCount)
+						end
+					end)
+				end
+			end
+		end
+	elseif #ActiveGrabFX.WindBeams > 0 or ActiveGrabFX.WindParticle then
+		for i = 1, #ActiveGrabFX.WindBeams do
+			safeDestroy(ActiveGrabFX.WindBeams[i])
+		end
+		ActiveGrabFX.WindBeams = {}
+		safeDestroy(ActiveGrabFX.WindParticle)
+		ActiveGrabFX.WindParticle = nil
+	end
+
+	if not State.GrabEnabled then
+		return
 	end
 
 	local gp = ActiveGrabFX.GrabPart
@@ -3500,7 +3829,13 @@ local function spawnJumpRing(position, isLanding)
 	if not State.JumpRingsEnabled then
 		return
 	end
-	local style = State.JumpEffectStyle or "Rings"
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChild("Humanoid")
+	if hum and hum.Sit == true then
+		return
+	end
+
+	local style = State.JumpEffectStyle or "Quantum Leap"
 	if style == "None" then
 		return
 	end
@@ -3523,6 +3858,99 @@ local function spawnJumpRing(position, isLanding)
 	local thick = math.clamp(State.RingThickness, 0.02, 0.6)
 	local radius = math.clamp(State.RingRadius, 1.0, 20.0)
 	local groundPos = position - Vector3.new(0, 2.55, 0)
+
+	if style == "Quantum Leap" then
+		-- 1) Два кольца разного размера: первое быстрое, второе с задержкой
+		local ringSpecs = {
+			{ delay = 0, duration = 0.28, startDiam = 0.65, endDiam = radius * 1.25, thickMul = 1.15, startTrans = 0.04, color = col },
+			{ delay = -0.09, duration = 0.44, startDiam = 0.35, endDiam = radius * 0.72, thickMul = 0.8, startTrans = 0.18, color = col2 },
+		}
+		for idx, spec in ipairs(ringSpecs) do
+			local qRing = Instance.new("Part")
+			qRing.Name = "_Tempo_QuantumRing" .. idx
+			qRing.Shape = Enum.PartType.Cylinder
+			qRing.Anchored = true
+			qRing.CanCollide = false
+			qRing.CanTouch = false
+			qRing.CanQuery = false
+			qRing.Massless = true
+			qRing.CastShadow = false
+			qRing.Material = Enum.Material.Neon
+			qRing.Color = spec.color
+			qRing.Transparency = (spec.delay < 0) and 1 or spec.startTrans
+			local stThick = thick * spec.thickMul
+			qRing.Size = Vector3.new(stThick, spec.startDiam, spec.startDiam)
+			qRing.CFrame = CFrame.new(groundPos) * CFrame.Angles(0, 0, math.rad(90))
+			qRing.Parent = Workspace
+
+			table.insert(CosmeticObjects.ActiveJumpRings, {
+				Part = qRing,
+				Elapsed = spec.delay,
+				Duration = spec.duration,
+				StartRadius = spec.startDiam,
+				EndRadius = spec.endDiam,
+				StartThick = stThick,
+				EndThick = math.max(0.02, stThick * 0.3),
+				StartTrans = spec.startTrans,
+			})
+		end
+
+		-- 2) Выброс искр вверх Emit(15) + 3) Вспышка PointLight
+		local qHost = Instance.new("Part")
+		qHost.Name = "_Tempo_QuantumLeapHost"
+		qHost.Anchored = true
+		qHost.CanCollide = false
+		qHost.CanTouch = false
+		qHost.CanQuery = false
+		qHost.Massless = true
+		qHost.CastShadow = false
+		qHost.Transparency = 1
+		qHost.Size = Vector3.new(0.6, 0.2, 0.6)
+		qHost.CFrame = CFrame.new(groundPos)
+		qHost.Parent = Workspace
+
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Name = "_Tempo_QuantumLeapSparks"
+		sparks.Texture = "rbxassetid://243098098"
+		sparks.Rate = 0
+		sparks.Color = ColorSequence.new(col, col2)
+		sparks.LightEmission = 1
+		sparks.EmissionDirection = Enum.NormalId.Top
+		sparks.SpreadAngle = Vector2.new(34, 34)
+		sparks.Speed = NumberRange.new(14, 26)
+		sparks.Acceleration = Vector3.new(0, -28, 0)
+		sparks.Drag = 2.5
+		sparks.Lifetime = NumberRange.new(0.28, 0.56)
+		sparks.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.32),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		sparks.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		sparks.Parent = qHost
+
+		pcall(function()
+			sparks:Emit(15)
+		end)
+
+		local flash = Instance.new("PointLight")
+		flash.Name = "_Tempo_QuantumLeapLight"
+		flash.Color = col
+		flash.Brightness = 5.5
+		flash.Range = 16
+		flash.Shadows = false
+		flash.Parent = qHost
+
+		TweenService:Create(flash, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Brightness = 0,
+			Range = 4,
+		}):Play()
+
+		Debris:AddItem(qHost, 0.75)
+		return
+	end
 
 	if style == "Dust" then
 		local dustHost = Instance.new("Part")
@@ -4687,12 +5115,37 @@ end
 
 createSpeedLinesUI()
 
+local SavedZoomMinDist = nil
+local SavedZoomMaxDist = nil
+
+local function restoreLockedCameraZoomDist()
+	if SavedZoomMinDist ~= nil then
+		pcall(function()
+			LocalPlayer.CameraMinZoomDistance = SavedZoomMinDist
+			LocalPlayer.CameraMaxZoomDistance = State.UnlockZoom and State.MaxZoom or SavedZoomMaxDist
+		end)
+		SavedZoomMinDist = nil
+		SavedZoomMaxDist = nil
+	end
+end
+
 local function handleCameraAndSpeedInputBegan(input, gameProcessedEvent)
 	if gameProcessedEvent then
 		return
 	end
 	if State.OptifineZoomEnabled and input.KeyCode == State.ZoomKey then
 		IsOptifineZooming = true
+		State.OptifineZoomFOV = math.clamp(State.OptifineZoomFOV or 30, 10, 60)
+		pcall(function()
+			local cam = Workspace.CurrentCamera
+			if cam and cam.Focus and SavedZoomMinDist == nil then
+				SavedZoomMinDist = LocalPlayer.CameraMinZoomDistance
+				SavedZoomMaxDist = LocalPlayer.CameraMaxZoomDistance
+				local dist = math.clamp((cam.CFrame.Position - cam.Focus.Position).Magnitude, 0.5, 400)
+				LocalPlayer.CameraMinZoomDistance = dist
+				LocalPlayer.CameraMaxZoomDistance = dist
+			end
+		end)
 	end
 	if input.KeyCode == State.SpeedLinesKey then
 		State.SpeedLinesActive = not State.SpeedLinesActive
@@ -4720,6 +5173,32 @@ if UserInputService.InputEnded then
 	trackConn(UserInputService.InputEnded:Connect(function(input)
 		if input.KeyCode == State.ZoomKey then
 			IsOptifineZooming = false
+			restoreLockedCameraZoomDist()
+		end
+	end))
+end
+
+if UserInputService.InputChanged then
+	trackConn(UserInputService.InputChanged:Connect(function(input)
+		if not State.OptifineZoomEnabled then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseWheel then
+			local keyDown = IsOptifineZooming
+			if UserInputService.IsKeyDown then
+				local okK, held = pcall(function()
+					return UserInputService:IsKeyDown(State.ZoomKey)
+				end)
+				if okK then
+					keyDown = held == true
+				end
+			end
+			if keyDown then
+				local wheelDelta = (input.Position and input.Position.Z) or 0
+				if wheelDelta ~= 0 then
+					State.OptifineZoomFOV = math.clamp((State.OptifineZoomFOV or 30) - wheelDelta * 5, 10, 60)
+				end
+			end
 		end
 	end))
 end
@@ -4982,46 +5461,9 @@ local function isZoomKeyHeld()
 	return IsOptifineZooming
 end
 
-local ActiveFOVTween = nil
-local LastTargetFOV = nil
-local LastBoundCamera = nil
+local WasOptifineZoomActive = false
 
-local function tweenCameraFOV(cam, targetFOV, duration)
-	if not cam then
-		return
-	end
-	if LastBoundCamera ~= cam then
-		LastBoundCamera = cam
-		LastTargetFOV = nil
-	end
-	if LastTargetFOV ~= nil and math.abs(LastTargetFOV - targetFOV) <= 0.15 then
-		return
-	end
-	LastTargetFOV = targetFOV
-	CurrentSmoothFOV = targetFOV
-
-	if ActiveFOVTween then
-		pcall(function()
-			ActiveFOVTween:Cancel()
-		end)
-		ActiveFOVTween = nil
-	end
-
-	if not State.FOVSmoothness or (duration or 0) <= 0 then
-		cam.FieldOfView = targetFOV
-		return
-	end
-
-	local tw = TweenService:Create(
-		cam,
-		TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
-		{ FieldOfView = targetFOV }
-	)
-	ActiveFOVTween = tw
-	tw:Play()
-end
-
-local function stepFOVBreathing(cam, Humanoid, RootPart, currentSpeed)
+local function stepOptifineAndCameraFOV(cam, dt, isSeatedOrFlying, currentSpeed)
 	if not cam then
 		return
 	end
@@ -5030,53 +5472,79 @@ local function stepFOVBreathing(cam, Humanoid, RootPart, currentSpeed)
 	local baseFOV = State.CustomFOV and State.FOVValue or OriginalCamera.FieldOfView
 
 	if zoomingNow then
-		tweenCameraFOV(cam, 30, 0.18)
+		WasOptifineZoomActive = true
+		local targetZoomFOV = math.clamp(State.OptifineZoomFOV or 30, 10, 60)
+		local alpha = State.FOVSmoothness and math.clamp(dt * 12, 0, 1) or 1
+		cam.FieldOfView = math.lerp(cam.FieldOfView, targetZoomFOV, alpha)
+		CurrentSmoothFOV = cam.FieldOfView
 		return
 	end
 
-	local rootVelMag = currentSpeed or 0
-	if RootPart then
-		pcall(function()
-			rootVelMag = RootPart.Velocity.Magnitude
-		end)
+	if SavedZoomMinDist ~= nil then
+		restoreLockedCameraZoomDist()
 	end
 
-	-- Защита от смещения камеры при сидении или полёте на паллете
-	if (Humanoid and Humanoid.SeatPart ~= nil) or (rootVelMag > 30) then
-		if LastTargetFOV ~= nil and math.abs(LastTargetFOV - baseFOV) > 0.15 then
-			tweenCameraFOV(cam, baseFOV, 0.2)
+	-- При сидении на паллете / быстром полете плавно завершаем выход из зума и больше не трогаем FOV
+	if isSeatedOrFlying then
+		if WasOptifineZoomActive then
+			if math.abs(cam.FieldOfView - baseFOV) > 0.05 then
+				cam.FieldOfView = math.lerp(cam.FieldOfView, baseFOV, math.clamp(dt * 10, 0, 1))
+			else
+				cam.FieldOfView = baseFOV
+				WasOptifineZoomActive = false
+			end
+			CurrentSmoothFOV = cam.FieldOfView
 		end
 		return
 	end
 
-	if State.SpeedLinesActive and State.SpeedFOVEnabled and rootVelMag > State.SpeedThreshold then
-		tweenCameraFOV(cam, OriginalCamera.FieldOfView + 12, 0.24)
-	elseif State.CustomFOV or (LastTargetFOV ~= nil and math.abs(LastTargetFOV - baseFOV) > 0.15) then
-		tweenCameraFOV(cam, baseFOV, 0.22)
+	WasOptifineZoomActive = false
+	local desiredFOV = baseFOV
+	if State.SpeedLinesActive and State.SpeedFOVEnabled and (currentSpeed or 0) > State.SpeedThreshold then
+		desiredFOV = OriginalCamera.FieldOfView + 12
+	end
+
+	if math.abs(cam.FieldOfView - desiredFOV) > 0.05 then
+		local alpha = State.FOVSmoothness and math.clamp(dt * 10, 0, 1) or 1
+		cam.FieldOfView = math.lerp(cam.FieldOfView, desiredFOV, alpha)
+		if math.abs(cam.FieldOfView - desiredFOV) <= 0.05 then
+			cam.FieldOfView = desiredFOV
+		end
+		CurrentSmoothFOV = cam.FieldOfView
 	end
 end
 
 local function updateCameraAndVisuals(dt)
-	local char = LocalPlayer.Character
-	if char then
-		local hum = char:FindFirstChild("Humanoid")
-		if hum and hum.Sit == true then
-			if SpeedLinesUI and SpeedLinesUI.ImageTransparency < 1 then
-				SpeedLinesUI.ImageTransparency = 1
-			end
-			return
-		end
-		local hrp = char:FindFirstChild("HumanoidRootPart")
-		if hrp and (hrp.AssemblyLinearVelocity or hrp.Velocity).Magnitude > 30 then
-			if SpeedLinesUI and SpeedLinesUI.ImageTransparency < 1 then
-				SpeedLinesUI.ImageTransparency = 1
-			end
-			return
-		end
-	end
-
 	local now = tick()
 	local cam = Workspace.CurrentCamera
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChild("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local currentSpeed = 0
+	if hrp then
+		pcall(function()
+			local vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
+			currentSpeed = vel.Magnitude
+		end)
+	end
+
+	local isSeatedOrFlying = (hum ~= nil and hum.Sit == true) or (currentSpeed > 30)
+
+	-- Плавный Optifine Zoom (C + MouseWheel 10..60) и безопасное возвращение FOV
+	if cam then
+		stepOptifineAndCameraFOV(cam, dt, isSeatedOrFlying, currentSpeed)
+	end
+
+	-- Анимация кастомного луча и потоков ветра Wind Streams (реагирует на полет > 40 без спавна новых частей)
+	stepGrabVisuals(now)
+
+	-- При полете на паллете (Seated / скорость > 30) полностью отключаем тяжелые эффекты и Instance.new
+	if isSeatedOrFlying then
+		if SpeedLinesUI and SpeedLinesUI.ImageTransparency < 1 then
+			SpeedLinesUI.ImageTransparency = 1
+		end
+		return
+	end
 
 	-- 1) Следование LowCloudBox за камерой (резервный плавный апдейт на каждый кадр)
 	if LowCloudBox and LowCloudBox.Parent and cam then
@@ -5187,19 +5655,8 @@ local function updateCameraAndVisuals(dt)
 		updateOceanVisuals(Color3.fromHSV((now * 0.14) % 1, 0.78, 1))
 	end
 
-	-- 3) Камера: Speed Lines + безопасный FOV через TweenService (без мутаций Camera.CFrame в RenderStepped)
+	-- 3) Камера: Speed Lines, MaxZoom, Motion Blur и Real First Person
 	if cam then
-		local currentSpeed = 0
-		local char = LocalPlayer.Character
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		if hrp then
-			pcall(function()
-				local vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
-				currentSpeed = vel.Magnitude
-			end)
-		end
-
 		local speedLinesTriggered = State.SpeedLinesActive and (currentSpeed > State.SpeedThreshold)
 		local slImage = SpeedLinesUI or createSpeedLinesUI()
 		local lerpAlpha5 = math.clamp(dt * 5, 0, 1)
@@ -5212,9 +5669,7 @@ local function updateCameraAndVisuals(dt)
 			end
 		end
 
-		stepFOVBreathing(cam, hum, hrp, currentSpeed)
-
-		if State.UnlockZoom and LocalPlayer.CameraMaxZoomDistance ~= State.MaxZoom then
+		if State.UnlockZoom and SavedZoomMinDist == nil and LocalPlayer.CameraMaxZoomDistance ~= State.MaxZoom then
 			LocalPlayer.CameraMaxZoomDistance = State.MaxZoom
 		end
 
@@ -5248,7 +5703,6 @@ local function updateCameraAndVisuals(dt)
 		end
 	end
 
-	stepGrabVisuals(now)
 	stepCosmetics(now)
 	stepCrosshair(now, dt)
 end
@@ -8245,6 +8699,7 @@ local function resetAllVisuals()
 	restorePartCache(NeonAccentParts)
 
 	State.GrabEnabled = false
+	State.GrabWindEnabled = false
 	State.GrabTargetHighlight = false
 	State.GrabSnapBurst = false
 	clearGrabFX(true, true)
@@ -8691,9 +9146,9 @@ end)()
 		end,
 	})
 
-	-- 2. Weather & Time
+	-- 2. Weather
 	local secWeatherTime = T:Section({
-		Title = "Weather & Time",
+		Title = "Weather",
 		Icon = "lucide:cloud-snow",
 		Box = true,
 		BoxBorder = true,
@@ -9738,105 +10193,6 @@ end)()
 		end,
 	})
 
-	secCharCosmetics:Toggle({
-		Flag = "TrailsEnabled",
-		Title = "Неоновые шлейфы при движении (Trails)",
-		Value = false,
-		Callback = function(v)
-			State.TrailsEnabled = v
-			rebuildCosmetics()
-		end,
-	})
-
-	secCharCosmetics:Slider({
-		Flag = "TrailLifetime",
-		Title = "Длина шлейфа",
-		Step = 0.05,
-		Value = { Min = 0.15, Max = 2.0, Default = 0.65 },
-		Callback = function(v)
-			State.TrailLifetime = tonumber(v) or 0.65
-			if State.TrailsEnabled then
-				rebuildCosmetics()
-			end
-		end,
-	})
-
-	secCharCosmetics:Toggle({
-		Flag = "JumpRingsEnabled",
-		Title = "Эффект прыжка и приземления (Jump Effects)",
-		Desc = "Срабатывает и при прыжке, и при приземлении персонажа",
-		Value = true,
-		Callback = function(v)
-			State.JumpRingsEnabled = v
-		end,
-	})
-
-	secCharCosmetics:Dropdown({
-		Flag = "JumpEffectStyle",
-		Title = "Стиль эффекта прыжка (Jump Effect Style)",
-		Values = { "Rings", "Shockwave", "Dust", "None" },
-		Value = State.JumpEffectStyle,
-		Callback = function(v)
-			State.JumpEffectStyle = v
-		end,
-	})
-
-	addColorpicker(secCharCosmetics, {
-		Flag = "RingColor",
-		Title = "Цвет колец прыжка (Ring Color)",
-		Default = State.RingColor,
-		Callback = function(c)
-			State.RingColor = c
-		end,
-	})
-
-	secCharCosmetics:Slider({
-		Flag = "RingRadius",
-		Title = "Радиус колец прыжка (Ring Radius)",
-		Step = 0.5,
-		Value = { Min = 2.0, Max = 12.0, Default = 5.5 },
-		Callback = function(v)
-			State.RingRadius = tonumber(v) or 5.5
-		end,
-	})
-
-	secCharCosmetics:Slider({
-		Flag = "RingThickness",
-		Title = "Толщина колец прыжка (Ring Thickness)",
-		Step = 0.02,
-		Value = { Min = 0.04, Max = 0.45, Default = 0.14 },
-		Callback = function(v)
-			State.RingThickness = tonumber(v) or 0.14
-		end,
-	})
-
-	secCharCosmetics:Toggle({
-		Flag = "GhostTrailEnabled",
-		Title = "Призрачный ForceField-шлейф при беге (Ghost Trail)",
-		Desc = "Плавный силуэт за персонажем при скорости > 15",
-		Value = false,
-		Callback = function(v)
-			State.GhostTrailEnabled = v
-		end,
-	})
-
-	secCharCosmetics:Toggle({
-		Flag = "JumpWaveEnabled",
-		Title = "Крупная ударная волна при прыжке",
-		Value = false,
-		Callback = function(v)
-			State.JumpWaveEnabled = v
-		end,
-	})
-
-	secCharCosmetics:Toggle({
-		Flag = "FootstepRipples",
-		Title = "Неоновые круги под ногами при ходьбе",
-		Value = false,
-		Callback = function(v)
-			State.FootstepRipples = v
-		end,
-	})
 	secCharCosmetics:Divider()
 
 	secCharCosmetics:Toggle({
@@ -9871,7 +10227,262 @@ end)()
 		end,
 	})
 
-	-- 2. Player ESP
+	-- 2. Movement VFX
+	local secMovementVFX = T:Section({
+		Title = "Movement VFX",
+		Icon = "lucide:wind",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secMovementVFX:Toggle({
+		Flag = "JumpRingsEnabled",
+		Title = "Эффект прыжка и приземления (Jump Effects)",
+		Desc = "Многослойный VFX при каждом прыжке и касании земли",
+		Value = true,
+		Callback = function(v)
+			State.JumpRingsEnabled = v
+		end,
+	})
+
+	secMovementVFX:Dropdown({
+		Flag = "JumpEffectStyle",
+		Title = "Стиль эффекта прыжка (Jump Effect Style)",
+		Values = { "Quantum Leap", "Rings", "Shockwave", "Dust", "None" },
+		Value = State.JumpEffectStyle,
+		Callback = function(v)
+			State.JumpEffectStyle = v
+		end,
+	})
+
+	addColorpicker(secMovementVFX, {
+		Flag = "RingColor",
+		Title = "Цвет колец прыжка (Ring Color)",
+		Default = State.RingColor,
+		Callback = function(c)
+			State.RingColor = c
+		end,
+	})
+
+	secMovementVFX:Slider({
+		Flag = "RingRadius",
+		Title = "Радиус колец прыжка (Ring Radius)",
+		Step = 0.5,
+		Value = { Min = 2.0, Max = 12.0, Default = 5.5 },
+		Callback = function(v)
+			State.RingRadius = tonumber(v) or 5.5
+		end,
+	})
+
+	secMovementVFX:Slider({
+		Flag = "RingThickness",
+		Title = "Толщина колец прыжка (Ring Thickness)",
+		Step = 0.02,
+		Value = { Min = 0.04, Max = 0.45, Default = 0.14 },
+		Callback = function(v)
+			State.RingThickness = tonumber(v) or 0.14
+		end,
+	})
+
+	secMovementVFX:Divider()
+
+	secMovementVFX:Toggle({
+		Flag = "TrailsEnabled",
+		Title = "Неоновые шлейфы при движении (Trails)",
+		Value = false,
+		Callback = function(v)
+			State.TrailsEnabled = v
+			rebuildCosmetics()
+		end,
+	})
+
+	secMovementVFX:Slider({
+		Flag = "TrailLifetime",
+		Title = "Длина шлейфа",
+		Step = 0.05,
+		Value = { Min = 0.15, Max = 2.0, Default = 0.65 },
+		Callback = function(v)
+			State.TrailLifetime = tonumber(v) or 0.65
+			if State.TrailsEnabled then
+				rebuildCosmetics()
+			end
+		end,
+	})
+
+	secMovementVFX:Toggle({
+		Flag = "GhostTrailEnabled",
+		Title = "Призрачный ForceField-шлейф при беге (Ghost Trail)",
+		Desc = "Плавный силуэт за персонажем при скорости > 20",
+		Value = false,
+		Callback = function(v)
+			State.GhostTrailEnabled = v
+		end,
+	})
+
+	secMovementVFX:Toggle({
+		Flag = "JumpWaveEnabled",
+		Title = "Крупная ударная волна при прыжке",
+		Value = false,
+		Callback = function(v)
+			State.JumpWaveEnabled = v
+		end,
+	})
+
+	secMovementVFX:Toggle({
+		Flag = "FootstepRipples",
+		Title = "Неоновые круги под ногами при ходьбе",
+		Value = false,
+		Callback = function(v)
+			State.FootstepRipples = v
+		end,
+	})
+
+	-- 3. Grab VFX
+	local secGrabVFX = T:Section({
+		Title = "Grab VFX",
+		Icon = "lucide:sparkles",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	secGrabVFX:Toggle({
+		Flag = "GrabWindEnabled",
+		Title = "Потоки ветра на линии захвата (Wind Streams VFX)",
+		Desc = "Динамические струи воздуха вокруг луча, реагирующие на скорость полета (> 40)",
+		Value = State.GrabWindEnabled,
+		Callback = function(v)
+			State.GrabWindEnabled = v
+			if Workspace:FindFirstChild("GrabParts") then
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"), true)
+			else
+				stepGrabVisuals(tick())
+			end
+		end,
+	})
+
+	secGrabVFX:Slider({
+		Flag = "GrabWindStreams",
+		Title = "Количество потоков ветра (Wind Streams)",
+		Step = 1,
+		Value = { Min = 2, Max = 3, Default = State.GrabWindStreams },
+		Callback = function(v)
+			State.GrabWindStreams = math.clamp(math.round(tonumber(v) or 3), 2, 3)
+			if ActiveGrabFX.Beam and ActiveGrabFX.Beam.Parent then
+				ActiveGrabFX.SyncWindStreams(ActiveGrabFX.Beam)
+			end
+		end,
+	})
+
+	secGrabVFX:Divider()
+
+	secGrabVFX:Toggle({
+		Flag = "GrabSnapBurst",
+		Title = "Эффект при отпускании линии (Grab Snap Burst)",
+		Desc = "Многослойный взрыв в точке отпускания или броска предмета",
+		Value = true,
+		Callback = function(v)
+			State.GrabSnapBurst = v
+		end,
+	})
+
+	secGrabVFX:Dropdown({
+		Flag = "GrabSnapStyle",
+		Title = "Стиль отпускания линии (Grab Snap Style)",
+		Values = { "Supernova Burst", "Neon Burst", "Shockwave", "Implosion", "Flash" },
+		Value = State.GrabSnapStyle,
+		Callback = function(v)
+			State.GrabSnapStyle = v
+		end,
+	})
+
+	secGrabVFX:Divider()
+
+	secGrabVFX:Toggle({
+		Flag = "GrabOrb",
+		Title = "Пульсирующая сфера в точке захвата (Grab Orb)",
+		Value = false,
+		Callback = function(v)
+			State.GrabOrb = v
+			if Workspace:FindFirstChild("GrabParts") then
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"), true)
+			end
+		end,
+	})
+
+	secGrabVFX:Slider({
+		Flag = "GrabOrbSize",
+		Title = "Размер сферы захвата",
+		Step = 0.1,
+		Value = { Min = 0.4, Max = 3.0, Default = 1.1 },
+		Callback = function(v)
+			State.GrabOrbSize = tonumber(v) or 1.1
+		end,
+	})
+
+	secGrabVFX:Toggle({
+		Flag = "GrabPointLight",
+		Title = "Динамическое освещение вокруг сферы",
+		Value = true,
+		Callback = function(v)
+			State.GrabPointLight = v
+		end,
+	})
+
+	secGrabVFX:Toggle({
+		Flag = "GrabSparks",
+		Title = "Искры в точке захвата",
+		Value = false,
+		Callback = function(v)
+			State.GrabSparks = v
+			if Workspace:FindFirstChild("GrabParts") then
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"), true)
+			end
+		end,
+	})
+
+	secGrabVFX:Toggle({
+		Flag = "Grab3DEffect",
+		Title = "3D-геометрия вдоль луча захвата",
+		Value = false,
+		Callback = function(v)
+			State.Grab3DEffect = v
+			if Workspace:FindFirstChild("GrabParts") then
+				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"), true)
+			end
+		end,
+	})
+
+	secGrabVFX:Dropdown({
+		Flag = "Grab3DStyle",
+		Title = "Стиль 3D-эффекта луча",
+		Values = {
+			"Энергетические кольца",
+			"Цепь (3D Chain)",
+			"Двойная спираль (DNA Helix)",
+		},
+		Value = "Энергетические кольца",
+		Callback = function(v)
+			State.Grab3DStyle = v
+		end,
+	})
+
+	secGrabVFX:Toggle({
+		Flag = "GrabTargetHighlight",
+		Title = "Неоновая обводка схваченного объекта / игрока",
+		Desc = "Подсвечивает цель, которую вы удерживаете лучом в FTAP",
+		Value = false,
+		Callback = function(v)
+			State.GrabTargetHighlight = v
+			if not v and ActiveGrabFX.TargetHL then
+				safeDestroy(ActiveGrabFX.TargetHL)
+				ActiveGrabFX.TargetHL = nil
+			end
+		end,
+	})
+
+	-- 4. Player ESP
 	local secPlayerESP = T:Section({
 		Title = "Player ESP",
 		Icon = "lucide:users",
@@ -10202,110 +10813,6 @@ end)()
 		Value = "Стандартный",
 		Callback = function(v)
 			State.GrabSoundMode = v
-		end,
-	})
-	secGrabBeam:Divider()
-
-	secGrabBeam:Toggle({
-		Flag = "GrabSnapBurst",
-		Title = "Вспышка и искры при броске (Grab Snap Burst)",
-		Desc = "Визуальный эффект в точке отпускания или броска предмета",
-		Value = true,
-		Callback = function(v)
-			State.GrabSnapBurst = v
-		end,
-	})
-
-	secGrabBeam:Dropdown({
-		Flag = "GrabSnapStyle",
-		Title = "Стиль эффекта отпускания (Grab Snap Style)",
-		Values = { "Neon Burst", "Shockwave", "Implosion", "Flash" },
-		Value = State.GrabSnapStyle,
-		Callback = function(v)
-			State.GrabSnapStyle = v
-		end,
-	})
-
-	secGrabBeam:Toggle({
-		Flag = "GrabOrb",
-		Title = "Пульсирующая сфера в точке захвата (Grab Orb)",
-		Value = false,
-		Callback = function(v)
-			State.GrabOrb = v
-			if Workspace:FindFirstChild("GrabParts") then
-				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
-			end
-		end,
-	})
-
-	secGrabBeam:Slider({
-		Flag = "GrabOrbSize",
-		Title = "Размер сферы захвата",
-		Step = 0.1,
-		Value = { Min = 0.4, Max = 3.0, Default = 1.1 },
-		Callback = function(v)
-			State.GrabOrbSize = tonumber(v) or 1.1
-		end,
-	})
-
-	secGrabBeam:Toggle({
-		Flag = "GrabPointLight",
-		Title = "Динамическое освещение вокруг сферы",
-		Value = true,
-		Callback = function(v)
-			State.GrabPointLight = v
-		end,
-	})
-
-	secGrabBeam:Toggle({
-		Flag = "GrabSparks",
-		Title = "Искры в точке захвата",
-		Value = false,
-		Callback = function(v)
-			State.GrabSparks = v
-			if Workspace:FindFirstChild("GrabParts") then
-				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
-			end
-		end,
-	})
-
-	secGrabBeam:Toggle({
-		Flag = "Grab3DEffect",
-		Title = "3D-геометрия вдоль луча захвата",
-		Value = false,
-		Callback = function(v)
-			State.Grab3DEffect = v
-			if Workspace:FindFirstChild("GrabParts") then
-				bindGrabPartsModel(Workspace:FindFirstChild("GrabParts"))
-			end
-		end,
-	})
-
-	secGrabBeam:Dropdown({
-		Flag = "Grab3DStyle",
-		Title = "Стиль 3D-эффекта луча",
-		Values = {
-			"Энергетические кольца",
-			"Цепь (3D Chain)",
-			"Двойная спираль (DNA Helix)",
-		},
-		Value = "Энергетические кольца",
-		Callback = function(v)
-			State.Grab3DStyle = v
-		end,
-	})
-
-	secGrabBeam:Toggle({
-		Flag = "GrabTargetHighlight",
-		Title = "Неоновая обводка схваченного объекта / игрока",
-		Desc = "Подсвечивает цель, которую вы удерживаете лучом в FTAP",
-		Value = false,
-		Callback = function(v)
-			State.GrabTargetHighlight = v
-			if not v and ActiveGrabFX.TargetHL then
-				safeDestroy(ActiveGrabFX.TargetHL)
-				ActiveGrabFX.TargetHL = nil
-			end
 		end,
 	})
 
@@ -10791,13 +11298,14 @@ end)()
 
 	secCam:Toggle({
 		Flag = "OptifineZoomEnabled",
-		Title = "Плавный бинокль-зум (Optifine Zoom → 30 FOV)",
-		Desc = "Зажмите клавишу зума (по умолчанию C) для мягкого приближения",
+		Title = "Optifine Zoom (Клавиша C + Колесико 10..60 FOV)",
+		Desc = "Зажмите C и крутите колесико мыши для плавной смены FOV от 10 до 60",
 		Value = true,
 		Callback = function(v)
 			State.OptifineZoomEnabled = v
 			if not v then
 				IsOptifineZooming = false
+				restoreLockedCameraZoomDist()
 			end
 		end,
 	})
