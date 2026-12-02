@@ -683,7 +683,81 @@ local SKYBOX_CATALOG = {
 		Sun = "rbxasset://sky/sun.jpg",
 		Moon = "rbxasset://sky/moon.jpg",
 	},
+	["Blossom"] = {
+		Bk = "rbxassetid://271042516",
+		Dn = "rbxassetid://271077243",
+		Ft = "rbxassetid://271042556",
+		Lf = "rbxassetid://271042310",
+		Rt = "rbxassetid://271042467",
+		Up = "rbxassetid://271077958",
+		Sun = "rbxasset://sky/sun.jpg",
+		Moon = "rbxasset://sky/moon.jpg",
+	},
+	["Arctic"] = {
+		Bk = "rbxassetid://225469390",
+		Dn = "rbxassetid://225469395",
+		Ft = "rbxassetid://225469403",
+		Lf = "rbxassetid://225469450",
+		Rt = "rbxassetid://225469471",
+		Up = "rbxassetid://225469481",
+		Sun = "rbxasset://sky/sun.jpg",
+		Moon = "rbxasset://sky/moon.jpg",
+	},
+	["Midnight"] = {
+		Bk = "rbxassetid://12064107",
+		Dn = "rbxassetid://12064152",
+		Ft = "rbxassetid://12064121",
+		Lf = "rbxassetid://12063984",
+		Rt = "rbxassetid://12064115",
+		Up = "rbxassetid://12064131",
+		Sun = "rbxasset://sky/sun.jpg",
+		Moon = "rbxasset://sky/moon.jpg",
+	},
+	["Stylized"] = {
+		Bk = "rbxassetid://18351376859",
+		Dn = "rbxassetid://18351374919",
+		Ft = "rbxassetid://18351376800",
+		Lf = "rbxassetid://18351376469",
+		Rt = "rbxassetid://18351376457",
+		Up = "rbxassetid://18351377189",
+		Sun = "rbxasset://sky/sun.jpg",
+		Moon = "rbxasset://sky/moon.jpg",
+	},
+	["Overcast"] = {
+		Bk = "rbxassetid://4498828382",
+		Dn = "rbxassetid://4498828812",
+		Ft = "rbxassetid://4498829917",
+		Lf = "rbxassetid://4498830911",
+		Rt = "rbxassetid://4498830417",
+		Up = "rbxassetid://4498831746",
+		Sun = "rbxasset://sky/sun.jpg",
+		Moon = "rbxasset://sky/moon.jpg",
+	},
+	["Frostfall"] = {
+		Bk = "rbxassetid://155657655",
+		Dn = "rbxassetid://155674246",
+		Ft = "rbxassetid://155657609",
+		Lf = "rbxassetid://155657671",
+		Rt = "rbxassetid://155657619",
+		Up = "rbxassetid://155674931",
+		Sun = "rbxasset://sky/sun.jpg",
+		Moon = "rbxasset://sky/moon.jpg",
+	},
+	["Default Sky"] = {
+		Bk = "rbxasset://textures/sky/sky512_bk.tex",
+		Dn = "rbxasset://textures/sky/sky512_dn.tex",
+		Ft = "rbxasset://textures/sky/sky512_ft.tex",
+		Lf = "rbxasset://textures/sky/sky512_lf.tex",
+		Rt = "rbxasset://textures/sky/sky512_rt.tex",
+		Up = "rbxasset://textures/sky/sky512_up.tex",
+		Sun = "rbxasset://sky/sun.jpg",
+		Moon = "rbxasset://sky/moon.jpg",
+	},
 }
+
+pcall(function()
+	Lighting.GlobalShadows = true
+end)
 
 local PRESETS = {
 	["Vibecode Pink"] = {
@@ -701,7 +775,7 @@ local PRESETS = {
 		FogStart = 280,
 		FogEnd = 7000,
 		ShadowSoftness = 0.28,
-		Sky = "Pink Galaxy",
+		Sky = "Blossom",
 		StarCount = 3200,
 		Clouds = { Cover = 0.66, Density = 0.44, Color = Color3.fromRGB(255, 175, 220) },
 		AmbientParticles = true,
@@ -825,7 +899,7 @@ local PRESETS = {
 		FogStart = 260,
 		FogEnd = 6500,
 		ShadowSoftness = 0.38,
-		Sky = "Overcast Rain",
+		Sky = "Overcast",
 		StarCount = 0,
 		Bloom = { Enabled = true, Intensity = 0.24, Size = 24, Threshold = 0.85 },
 		CC = { Enabled = true, Saturation = -0.22, Contrast = 0.12, Brightness = 0.01, Tint = Color3.fromRGB(214, 222, 252) },
@@ -871,7 +945,7 @@ local PRESETS = {
 		FogStart = 280,
 		FogEnd = 7000,
 		ShadowSoftness = 0.28,
-		Sky = "Pink Galaxy",
+		Sky = "Blossom",
 		StarCount = 2200,
 		Bloom = { Enabled = true, Intensity = 0.34, Size = 42, Threshold = 0.82 },
 		CC = { Enabled = true, Saturation = 0.18, Contrast = 0.08, Brightness = 0.02, Tint = Color3.fromRGB(255, 236, 244) },
@@ -894,7 +968,7 @@ local PRESETS = {
 		FogStart = 300,
 		FogEnd = 7500,
 		ShadowSoftness = 0.22,
-		Sky = "Nebula Space",
+		Sky = "Midnight",
 		StarCount = 5000,
 		Bloom = { Enabled = true, Intensity = 0.42, Size = 44, Threshold = 0.80 },
 		CC = { Enabled = true, Saturation = 0.26, Contrast = 0.16, Brightness = 0.03, Tint = Color3.fromRGB(224, 238, 255) },
@@ -917,7 +991,7 @@ local PRESETS = {
 		FogStart = 280,
 		FogEnd = 7000,
 		ShadowSoftness = 0.32,
-		Sky = "Cloudy Soft",
+		Sky = "Arctic",
 		StarCount = 1000,
 		Bloom = { Enabled = true, Intensity = 0.30, Size = 44, Threshold = 0.84 },
 		CC = { Enabled = true, Saturation = -0.10, Contrast = 0.12, Brightness = 0.02, Tint = Color3.fromRGB(230, 242, 255) },
@@ -940,7 +1014,7 @@ local PRESETS = {
 		FogStart = 280,
 		FogEnd = 7000,
 		ShadowSoftness = 0.24,
-		Sky = "Pink Galaxy",
+		Sky = "Blossom",
 		StarCount = 4200,
 		Bloom = { Enabled = true, Intensity = 0.40, Size = 42, Threshold = 0.82 },
 		CC = { Enabled = true, Saturation = 0.26, Contrast = 0.14, Brightness = 0.02, Tint = Color3.fromRGB(250, 224, 255) },
@@ -963,7 +1037,7 @@ local PRESETS = {
 		FogStart = 300,
 		FogEnd = 8200,
 		ShadowSoftness = 0.26,
-		Sky = "Evening Clouds",
+		Sky = "Midnight",
 		StarCount = 5000,
 		Bloom = { Enabled = true, Intensity = 0.36, Size = 36, Threshold = 0.82 },
 		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.14, Brightness = 0.03, Tint = Color3.fromRGB(224, 228, 255) },
@@ -986,7 +1060,7 @@ local PRESETS = {
 		FogStart = 300,
 		FogEnd = 7500,
 		ShadowSoftness = 0.16,
-		Sky = "Clear Day",
+		Sky = "Stylized",
 		StarCount = 1500,
 		Clouds = { Cover = 0.72, Density = 0.32, Color = Color3.fromRGB(255, 255, 255) },
 		Bloom = { Enabled = true, Intensity = 0.28, Size = 24, Threshold = 0.84 },
@@ -1010,7 +1084,7 @@ local PRESETS = {
 		FogStart = 280,
 		FogEnd = 7000,
 		ShadowSoftness = 0.20,
-		Sky = "Clear Day",
+		Sky = "Stylized",
 		StarCount = 2000,
 		Clouds = { Cover = 0.64, Density = 0.48, Color = Color3.fromRGB(255, 176, 138) },
 		Bloom = { Enabled = true, Intensity = 0.34, Size = 34, Threshold = 0.82 },
@@ -1034,7 +1108,7 @@ local PRESETS = {
 		FogStart = 280,
 		FogEnd = 6800,
 		ShadowSoftness = 0.16,
-		Sky = "Clear Day",
+		Sky = "Stylized",
 		StarCount = 2800,
 		SoftBlur = 1.2,
 		Clouds = { Cover = 0.52, Density = 0.38, Color = Color3.fromRGB(255, 165, 145) },
@@ -1059,7 +1133,7 @@ local PRESETS = {
 		FogStart = 260,
 		FogEnd = 6800,
 		ShadowSoftness = 0.34,
-		Sky = "Cloudy Soft",
+		Sky = "Frostfall",
 		StarCount = 1200,
 		Clouds = { Cover = 0.8, Density = 0.58, Color = Color3.fromRGB(220, 234, 255) },
 		Bloom = { Enabled = true, Intensity = 0.36, Size = 44, Threshold = 0.84 },
@@ -1108,7 +1182,7 @@ local PRESETS = {
 		FogStart = 260,
 		FogEnd = 6500,
 		ShadowSoftness = 0.38,
-		Sky = "Overcast Rain",
+		Sky = "Overcast",
 		StarCount = 0,
 		Clouds = { Cover = 0.92, Density = 0.88, Color = Color3.fromRGB(74, 84, 106) },
 		Lightning = true,
@@ -2828,10 +2902,13 @@ end
 -- 8. МОДУЛЬ КАСТОМИЗАЦИИ ЛУЧА ГРАБА FTAP (GRAB BEAM SUITE)
 -- ============================================================================
 local GRAB_SKIN_TEXTURES = {
-	["Default"] = "rbxassetid://1316045217",
-	["Smoke"] = "rbxassetid://243660364",
-	["Neon"] = "rbxassetid://9968344372",
-	["Energy"] = "rbxassetid://81588563590679",
+	["Default"] = "rbxassetid://124302285576089",
+	["Laser Glow"] = "rbxassetid://7047322890",
+	["Plasma Wave"] = "rbxassetid://8656483322",
+	["Spark Stream"] = "rbxassetid://15502511288",
+	["Cosmic Beam"] = "rbxassetid://600830446",
+	["Sakura Ribbon"] = "rbxassetid://15983968922",
+	["Stylized Flow"] = "rbxassetid://18351376859",
 	["No Texture"] = "",
 }
 
@@ -2858,13 +2935,33 @@ local ActiveGrabFX = {
 	DescConn = nil,
 	WasGrabActive = false,
 	LastSnapPos = nil,
+	SparkCursor = 0,
+	SparkTextures = {
+		"rbxassetid://15502508460",
+		"rbxassetid://15502510289",
+		"rbxassetid://15502507918",
+		"rbxassetid://15502509398",
+		"rbxassetid://15502511911",
+		"rbxassetid://600831635",
+		"rbxassetid://600832720",
+		"rbxassetid://600886090",
+		"rbxassetid://600833862",
+		"rbxassetid://600835177",
+		"rbxasset://textures/particles/sparkles_main.dds",
+	},
 }
+
+ActiveGrabFX.PickSparkTexture = function(offset)
+	local list = ActiveGrabFX.SparkTextures
+	ActiveGrabFX.SparkCursor = ((ActiveGrabFX.SparkCursor + (offset or 1) - 1) % #list) + 1
+	return list[ActiveGrabFX.SparkCursor]
+end
 
 ActiveGrabFX.ScheduleVFXCleanup = function(part, lifetime)
 	if not part then
 		return
 	end
-	local life = math.clamp(lifetime or 0.4, 0.1, 1.2)
+	local life = math.clamp(lifetime or 0.5, 0.1, 1.2)
 	pcall(function()
 		Debris:AddItem(part, life)
 	end)
@@ -3112,7 +3209,8 @@ local function spawnGrabSnapBurst(burstPos)
 		p.Size = initPartSize or Vector3.new(1, 1, 1)
 		p.CFrame = cframe
 		p.Parent = Workspace
-		ActiveGrabFX.ScheduleVFXCleanup(p, lifeSec or 0.4)
+		Debris:AddItem(p, 0.5)
+		ActiveGrabFX.ScheduleVFXCleanup(p, lifeSec or 0.5)
 
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.FileMesh
@@ -3139,7 +3237,8 @@ local function spawnGrabSnapBurst(burstPos)
 		flashSphere.Size = Vector3.new(0.45, 0.45, 0.45)
 		flashSphere.CFrame = CFrame.new(burstPos)
 		flashSphere.Parent = Workspace
-		ActiveGrabFX.ScheduleVFXCleanup(flashSphere, 0.35)
+		Debris:AddItem(flashSphere, 0.5)
+		ActiveGrabFX.ScheduleVFXCleanup(flashSphere, 0.5)
 
 		local light = Instance.new("PointLight")
 		light.Name = "_Tempo_GrabFlashLight"
@@ -3174,7 +3273,7 @@ local function spawnGrabSnapBurst(burstPos)
 			Vector3.new(1, 1, 1.15),
 			0.12,
 			Vector3.new(1, 1, 1),
-			0.38
+			0.5
 		)
 		local ringV, meshV = makeRingMeshPart(
 			"_Tempo_GrabSnapShockV",
@@ -3183,7 +3282,7 @@ local function spawnGrabSnapBurst(burstPos)
 			Vector3.new(1, 1, 1.15),
 			0.18,
 			Vector3.new(1, 1, 1),
-			0.38
+			0.5
 		)
 
 		local springInfo = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -3208,7 +3307,7 @@ local function spawnGrabSnapBurst(burstPos)
 		return
 	end
 
-	-- 3. NEON BURST: сфера Ball (Neon, 0.5 -> 4, Transparency 0 -> 1 за 0.30с) + искры
+	-- 3. NEON BURST: сфера Ball (Neon, 0.5 -> 4, Transparency 0 -> 1 за 0.30с) + искры с новыми текстурами
 	if style == "Neon Burst" then
 		local sphere = Instance.new("Part")
 		sphere.Name = "_Tempo_GrabSnapNeonSphere"
@@ -3225,7 +3324,8 @@ local function spawnGrabSnapBurst(burstPos)
 		sphere.Size = Vector3.new(0.5, 0.5, 0.5)
 		sphere.CFrame = CFrame.new(burstPos)
 		sphere.Parent = Workspace
-		ActiveGrabFX.ScheduleVFXCleanup(sphere, 0.38)
+		Debris:AddItem(sphere, 0.5)
+		ActiveGrabFX.ScheduleVFXCleanup(sphere, 0.5)
 
 		pcall(function()
 			TweenService:Create(sphere, TweenInfo.new(0.28, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
@@ -3248,7 +3348,8 @@ local function spawnGrabSnapBurst(burstPos)
 		burstHost.Size = Vector3.new(0.5, 0.5, 0.5)
 		burstHost.CFrame = CFrame.new(burstPos)
 		burstHost.Parent = Workspace
-		ActiveGrabFX.ScheduleVFXCleanup(burstHost, 0.45)
+		Debris:AddItem(burstHost, 0.5)
+		ActiveGrabFX.ScheduleVFXCleanup(burstHost, 0.5)
 
 		local burstAtt = Instance.new("Attachment")
 		burstAtt.Name = "NeonBurstAttachment"
@@ -3256,7 +3357,7 @@ local function spawnGrabSnapBurst(burstPos)
 
 		local sparks = Instance.new("ParticleEmitter")
 		sparks.Name = "_Tempo_GrabSnapNeonSparks"
-		sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparks.Texture = ActiveGrabFX.PickSparkTexture(1)
 		sparks.Rate = 0
 		sparks.Color = ColorSequence.new(burstCol, burstCol2)
 		sparks.LightEmission = 0.85
@@ -3277,6 +3378,11 @@ local function spawnGrabSnapBurst(burstPos)
 		})
 		sparks.Parent = burstAtt
 
+		local sparks2 = sparks:Clone()
+		sparks2.Name = "_Tempo_GrabSnapNeonSparks2"
+		sparks2.Texture = ActiveGrabFX.PickSparkTexture(2)
+		sparks2.Parent = burstAtt
+
 		local light = Instance.new("PointLight")
 		light.Name = "_Tempo_GrabSnapNeonLight"
 		light.Color = burstCol
@@ -3290,12 +3396,13 @@ local function spawnGrabSnapBurst(burstPos)
 				Brightness = 0,
 				Range = 0,
 			}):Play()
-			sparks:Emit(32)
+			sparks:Emit(18)
+			sparks2:Emit(14)
 		end)
 		return
 	end
 
-	-- 4. IMPLOSION: вакуумное схлопывание сферы Ball + частицы внутрь (<= 0.40с)
+	-- 4. IMPLOSION: вакуумное схлопывание сферы Ball + частицы внутрь (<= 0.50с)
 	if style == "Implosion" then
 		local shell = Instance.new("Part")
 		shell.Name = "_Tempo_GrabSnapImplodeSphere"
@@ -3312,7 +3419,8 @@ local function spawnGrabSnapBurst(burstPos)
 		shell.Size = Vector3.new(4.2, 4.2, 4.2)
 		shell.CFrame = CFrame.new(burstPos)
 		shell.Parent = Workspace
-		ActiveGrabFX.ScheduleVFXCleanup(shell, 0.36)
+		Debris:AddItem(shell, 0.5)
+		ActiveGrabFX.ScheduleVFXCleanup(shell, 0.5)
 
 		pcall(function()
 			TweenService:Create(shell, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
@@ -3334,11 +3442,12 @@ local function spawnGrabSnapBurst(burstPos)
 		implodeHost.Size = Vector3.new(4.4, 4.4, 4.4)
 		implodeHost.CFrame = CFrame.new(burstPos)
 		implodeHost.Parent = Workspace
-		ActiveGrabFX.ScheduleVFXCleanup(implodeHost, 0.40)
+		Debris:AddItem(implodeHost, 0.5)
+		ActiveGrabFX.ScheduleVFXCleanup(implodeHost, 0.5)
 
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Name = "_Tempo_GrabSnapImplodeParticles"
-		emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		emitter.Texture = ActiveGrabFX.PickSparkTexture(1)
 		emitter.Rate = 0
 		emitter.Color = ColorSequence.new(burstCol2, burstCol)
 		emitter.LightEmission = 0.9
@@ -3371,7 +3480,7 @@ local function spawnGrabSnapBurst(burstPos)
 		return
 	end
 
-	-- 5. SUPERNOVA BURST (по умолчанию): компактное 3D-ядро Ball + 2 скрещенных 3D-тора (3270017) + искры, Debris 0.4с сразу при создании
+	-- 5. SUPERNOVA BURST (по умолчанию): компактное 3D-ядро Ball + 2 скрещенных 3D-тора (3270017) + искры, Debris 0.5с сразу при создании
 	local core = Instance.new("Part")
 	core.Name = "_Tempo_SupernovaCore"
 	core.Shape = Enum.PartType.Ball
@@ -3387,12 +3496,13 @@ local function spawnGrabSnapBurst(burstPos)
 	core.Size = Vector3.new(0.5, 0.5, 0.5)
 	core.CFrame = CFrame.new(burstPos)
 	core.Parent = Workspace
-	ActiveGrabFX.ScheduleVFXCleanup(core, 0.40)
+	Debris:AddItem(core, 0.5)
+	ActiveGrabFX.ScheduleVFXCleanup(core, 0.5)
 
 	local ringCF1 = CFrame.new(burstPos) * CFrame.Angles(math.rad(90), 0, 0)
 	local ringCF2 = CFrame.new(burstPos) * CFrame.Angles(math.rad(58), math.rad(36), math.rad(-24))
-	local ring1, ringMesh1 = makeRingMeshPart("_Tempo_SupernovaRing1", ringCF1, burstCol, Vector3.new(0.8, 0.8, 1.05), 0.16, Vector3.new(1, 1, 1), 0.40)
-	local ring2, ringMesh2 = makeRingMeshPart("_Tempo_SupernovaRing2", ringCF2, burstCol2, Vector3.new(0.65, 0.65, 0.95), 0.22, Vector3.new(1, 1, 1), 0.40)
+	local ring1, ringMesh1 = makeRingMeshPart("_Tempo_SupernovaRing1", ringCF1, burstCol, Vector3.new(0.8, 0.8, 1.05), 0.16, Vector3.new(1, 1, 1), 0.5)
+	local ring2, ringMesh2 = makeRingMeshPart("_Tempo_SupernovaRing2", ringCF2, burstCol2, Vector3.new(0.65, 0.65, 0.95), 0.22, Vector3.new(1, 1, 1), 0.5)
 
 	pcall(function()
 		TweenService:Create(core, TweenInfo.new(0.30, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
@@ -3429,7 +3539,8 @@ local function spawnGrabSnapBurst(burstPos)
 	host.Size = Vector3.new(0.4, 0.4, 0.4)
 	host.CFrame = CFrame.new(burstPos)
 	host.Parent = Workspace
-	ActiveGrabFX.ScheduleVFXCleanup(host, 0.45)
+	Debris:AddItem(host, 0.5)
+	ActiveGrabFX.ScheduleVFXCleanup(host, 0.5)
 
 	local centerAtt = Instance.new("Attachment")
 	centerAtt.Name = "SupernovaCenterAtt"
@@ -3437,7 +3548,7 @@ local function spawnGrabSnapBurst(burstPos)
 
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Name = "_Tempo_SupernovaSparks"
-	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparks.Texture = ActiveGrabFX.PickSparkTexture(1)
 	sparks.Rate = 0
 	sparks.Color = ColorSequence.new(burstCol, burstCol2)
 	sparks.LightEmission = 0.85
@@ -3458,6 +3569,11 @@ local function spawnGrabSnapBurst(burstPos)
 	})
 	sparks.Parent = centerAtt
 
+	local sparks2 = sparks:Clone()
+	sparks2.Name = "_Tempo_SupernovaSparks2"
+	sparks2.Texture = ActiveGrabFX.PickSparkTexture(3)
+	sparks2.Parent = centerAtt
+
 	local flash = Instance.new("PointLight")
 	flash.Name = "_Tempo_SupernovaLight"
 	flash.Color = burstCol
@@ -3471,7 +3587,8 @@ local function spawnGrabSnapBurst(burstPos)
 			Brightness = 0,
 			Range = 0,
 		}):Play()
-		sparks:Emit(30)
+		sparks:Emit(18)
+		sparks2:Emit(14)
 	end)
 end
 
@@ -3635,19 +3752,19 @@ ActiveGrabFX.SetupBoardAerodynamics = function(grabBeam)
 	local smokeTint = State.GrabColor1:Lerp(Color3.fromRGB(235, 240, 250), 0.65)
 	local pe = Instance.new("ParticleEmitter")
 	pe.Name = "_Tempo_BoardWindEmitter"
-	pe.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	pe.Texture = "rbxassetid://243660364"
 	pe.LockedToPart = false
-	pe.Enabled = false
+	pe.Enabled = true
 	pe.Rate = 0
 	pe.EmissionDirection = Enum.NormalId.Back
-	pe.Lifetime = NumberRange.new(0.26, 0.46)
+	pe.Lifetime = NumberRange.new(0.28, 0.50)
 	pe.Speed = NumberRange.new(10, 20)
 	pe.SpreadAngle = Vector2.new(20, 16)
 	pe.Drag = 2.6
 	pe.Rotation = NumberRange.new(0, 360)
 	pe.RotSpeed = NumberRange.new(-110, 110)
-	pe.LightEmission = 0.45
-	pe.LightInfluence = 0.15
+	pe.LightEmission = 0.50
+	pe.LightInfluence = 0
 	pe.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(248, 250, 255)),
 		ColorSequenceKeypoint.new(0.55, smokeTint),
@@ -3672,7 +3789,7 @@ end
 
 ActiveGrabFX.SyncWindStreams = ActiveGrabFX.SetupBoardAerodynamics
 
--- Проверка скорости доски в Heartbeat: если скорость доски > 40 -> Emitter:Emit(2), иначе НЕ вызываем Emit
+-- Проверка скорости доски в Heartbeat: если скорость доски > 40 -> Emitter:Emit(2), при ходьбе (<= 40) ветра нет
 ActiveGrabFX.StepBoardAerodynamics = function(dt, now)
 	if not State.GrabWindEnabled then
 		if ActiveGrabFX.WindEmitter or ActiveGrabFX.WindAtt then
@@ -3729,23 +3846,11 @@ ActiveGrabFX.StepBoardAerodynamics = function(dt, now)
 		end)
 	end
 
-	local curPos = boardPart.Position
-	if ActiveGrabFX.LastBoardPos and dt and dt > 0.001 then
-		local delta = curPos - ActiveGrabFX.LastBoardPos
-		if delta.Magnitude < 250 then
-			local deltaVel = delta / dt
-			if deltaVel.Magnitude > vel.Magnitude then
-				vel = deltaVel
-			end
-		end
-	end
-	ActiveGrabFX.LastBoardPos = curPos
-
 	local speed = vel.Magnitude
-	windEmitter.Enabled = false
+	windEmitter.Enabled = true
 	windEmitter.Rate = 0
 
-	-- Если скорость доски > 40, выпускаем ветер с задней грани доски; если <= 40 — не вызываем Emit вообще
+	-- Вызываем :Emit(2) ТОЛЬКО если скорость доски > 40 (при ходьбе ветра нет)
 	if speed > 40 then
 		pcall(function()
 			local backWorldDir = -vel.Unit
@@ -3975,12 +4080,13 @@ local function bindGrabPartsModel(model, forceRebind)
 				if State.GrabSparks and not ActiveGrabFX.SparkEmitter then
 					local pe = Instance.new("ParticleEmitter")
 					pe.Name = "_Tempo_GrabSparks"
-					pe.Texture = "rbxassetid://243098098"
+					pe.Texture = ActiveGrabFX.PickSparkTexture(1)
 					pe.Rate = 32
 					pe.Speed = NumberRange.new(3, 8)
 					pe.Lifetime = NumberRange.new(0.35, 0.75)
 					pe.SpreadAngle = Vector2.new(180, 180)
 					pe.LightEmission = 1
+					pe.LightInfluence = 0
 					pe.Size = NumberSequence.new({
 						NumberSequenceKeypoint.new(0, 0.26),
 						NumberSequenceKeypoint.new(1, 0),
@@ -4113,11 +4219,7 @@ local function stepGrabVisuals(now)
 			local targetMode = Enum.TextureMode.Stretch
 			local targetLen = 1
 			local targetSpeed = 0
-			if skinName == "Smoke" then
-				targetMode = Enum.TextureMode.Wrap
-				targetLen = 8
-				targetSpeed = math.clamp(tonumber(State.GrabTextureSpeed) or 1.0, 0, 1.5)
-			elseif skinName == "Energy" then
+			if skinName == "Plasma Wave" or skinName == "Spark Stream" or skinName == "Cosmic Beam" or skinName == "Sakura Ribbon" or skinName == "Stylized Flow" then
 				targetMode = Enum.TextureMode.Wrap
 				targetLen = 6
 				targetSpeed = math.clamp(tonumber(State.GrabTextureSpeed) or 1.0, 0, 1.5)
@@ -4465,13 +4567,13 @@ local function rebuildCosmetics()
 		local pe = Instance.new("ParticleEmitter")
 		pe.Name = "_Tempo_CharAura"
 		local auraTextures = {
-			["Космические искры"] = "rbxassetid://243098098",
-			["Лепестки сакуры"] = "rbxassetid://6060542021",
-			["Теневое пламя"] = "rbxassetid://241876428",
-			["Электричество"] = "rbxassetid://243098098",
-			["Сердечки"] = "rbxassetid://6060542021",
+			["Космические искры"] = "rbxassetid://15502508460",
+			["Лепестки сакуры"] = "rbxassetid://15983966825",
+			["Теневое пламя"] = "rbxassetid://15502511911",
+			["Электричество"] = "rbxassetid://15502510289",
+			["Сердечки"] = "rbxassetid://15983967420",
 		}
-		pe.Texture = auraTextures[State.AuraStyle] or "rbxassetid://243098098"
+		pe.Texture = auraTextures[State.AuraStyle] or "rbxassetid://15502508460"
 		pe.Rate = 28
 		pe.Lifetime = NumberRange.new(1.1, 2.0)
 		pe.Speed = NumberRange.new(2, 5)
@@ -4550,7 +4652,8 @@ local function spawnJumpShockwave(position, color)
 	ring.Transparency = 0.12
 	ring.CFrame = CFrame.new(position - Vector3.new(0, 2.6, 0)) * CFrame.Angles(math.rad(90), 0, 0)
 	ring.Parent = Workspace
-	ActiveGrabFX.ScheduleVFXCleanup(ring, 0.45)
+	Debris:AddItem(ring, 0.5)
+	ActiveGrabFX.ScheduleVFXCleanup(ring, 0.5)
 
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.FileMesh
@@ -4625,7 +4728,7 @@ local function spawnJumpRing(position, isLanding)
 	end)
 	local flatRingCF = CFrame.new(groundPos) * CFrame.Angles(math.rad(90), 0, 0)
 
-	-- Мгновенный Debris:AddItem(p, 0.4) сразу после создания парта — никакого накопления в таблицах и нулевой шанс минного поля
+	-- Мгновенный Debris:AddItem(p, 0.5) сразу после создания парта — никакого накопления в таблицах и нулевой шанс минного поля
 	local function spawnTorusRingImmediate(name, cf, ringColor, startDiam, endDiam, startDepth, endDepth, startTrans, duration, easingStyle)
 		local safeEndDiam = math.clamp(endDiam, 1.5, 11.8)
 		local safeStartDiam = math.clamp(startDiam, 0.5, safeEndDiam)
@@ -4648,7 +4751,8 @@ local function spawnJumpRing(position, isLanding)
 		p.Size = Vector3.new(safeStartDiam, 0.45, safeStartDiam)
 		p.CFrame = cf
 		p.Parent = Workspace
-		ActiveGrabFX.ScheduleVFXCleanup(p, 0.42)
+		Debris:AddItem(p, 0.5)
+		ActiveGrabFX.ScheduleVFXCleanup(p, 0.5)
 
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.FileMesh
@@ -4733,7 +4837,8 @@ local function spawnJumpRing(position, isLanding)
 		qHost.Size = Vector3.new(0.6, 0.6, 0.6)
 		qHost.CFrame = CFrame.new(groundPos)
 		qHost.Parent = Workspace
-		ActiveGrabFX.ScheduleVFXCleanup(qHost, 0.42)
+		Debris:AddItem(qHost, 0.5)
+		ActiveGrabFX.ScheduleVFXCleanup(qHost, 0.5)
 
 		local qAtt = Instance.new("Attachment")
 		qAtt.Name = "QuantumLeapAtt"
@@ -4741,7 +4846,7 @@ local function spawnJumpRing(position, isLanding)
 
 		local sparks = Instance.new("ParticleEmitter")
 		sparks.Name = "_Tempo_QuantumLeapSparks"
-		sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparks.Texture = ActiveGrabFX.PickSparkTexture(1)
 		sparks.Rate = 0
 		sparks.Color = ColorSequence.new(col, col2)
 		sparks.LightEmission = 0.85
@@ -4764,6 +4869,11 @@ local function spawnJumpRing(position, isLanding)
 		})
 		sparks.Parent = qAtt
 
+		local sparks2 = sparks:Clone()
+		sparks2.Name = "_Tempo_QuantumLeapSparks2"
+		sparks2.Texture = ActiveGrabFX.PickSparkTexture(2)
+		sparks2.Parent = qAtt
+
 		local flash = Instance.new("PointLight")
 		flash.Name = "_Tempo_QuantumLeapLight"
 		flash.Color = col
@@ -4777,7 +4887,8 @@ local function spawnJumpRing(position, isLanding)
 				Brightness = 0,
 				Range = 0,
 			}):Play()
-			sparks:Emit(20)
+			sparks:Emit(12)
+			sparks2:Emit(10)
 		end)
 		return
 	end
@@ -4796,7 +4907,8 @@ local function spawnJumpRing(position, isLanding)
 		dustHost.Size = Vector3.new(0.8, 0.8, 0.8)
 		dustHost.CFrame = CFrame.new(groundPos)
 		dustHost.Parent = Workspace
-		ActiveGrabFX.ScheduleVFXCleanup(dustHost, 0.44)
+		Debris:AddItem(dustHost, 0.5)
+		ActiveGrabFX.ScheduleVFXCleanup(dustHost, 0.5)
 
 		local dustEmitter = Instance.new("ParticleEmitter")
 		dustEmitter.Name = "_Tempo_JumpDustEmitter"
@@ -4929,7 +5041,8 @@ local function stepGhostTrail(dt, now)
 	ghost.Size = hrp.Size
 	ghost.CFrame = hrp.CFrame
 	ghost.Parent = Workspace
-	ActiveGrabFX.ScheduleVFXCleanup(ghost, 0.36)
+	Debris:AddItem(ghost, 0.5)
+	ActiveGrabFX.ScheduleVFXCleanup(ghost, 0.5)
 
 	table.insert(ActiveGhosts, ghost)
 
@@ -6019,10 +6132,18 @@ end
 -- 12B. IDLE VFX (БЕЗДЕЙСТВИЕ) И ELEMENTAL FOOTSTEPS (СЛЕДЫ ОТ ШАГОВ)
 -- ============================================================================
 do
+local IDLE_VFX_TEXTURES = {
+	"rbxassetid://15983966825",
+	"rbxassetid://15983965025",
+	"rbxassetid://15983967420",
+}
+
 local IdleVFX = {
 	HostHRP = nil,
 	Att = nil,
 	Emitter = nil,
+	Emitters = nil,
+	EmitIndex = 0,
 	EmitAccum = 0.2,
 	LastStyleKey = nil,
 }
@@ -6041,18 +6162,18 @@ local function resolveIdleVFXStyle()
 	local mapLower = string.lower(State.MapTheme or "")
 
 	if (seasonsOn and State.CurrentSeason == "Spring") or preset == "Sakura Blossom" or preset == "Vibecode Pink" or (State.WeatherEnabled and string.find(State.WeatherType or "", "Сакура")) then
-		return "Sakura", "rbxassetid://6060542021", ColorSequence.new(Color3.fromRGB(255, 180, 212), Color3.fromRGB(255, 224, 240)), Vector3.new(1.0, -1.6, 0), NumberRange.new(-85, 85), 0.65
+		return "Sakura", ColorSequence.new(Color3.fromRGB(255, 180, 212), Color3.fromRGB(255, 224, 240)), Vector3.new(1.0, -1.6, 0), NumberRange.new(-85, 85), 0.75
 	elseif (seasonsOn and State.CurrentSeason == "Autumn") or preset == "Sunset Inari" or preset == "RTX Golden Evening" then
-		return "Autumn", "rbxassetid://8983307836", ColorSequence.new(Color3.fromRGB(255, 172, 72), Color3.fromRGB(235, 102, 48)), Vector3.new(0.8, 1.2, 0), NumberRange.new(-75, 75), 0.75
+		return "Autumn", ColorSequence.new(Color3.fromRGB(255, 172, 72), Color3.fromRGB(235, 102, 48)), Vector3.new(0.8, 1.2, 0), NumberRange.new(-75, 75), 0.80
 	elseif preset == "Cyberpunk Night" or preset == "Vaporwave 80s" or string.find(mapLower, "cyber") or string.find(mapLower, "neon") then
-		return "Cyberpunk", "rbxassetid://243098098", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 58, 214)), Vector3.new(0, 2.2, 0), NumberRange.new(-60, 60), 1.0
+		return "Cyberpunk", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 58, 214)), Vector3.new(0, 2.2, 0), NumberRange.new(-60, 60), 1.0
 	end
-	return "Default", "rbxassetid://243098098", ColorSequence.new(Color3.fromRGB(225, 235, 255), Color3.fromRGB(175, 198, 255)), Vector3.new(0, 1.4, 0), NumberRange.new(-45, 45), 0.85
+	return "Default", ColorSequence.new(Color3.fromRGB(255, 210, 238), Color3.fromRGB(190, 220, 255)), Vector3.new(0, 1.4, 0), NumberRange.new(-55, 55), 0.85
 end
 
 local function ensureIdleEmitter(hrp)
-	if IdleVFX.HostHRP == hrp and IdleVFX.Att and IdleVFX.Att.Parent == hrp and IdleVFX.Emitter and IdleVFX.Emitter.Parent == IdleVFX.Att then
-		return IdleVFX.Emitter
+	if IdleVFX.HostHRP == hrp and IdleVFX.Att and IdleVFX.Att.Parent == hrp and IdleVFX.Emitters and #IdleVFX.Emitters == #IDLE_VFX_TEXTURES then
+		return IdleVFX.Emitters
 	end
 	safeDestroy(IdleVFX.Att)
 
@@ -6061,38 +6182,44 @@ local function ensureIdleEmitter(hrp)
 	att.Position = Vector3.new(0, 0.5, 0)
 	att.Parent = hrp
 
-	local pe = Instance.new("ParticleEmitter")
-	pe.Name = "_Tempo_IdleVFXEmitter"
-	pe.Texture = "rbxassetid://243098098"
-	pe.LockedToPart = false
-	pe.Enabled = false
-	pe.Rate = 0
-	pe.Lifetime = NumberRange.new(2.0, 3.0)
-	pe.Speed = NumberRange.new(3.0, 5.5)
-	pe.SpreadAngle = Vector2.new(180, 180)
-	pe.Drag = 0.7
-	pe.Rotation = NumberRange.new(0, 360)
-	pe.LightInfluence = 0
-	pe.LightEmission = 0.85
-	pe.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.15),
-		NumberSequenceKeypoint.new(0.35, 0.55),
-		NumberSequenceKeypoint.new(0.75, 0.42),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	pe.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.05),
-		NumberSequenceKeypoint.new(0.7, 0.22),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	pe.Parent = att
+	local emitters = {}
+	for idx, texId in ipairs(IDLE_VFX_TEXTURES) do
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = (idx == 1) and "_Tempo_IdleVFXEmitter" or ("_Tempo_IdleVFXEmitter" .. tostring(idx))
+		pe.Texture = texId
+		pe.LockedToPart = false
+		pe.Enabled = true
+		pe.Rate = 0
+		pe.Lifetime = NumberRange.new(2.0, 3.0)
+		pe.Speed = NumberRange.new(3.0, 5.5)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Drag = 0.7
+		pe.Rotation = NumberRange.new(0, 360)
+		pe.LightInfluence = 0
+		pe.LightEmission = 0.85
+		pe.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(0.35, 0.55),
+			NumberSequenceKeypoint.new(0.75, 0.42),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		pe.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.7, 0.22),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		pe.Parent = att
+		emitters[idx] = pe
+	end
 
 	IdleVFX.HostHRP = hrp
 	IdleVFX.Att = trackInst(att)
-	IdleVFX.Emitter = pe
+	IdleVFX.Emitter = emitters[1]
+	IdleVFX.Emitters = emitters
+	IdleVFX.EmitIndex = 0
 	IdleVFX.EmitAccum = 0.2
 	IdleVFX.LastStyleKey = nil
-	return pe
+	return emitters
 end
 
 local function ensureFootstepEmitter(hrp, hum)
@@ -6152,11 +6279,11 @@ local function resolveFootstepStyle(floorMat)
 	local mapLower = string.lower(State.MapTheme or "")
 
 	if preset == "Cyberpunk Night" or preset == "Vaporwave 80s" or floorMat == Enum.Material.Neon or string.find(mapLower, "cyber") or string.find(mapLower, "neon") then
-		return "Cyberpunk", "rbxassetid://243098098", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 65, 215)), 0.95
+		return "Cyberpunk", "rbxassetid://15502508460", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 65, 215)), 0.95
 	elseif (seasonsOn and State.CurrentSeason == "Winter") or preset == "Arctic Winter" or preset == "Pale Frost Shader" or floorMat == Enum.Material.Snow or floorMat == Enum.Material.Ice or floorMat == Enum.Material.Glacier then
 		return "Snow", "rbxassetid://243660364", ColorSequence.new(Color3.fromRGB(245, 250, 255), Color3.fromRGB(205, 228, 255)), 0.55
 	elseif (seasonsOn and State.CurrentSeason == "Spring") or preset == "Sakura Blossom" or preset == "Vibecode Pink" then
-		return "Sakura", "rbxassetid://243660364", ColorSequence.new(Color3.fromRGB(255, 188, 218), Color3.fromRGB(162, 232, 188)), 0.60
+		return "Sakura", "rbxassetid://15983966825", ColorSequence.new(Color3.fromRGB(255, 188, 218), Color3.fromRGB(162, 232, 188)), 0.60
 	elseif (seasonsOn and State.CurrentSeason == "Autumn") or preset == "Sunset Inari" then
 		return "Autumn", "rbxassetid://243660364", ColorSequence.new(Color3.fromRGB(245, 168, 76), Color3.fromRGB(198, 114, 54)), 0.50
 	elseif (seasonsOn and State.CurrentSeason == "Summer") or floorMat == Enum.Material.Grass or floorMat == Enum.Material.LeafyGrass then
@@ -6171,6 +6298,8 @@ CosmeticObjects.ClearIdleAndFootstepVFX = function()
 	IdleVFX.HostHRP = nil
 	IdleVFX.Att = nil
 	IdleVFX.Emitter = nil
+	IdleVFX.Emitters = nil
+	IdleVFX.EmitIndex = 0
 	IdleVFX.EmitAccum = 0.2
 	IdleVFX.LastStyleKey = nil
 
@@ -6219,43 +6348,49 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 	local notRagdoll = (humState ~= Enum.HumanoidStateType.Physics)
 		and (humState ~= Enum.HumanoidStateType.FallingDown)
 
-	-- 1) IDLE VFX: Velocity < 2, Humanoid.Sit == false и не в рагдолле (Humanoid:GetState() ~= Physics)
+	-- 1) IDLE VFX: Velocity < 2, Humanoid.Sit == false и Humanoid:GetState() ~= Enum.HumanoidStateType.Physics -> через 5с IdleEmitter:Emit(1)
 	if State.IdleVFXEnabled and velMag < 2 and hum.Sit == false and notRagdoll then
 		State.IdleTime += dt
 		if State.IdleTime >= 5 then
-			local idleEmitter = ensureIdleEmitter(hrp)
-			local styleKey, tex, colSeq, accel, rotSpd, lightEm = resolveIdleVFXStyle()
+			local idleEmitters = ensureIdleEmitter(hrp)
+			local styleKey, colSeq, accel, rotSpd, lightEm = resolveIdleVFXStyle()
 			if IdleVFX.LastStyleKey ~= styleKey then
 				IdleVFX.LastStyleKey = styleKey
-				idleEmitter.Texture = tex
-				idleEmitter.Color = colSeq
-				idleEmitter.Acceleration = accel
-				idleEmitter.RotSpeed = rotSpd
-				idleEmitter.LightEmission = lightEm
+				for _, em in ipairs(idleEmitters) do
+					em.Color = colSeq
+					em.Acceleration = accel
+					em.RotSpeed = rotSpd
+					em.LightEmission = lightEm
+				end
 			end
-			idleEmitter.Enabled = true
-			idleEmitter.Rate = 5
 
 			IdleVFX.EmitAccum += dt
 			if IdleVFX.EmitAccum >= 0.2 then
 				IdleVFX.EmitAccum = 0
+				IdleVFX.EmitIndex = (IdleVFX.EmitIndex % #idleEmitters) + 1
+				local activeIdleEmitter = idleEmitters[IdleVFX.EmitIndex] or idleEmitters[1]
+				activeIdleEmitter.Enabled = true
+				activeIdleEmitter.Rate = 0
 				pcall(function()
-					idleEmitter:Emit(1)
+					activeIdleEmitter:Emit(1)
 				end)
 			end
 		end
 	else
 		State.IdleTime = 0
 		IdleVFX.EmitAccum = 0.2
-		if IdleVFX.Emitter and IdleVFX.Emitter.Parent then
-			IdleVFX.Emitter.Rate = 0
-			IdleVFX.Emitter.Enabled = false
+		if IdleVFX.Emitters then
+			for _, em in ipairs(IdleVFX.Emitters) do
+				if em and em.Parent then
+					em.Rate = 0
+				end
+			end
 		end
 	end
 
-	-- 2) FOOTSTEPS: каждые 0.2 сек при беге (не сидя и не в рагдолле) вызываем FootstepEmitter:Emit(1)
+	-- 2) FOOTSTEPS: при беге по земле каждые 0.2 сек вызываем FootstepEmitter:Emit(1)
 	local isRunning = State.ElementalFootstepsEnabled
-		and horizSpeed > 6
+		and horizSpeed > 4
 		and hum.Sit == false
 		and notRagdoll
 		and (hum.FloorMaterial ~= Enum.Material.Air)
@@ -6273,6 +6408,7 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 				footstepEmitter.LightEmission = lightEm
 			end
 			footstepEmitter.Enabled = true
+			footstepEmitter.Rate = 0
 			pcall(function()
 				footstepEmitter:Emit(1)
 			end)
@@ -6763,7 +6899,8 @@ local function updateCameraAndVisuals(dt)
 			rip.Transparency = 0.25
 			rip.CFrame = CFrame.new(hrp.Position - Vector3.new(0, 2.75, 0)) * CFrame.Angles(math.rad(90), 0, 0)
 			rip.Parent = Workspace
-			ActiveGrabFX.ScheduleVFXCleanup(rip, 0.42)
+			Debris:AddItem(rip, 0.5)
+			ActiveGrabFX.ScheduleVFXCleanup(rip, 0.5)
 
 			local ripMesh = Instance.new("SpecialMesh")
 			ripMesh.MeshType = Enum.MeshType.FileMesh
@@ -10874,6 +11011,13 @@ end)()
 		Flag = "SkyPreset",
 		Title = "Текстура неба (Skybox)",
 		Values = {
+			"Blossom",
+			"Arctic",
+			"Midnight",
+			"Stylized",
+			"Overcast",
+			"Frostfall",
+			"Default Sky",
 			"Dreamy Galaxy",
 			"Clear Day",
 			"Overcast Rain",
@@ -11951,9 +12095,12 @@ end)()
 		Title = "Текстура / Скин луча",
 		Values = {
 			"Default",
-			"Smoke",
-			"Neon",
-			"Energy",
+			"Laser Glow",
+			"Plasma Wave",
+			"Spark Stream",
+			"Cosmic Beam",
+			"Sakura Ribbon",
+			"Stylized Flow",
 			"No Texture",
 		},
 		Value = State.GrabSkin,
