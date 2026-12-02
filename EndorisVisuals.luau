@@ -6,7 +6,7 @@
     ╚══════════════════════════════════════════════════════════════════════╝
 
     Модули:
-      • 18 атмосферных и RTX-пресетов с плавным переходом (Aurora, RTX Midday, Tokyowami, Pale Frost, Dreamy Night, Stormy и др.)
+      • 40 категоризированных атмосферных пресетов ([Day], [Night], [Weather], [Retro], [Cyber], [Nature]) + витрина Quick Scenes Grid с плавным переходом
       • Объёмные 3D-Тучи и Облака: Terrain.Clouds, 8 пресетов туч, ветер GlobalWind, авто-окраска по солнцу, грозовые молнии и море облаков
       • Полная студия шейдеров: Future/ShadowMap рендер, PBR-блики, Эффект мокрой карты (Wet RTX), Skybox, Bloom, CC, Atmosphere, DOF, Soft/Motion Blur, Виньетка и Кино-фильтры
       • 3D Погода и Живая 3D-вода Океана FTAP с настоящими волнами (Terrain Water)
@@ -760,436 +760,983 @@ pcall(function()
 end)
 
 local PRESETS = {
-	["Vibecode Pink"] = {
+	-- ========================================================================
+	-- [Day] ДНЕВНЫЕ СЦЕНЫ (8 ПРЕСЕТОВ)
+	-- ========================================================================
+	["[Day] Bright Morning"] = {
+		ClockTime = 9.4,
+		Brightness = 2.05,
+		Exposure = 0.12,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.65,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(108, 116, 132),
+		OutdoorAmbient = Color3.fromRGB(158, 170, 188),
+		ColorShiftTop = Color3.fromRGB(255, 246, 232),
+		ColorShiftBottom = Color3.fromRGB(118, 128, 146),
+		FogColor = Color3.fromRGB(204, 224, 248),
+		FogStart = 360,
+		FogEnd = 6800,
+		ShadowSoftness = 0.18,
+		Sky = "Clear Day",
+		StarCount = 0,
+		Clouds = { Cover = 0.42, Density = 0.28, Color = Color3.fromRGB(255, 255, 255) },
+		Bloom = { Enabled = true, Intensity = 0.22, Size = 32, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.08, Brightness = 0.01, Tint = Color3.fromRGB(255, 248, 242) },
+		Atmo = { Enabled = true, Density = 0.18, Haze = 0.65, Glare = 0.12, Color = Color3.fromRGB(198, 224, 252), Decay = Color3.fromRGB(142, 182, 224) },
+		SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.90 },
+		DOF = { Enabled = false },
+	},
+	["[Day] Golden Hour"] = {
+		ClockTime = 17.3,
+		Brightness = 2.15,
+		Exposure = 0.14,
+		EnvDiffuse = 0.30,
+		EnvSpecular = 0.78,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(116, 98, 104),
+		OutdoorAmbient = Color3.fromRGB(162, 132, 126),
+		ColorShiftTop = Color3.fromRGB(255, 174, 98),
+		ColorShiftBottom = Color3.fromRGB(108, 88, 98),
+		FogColor = Color3.fromRGB(224, 178, 148),
+		FogStart = 300,
+		FogEnd = 5800,
+		ShadowSoftness = 0.22,
+		Sky = "Sunset Horizon",
+		StarCount = 1200,
+		Clouds = { Cover = 0.58, Density = 0.42, Color = Color3.fromRGB(255, 184, 142) },
+		Bloom = { Enabled = true, Intensity = 0.32, Size = 34, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = 0.12, Contrast = 0.11, Brightness = 0.02, Tint = Color3.fromRGB(255, 232, 214) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.05, Glare = 0.22, Color = Color3.fromRGB(232, 182, 148), Decay = Color3.fromRGB(168, 114, 98) },
+		SunRays = { Enabled = true, Intensity = 0.09, Spread = 0.92 },
+		DOF = { Enabled = false },
+	},
+	["[Day] Pacific Coast"] = {
+		ClockTime = 13.6,
+		Brightness = 2.15,
+		Exposure = 0.12,
+		EnvDiffuse = 0.32,
+		EnvSpecular = 0.75,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(98, 118, 138),
+		OutdoorAmbient = Color3.fromRGB(144, 174, 198),
+		ColorShiftTop = Color3.fromRGB(218, 246, 255),
+		ColorShiftBottom = Color3.fromRGB(92, 116, 138),
+		FogColor = Color3.fromRGB(186, 228, 246),
+		FogStart = 340,
+		FogEnd = 6400,
+		ShadowSoftness = 0.20,
+		Sky = "Stylized",
+		StarCount = 0,
+		Clouds = { Cover = 0.48, Density = 0.30, Color = Color3.fromRGB(244, 252, 255) },
+		Bloom = { Enabled = true, Intensity = 0.26, Size = 28, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = 0.14, Contrast = 0.10, Brightness = 0.01, Tint = Color3.fromRGB(236, 250, 255) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.85, Glare = 0.16, Color = Color3.fromRGB(178, 226, 248), Decay = Color3.fromRGB(112, 178, 214) },
+		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.88 },
+		DOF = { Enabled = false },
+	},
+	["[Day] RTX Realistic Midday"] = {
+		ClockTime = 11.2,
+		Brightness = 2.25,
+		Exposure = 0.16,
+		EnvDiffuse = 0.35,
+		EnvSpecular = 0.85,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(98, 106, 122),
+		OutdoorAmbient = Color3.fromRGB(142, 152, 172),
+		ColorShiftTop = Color3.fromRGB(255, 248, 238),
+		ColorShiftBottom = Color3.fromRGB(88, 94, 108),
+		FogColor = Color3.fromRGB(210, 228, 250),
+		FogStart = 320,
+		FogEnd = 6800,
+		ShadowSoftness = 0.16,
+		Sky = "Stylized",
+		StarCount = 0,
+		Clouds = { Cover = 0.66, Density = 0.34, Color = Color3.fromRGB(255, 255, 255) },
+		Bloom = { Enabled = true, Intensity = 0.26, Size = 26, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = -0.04, Contrast = 0.14, Brightness = 0.01, Tint = Color3.fromRGB(248, 250, 255) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 0.75, Glare = 0.20, Color = Color3.fromRGB(186, 222, 255), Decay = Color3.fromRGB(112, 162, 210) },
+		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.88 },
+		DOF = { Enabled = true, FocusDistance = 32, InFocusRadius = 30, FarIntensity = 0.14 },
+	},
+	["[Day] Pastel Dream"] = {
+		ClockTime = 15.8,
+		Brightness = 1.95,
+		Exposure = 0.10,
+		EnvDiffuse = 0.30,
+		EnvSpecular = 0.62,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(134, 124, 148),
+		OutdoorAmbient = Color3.fromRGB(176, 164, 194),
+		ColorShiftTop = Color3.fromRGB(255, 214, 244),
+		ColorShiftBottom = Color3.fromRGB(132, 128, 158),
+		FogColor = Color3.fromRGB(234, 212, 246),
+		FogStart = 320,
+		FogEnd = 6000,
+		ShadowSoftness = 0.30,
+		Sky = "Blossom",
+		StarCount = 1500,
+		Clouds = { Cover = 0.56, Density = 0.36, Color = Color3.fromRGB(255, 224, 246) },
+		Bloom = { Enabled = true, Intensity = 0.30, Size = 36, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = 0.10, Contrast = 0.06, Brightness = 0.02, Tint = Color3.fromRGB(252, 240, 255) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 1.0, Glare = 0.14, Color = Color3.fromRGB(236, 210, 248), Decay = Color3.fromRGB(192, 182, 232) },
+		SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.85 },
+		DOF = { Enabled = false },
+	},
+	["[Day] Mediterranean Sun"] = {
+		ClockTime = 14.4,
+		Brightness = 2.20,
+		Exposure = 0.14,
+		EnvDiffuse = 0.30,
+		EnvSpecular = 0.72,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(114, 112, 118),
+		OutdoorAmbient = Color3.fromRGB(168, 160, 154),
+		ColorShiftTop = Color3.fromRGB(255, 232, 196),
+		ColorShiftBottom = Color3.fromRGB(112, 108, 118),
+		FogColor = Color3.fromRGB(214, 226, 242),
+		FogStart = 350,
+		FogEnd = 6600,
+		ShadowSoftness = 0.18,
+		Sky = "Clear Day",
+		StarCount = 0,
+		Clouds = { Cover = 0.36, Density = 0.24, Color = Color3.fromRGB(255, 252, 246) },
+		Bloom = { Enabled = true, Intensity = 0.24, Size = 28, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = 0.12, Contrast = 0.10, Brightness = 0.01, Tint = Color3.fromRGB(255, 244, 232) },
+		Atmo = { Enabled = true, Density = 0.18, Haze = 0.70, Glare = 0.15, Color = Color3.fromRGB(206, 224, 246), Decay = Color3.fromRGB(154, 184, 218) },
+		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.90 },
+		DOF = { Enabled = false },
+	},
+	["[Day] Crisp Alpine"] = {
+		ClockTime = 10.6,
+		Brightness = 2.15,
+		Exposure = 0.12,
+		EnvDiffuse = 0.32,
+		EnvSpecular = 0.76,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(116, 128, 148),
+		OutdoorAmbient = Color3.fromRGB(162, 178, 202),
+		ColorShiftTop = Color3.fromRGB(228, 242, 255),
+		ColorShiftBottom = Color3.fromRGB(112, 126, 148),
+		FogColor = Color3.fromRGB(212, 228, 248),
+		FogStart = 380,
+		FogEnd = 7200,
+		ShadowSoftness = 0.20,
+		Sky = "Arctic",
+		StarCount = 0,
+		Clouds = { Cover = 0.44, Density = 0.30, Color = Color3.fromRGB(248, 252, 255) },
+		Bloom = { Enabled = true, Intensity = 0.24, Size = 28, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = -0.04, Contrast = 0.11, Brightness = 0.01, Tint = Color3.fromRGB(240, 248, 255) },
+		Atmo = { Enabled = true, Density = 0.18, Haze = 0.80, Glare = 0.12, Color = Color3.fromRGB(210, 228, 250), Decay = Color3.fromRGB(162, 192, 226) },
+		SunRays = { Enabled = true, Intensity = 0.05, Spread = 0.82 },
+		DOF = { Enabled = false },
+	},
+	["[Day] Sunset Inari"] = {
+		ClockTime = 6.8,
+		Brightness = 2.15,
+		Exposure = 0.14,
+		EnvDiffuse = 0.26,
+		EnvSpecular = 0.68,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(114, 96, 106),
+		OutdoorAmbient = Color3.fromRGB(156, 124, 132),
+		ColorShiftTop = Color3.fromRGB(248, 148, 82),
+		ColorShiftBottom = Color3.fromRGB(106, 88, 100),
+		FogColor = Color3.fromRGB(212, 162, 148),
+		FogStart = 280,
+		FogEnd = 5800,
+		ShadowSoftness = 0.20,
+		Sky = "Evening Clouds",
+		StarCount = 2200,
+		Clouds = { Cover = 0.56, Density = 0.40, Color = Color3.fromRGB(255, 168, 138) },
+		Bloom = { Enabled = true, Intensity = 0.28, Size = 36, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = 0.12, Contrast = 0.10, Brightness = 0.01, Tint = Color3.fromRGB(255, 232, 222) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.0, Glare = 0.18, Color = Color3.fromRGB(218, 164, 146), Decay = Color3.fromRGB(156, 106, 108) },
+		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.92 },
+		DOF = { Enabled = false },
+	},
+
+	-- ========================================================================
+	-- [Night] НОЧНЫЕ И КОСМИЧЕСКИЕ СЦЕНЫ (8 ПРЕСЕТОВ)
+	-- ========================================================================
+	["[Night] Tempo Aurora"] = {
+		ClockTime = 19.4,
+		Brightness = 1.95,
+		Exposure = 0.16,
+		EnvDiffuse = 0.26,
+		EnvSpecular = 0.70,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(92, 92, 128),
+		OutdoorAmbient = Color3.fromRGB(118, 122, 168),
+		ColorShiftTop = Color3.fromRGB(152, 122, 255),
+		ColorShiftBottom = Color3.fromRGB(84, 88, 132),
+		FogColor = Color3.fromRGB(92, 88, 142),
+		FogStart = 280,
+		FogEnd = 6200,
+		ShadowSoftness = 0.26,
+		Sky = "Dreamy Galaxy",
+		StarCount = 4800,
+		Clouds = { Cover = 0.50, Density = 0.34, Color = Color3.fromRGB(124, 198, 238) },
+		Bloom = { Enabled = true, Intensity = 0.36, Size = 36, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = 0.20, Contrast = 0.12, Brightness = 0.02, Tint = Color3.fromRGB(232, 226, 255) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.0, Glare = 0.14, Color = Color3.fromRGB(96, 84, 168), Decay = Color3.fromRGB(68, 104, 156) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Night] Deep Space"] = {
+		ClockTime = 23.4,
+		Brightness = 1.75,
+		Exposure = 0.14,
+		EnvDiffuse = 0.25,
+		EnvSpecular = 0.70,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(84, 86, 118),
+		OutdoorAmbient = Color3.fromRGB(106, 110, 152),
+		ColorShiftTop = Color3.fromRGB(118, 132, 245),
+		ColorShiftBottom = Color3.fromRGB(80, 82, 112),
+		FogColor = Color3.fromRGB(64, 68, 108),
+		FogStart = 320,
+		FogEnd = 6800,
+		ShadowSoftness = 0.26,
+		Sky = "Midnight",
+		StarCount = 5000,
+		Bloom = { Enabled = true, Intensity = 0.34, Size = 34, Threshold = 0.85 },
+		CC = { Enabled = true, Saturation = 0.16, Contrast = 0.12, Brightness = 0.02, Tint = Color3.fromRGB(224, 230, 255) },
+		Atmo = { Enabled = true, Density = 0.18, Haze = 0.85, Glare = 0.08, Color = Color3.fromRGB(72, 76, 128), Decay = Color3.fromRGB(54, 58, 98) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Night] Midnight City"] = {
+		ClockTime = 0.6,
+		Brightness = 1.80,
+		Exposure = 0.14,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.78,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(86, 92, 122),
+		OutdoorAmbient = Color3.fromRGB(112, 120, 158),
+		ColorShiftTop = Color3.fromRGB(108, 168, 255),
+		ColorShiftBottom = Color3.fromRGB(82, 86, 118),
+		FogColor = Color3.fromRGB(68, 82, 124),
+		FogStart = 280,
+		FogEnd = 5400,
+		ShadowSoftness = 0.24,
+		Sky = "Starry Night",
+		StarCount = 4200,
+		Clouds = { Cover = 0.44, Density = 0.32, Color = Color3.fromRGB(88, 108, 156) },
+		Bloom = { Enabled = true, Intensity = 0.36, Size = 34, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = 0.14, Contrast = 0.13, Brightness = 0.02, Tint = Color3.fromRGB(222, 234, 255) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.95, Glare = 0.10, Color = Color3.fromRGB(74, 92, 142), Decay = Color3.fromRGB(58, 70, 112) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Night] Dreamy Galaxy"] = {
+		ClockTime = 21.5,
+		Brightness = 1.90,
+		Exposure = 0.14,
+		EnvDiffuse = 0.26,
+		EnvSpecular = 0.68,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(98, 94, 134),
+		OutdoorAmbient = Color3.fromRGB(128, 124, 172),
+		ColorShiftTop = Color3.fromRGB(176, 148, 255),
+		ColorShiftBottom = Color3.fromRGB(86, 84, 122),
+		FogColor = Color3.fromRGB(118, 104, 166),
+		FogStart = 300,
+		FogEnd = 6500,
+		ShadowSoftness = 0.28,
+		Sky = "Dreamy Galaxy",
+		StarCount = 4600,
+		SoftBlur = 1.2,
+		Bloom = { Enabled = true, Intensity = 0.35, Size = 36, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = 0.20, Contrast = 0.11, Brightness = 0.02, Tint = Color3.fromRGB(238, 228, 255) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.90, Glare = 0.10, Color = Color3.fromRGB(124, 106, 178), Decay = Color3.fromRGB(88, 78, 138) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Night] Velvet Moonlight"] = {
+		ClockTime = 22.8,
+		Brightness = 1.80,
+		Exposure = 0.12,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.72,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(90, 96, 124),
+		OutdoorAmbient = Color3.fromRGB(118, 128, 162),
+		ColorShiftTop = Color3.fromRGB(182, 204, 255),
+		ColorShiftBottom = Color3.fromRGB(82, 88, 114),
+		FogColor = Color3.fromRGB(88, 102, 138),
+		FogStart = 300,
+		FogEnd = 6000,
+		ShadowSoftness = 0.30,
+		Sky = "Midnight",
+		StarCount = 3800,
+		Clouds = { Cover = 0.38, Density = 0.26, Color = Color3.fromRGB(142, 160, 204) },
+		Bloom = { Enabled = true, Intensity = 0.28, Size = 32, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = -0.06, Contrast = 0.10, Brightness = 0.02, Tint = Color3.fromRGB(226, 236, 255) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.95, Glare = 0.08, Color = Color3.fromRGB(96, 112, 152), Decay = Color3.fromRGB(70, 82, 118) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Night] Astral Nebula"] = {
+		ClockTime = 20.8,
+		Brightness = 1.85,
+		Exposure = 0.14,
+		EnvDiffuse = 0.26,
+		EnvSpecular = 0.70,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(96, 86, 128),
+		OutdoorAmbient = Color3.fromRGB(124, 110, 166),
+		ColorShiftTop = Color3.fromRGB(192, 118, 255),
+		ColorShiftBottom = Color3.fromRGB(86, 80, 118),
+		FogColor = Color3.fromRGB(96, 78, 144),
+		FogStart = 290,
+		FogEnd = 6400,
+		ShadowSoftness = 0.26,
+		Sky = "Purple Void",
+		StarCount = 5000,
+		Bloom = { Enabled = true, Intensity = 0.36, Size = 36, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.12, Brightness = 0.02, Tint = Color3.fromRGB(240, 222, 255) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.95, Glare = 0.12, Color = Color3.fromRGB(112, 84, 168), Decay = Color3.fromRGB(76, 62, 124) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Night] Starlight Oasis"] = {
+		ClockTime = 1.8,
+		Brightness = 1.85,
+		Exposure = 0.14,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.72,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(84, 102, 124),
+		OutdoorAmbient = Color3.fromRGB(108, 134, 162),
+		ColorShiftTop = Color3.fromRGB(98, 218, 245),
+		ColorShiftBottom = Color3.fromRGB(80, 92, 114),
+		FogColor = Color3.fromRGB(68, 108, 136),
+		FogStart = 300,
+		FogEnd = 5800,
+		ShadowSoftness = 0.26,
+		Sky = "Blue Space",
+		StarCount = 4500,
+		Bloom = { Enabled = true, Intensity = 0.32, Size = 32, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = 0.14, Contrast = 0.11, Brightness = 0.02, Tint = Color3.fromRGB(220, 246, 255) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.90, Glare = 0.10, Color = Color3.fromRGB(74, 122, 152), Decay = Color3.fromRGB(54, 88, 118) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Night] Firefly Glade"] = {
+		ClockTime = 20.2,
+		Brightness = 1.80,
+		Exposure = 0.12,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.65,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(86, 102, 98),
+		OutdoorAmbient = Color3.fromRGB(112, 134, 126),
+		ColorShiftTop = Color3.fromRGB(164, 232, 178),
+		ColorShiftBottom = Color3.fromRGB(80, 90, 94),
+		FogColor = Color3.fromRGB(78, 106, 102),
+		FogStart = 260,
+		FogEnd = 5200,
+		ShadowSoftness = 0.28,
+		Sky = "Starry Night",
+		StarCount = 4200,
+		AmbientParticles = true,
+		Bloom = { Enabled = true, Intensity = 0.34, Size = 34, Threshold = 0.85 },
+		CC = { Enabled = true, Saturation = 0.14, Contrast = 0.10, Brightness = 0.02, Tint = Color3.fromRGB(228, 250, 236) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.05, Glare = 0.10, Color = Color3.fromRGB(86, 118, 112), Decay = Color3.fromRGB(64, 88, 92) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+
+	-- ========================================================================
+	-- [Weather] ПОГОДНЫЕ И АТМОСФЕРНЫЕ СЦЕНЫ (8 ПРЕСЕТОВ)
+	-- ========================================================================
+	["[Weather] Winter Frost"] = {
+		ClockTime = 11.4,
+		Brightness = 2.05,
+		Exposure = 0.12,
+		EnvDiffuse = 0.34,
+		EnvSpecular = 0.76,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(128, 146, 174),
+		OutdoorAmbient = Color3.fromRGB(168, 190, 218),
+		ColorShiftTop = Color3.fromRGB(214, 236, 255),
+		ColorShiftBottom = Color3.fromRGB(136, 158, 188),
+		FogColor = Color3.fromRGB(216, 232, 250),
+		FogStart = 260,
+		FogEnd = 4600,
+		ShadowSoftness = 0.32,
+		Sky = "Frostfall",
+		StarCount = 0,
+		Clouds = { Cover = 0.74, Density = 0.52, Color = Color3.fromRGB(228, 240, 255) },
+		Bloom = { Enabled = true, Intensity = 0.32, Size = 34, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = -0.12, Contrast = 0.10, Brightness = 0.02, Tint = Color3.fromRGB(236, 246, 255) },
+		Atmo = { Enabled = true, Density = 0.26, Haze = 1.25, Glare = 0.14, Color = Color3.fromRGB(218, 234, 252), Decay = Color3.fromRGB(178, 202, 230) },
+		SunRays = { Enabled = true, Intensity = 0.05, Spread = 0.82 },
+		DOF = { Enabled = false },
+	},
+	["[Weather] Stormy Thunder"] = {
+		ClockTime = 15.2,
+		Brightness = 1.70,
+		Exposure = 0.12,
+		EnvDiffuse = 0.30,
+		EnvSpecular = 0.82,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(88, 94, 114),
+		OutdoorAmbient = Color3.fromRGB(112, 120, 142),
+		ColorShiftTop = Color3.fromRGB(124, 146, 184),
+		ColorShiftBottom = Color3.fromRGB(80, 86, 104),
+		FogColor = Color3.fromRGB(98, 108, 128),
+		FogStart = 240,
+		FogEnd = 4200,
+		ShadowSoftness = 0.36,
+		Sky = "Overcast",
+		StarCount = 0,
+		Clouds = { Cover = 0.92, Density = 0.86, Color = Color3.fromRGB(76, 86, 108) },
+		Lightning = true,
+		Bloom = { Enabled = true, Intensity = 0.32, Size = 32, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = -0.20, Contrast = 0.13, Brightness = 0.01, Tint = Color3.fromRGB(212, 224, 246) },
+		Atmo = { Enabled = true, Density = 0.26, Haze = 1.30, Glare = 0.08, Color = Color3.fromRGB(96, 106, 128), Decay = Color3.fromRGB(72, 80, 100) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Weather] Rainy Overcast"] = {
+		ClockTime = 10.5,
+		Brightness = 1.75,
+		Exposure = 0.12,
+		EnvDiffuse = 0.32,
+		EnvSpecular = 0.72,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(122, 132, 150),
+		OutdoorAmbient = Color3.fromRGB(138, 148, 168),
+		ColorShiftTop = Color3.fromRGB(176, 190, 212),
+		ColorShiftBottom = Color3.fromRGB(102, 110, 126),
+		FogColor = Color3.fromRGB(168, 178, 194),
+		FogStart = 250,
+		FogEnd = 4400,
+		ShadowSoftness = 0.38,
+		Sky = "Overcast",
+		StarCount = 0,
+		Clouds = { Cover = 0.86, Density = 0.72, Color = Color3.fromRGB(154, 164, 182) },
+		Bloom = { Enabled = true, Intensity = 0.22, Size = 24, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = -0.18, Contrast = 0.10, Brightness = 0.01, Tint = Color3.fromRGB(220, 230, 250) },
+		Atmo = { Enabled = true, Density = 0.25, Haze = 1.20, Glare = 0.12, Color = Color3.fromRGB(168, 178, 194), Decay = Color3.fromRGB(142, 152, 170) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Weather] Arctic Blizzard"] = {
+		ClockTime = 12.6,
+		Brightness = 1.95,
+		Exposure = 0.12,
+		EnvDiffuse = 0.36,
+		EnvSpecular = 0.70,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(138, 154, 178),
+		OutdoorAmbient = Color3.fromRGB(174, 192, 216),
+		ColorShiftTop = Color3.fromRGB(226, 240, 255),
+		ColorShiftBottom = Color3.fromRGB(148, 166, 190),
+		FogColor = Color3.fromRGB(226, 238, 252),
+		FogStart = 180,
+		FogEnd = 2800,
+		ShadowSoftness = 0.36,
+		Sky = "Arctic",
+		StarCount = 0,
+		Clouds = { Cover = 0.90, Density = 0.78, Color = Color3.fromRGB(236, 244, 255) },
+		Bloom = { Enabled = true, Intensity = 0.30, Size = 34, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = -0.22, Contrast = 0.09, Brightness = 0.02, Tint = Color3.fromRGB(238, 246, 255) },
+		Atmo = { Enabled = true, Density = 0.32, Haze = 1.60, Glare = 0.16, Color = Color3.fromRGB(228, 238, 252), Decay = Color3.fromRGB(196, 212, 234) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Weather] Misty Harbor"] = {
+		ClockTime = 8.0,
+		Brightness = 1.85,
+		Exposure = 0.10,
+		EnvDiffuse = 0.32,
+		EnvSpecular = 0.68,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(124, 134, 148),
+		OutdoorAmbient = Color3.fromRGB(152, 164, 180),
+		ColorShiftTop = Color3.fromRGB(208, 224, 240),
+		ColorShiftBottom = Color3.fromRGB(116, 126, 140),
+		FogColor = Color3.fromRGB(196, 208, 222),
+		FogStart = 200,
+		FogEnd = 3200,
+		ShadowSoftness = 0.34,
+		Sky = "Cloudy Soft",
+		StarCount = 0,
+		Clouds = { Cover = 0.78, Density = 0.56, Color = Color3.fromRGB(218, 228, 238) },
+		Bloom = { Enabled = true, Intensity = 0.24, Size = 30, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = -0.14, Contrast = 0.08, Brightness = 0.01, Tint = Color3.fromRGB(234, 242, 250) },
+		Atmo = { Enabled = true, Density = 0.28, Haze = 1.45, Glare = 0.12, Color = Color3.fromRGB(198, 210, 224), Decay = Color3.fromRGB(166, 180, 198) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Weather] Sandstorm Dusk"] = {
+		ClockTime = 16.8,
+		Brightness = 1.90,
+		Exposure = 0.10,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.58,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(128, 108, 96),
+		OutdoorAmbient = Color3.fromRGB(166, 138, 116),
+		ColorShiftTop = Color3.fromRGB(242, 178, 118),
+		ColorShiftBottom = Color3.fromRGB(124, 102, 92),
+		FogColor = Color3.fromRGB(214, 176, 138),
+		FogStart = 190,
+		FogEnd = 2900,
+		ShadowSoftness = 0.30,
+		Sky = "Sunset Horizon",
+		StarCount = 0,
+		Clouds = { Cover = 0.82, Density = 0.66, Color = Color3.fromRGB(224, 182, 142) },
+		Bloom = { Enabled = true, Intensity = 0.26, Size = 30, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.10, Brightness = 0.01, Tint = Color3.fromRGB(255, 232, 206) },
+		Atmo = { Enabled = true, Density = 0.30, Haze = 1.50, Glare = 0.16, Color = Color3.fromRGB(218, 178, 138), Decay = Color3.fromRGB(178, 136, 102) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Weather] Monsoon Clouds"] = {
+		ClockTime = 14.2,
+		Brightness = 1.80,
+		Exposure = 0.10,
+		EnvDiffuse = 0.32,
+		EnvSpecular = 0.78,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(98, 112, 122),
+		OutdoorAmbient = Color3.fromRGB(126, 144, 156),
+		ColorShiftTop = Color3.fromRGB(152, 188, 204),
+		ColorShiftBottom = Color3.fromRGB(88, 100, 112),
+		FogColor = Color3.fromRGB(136, 158, 172),
+		FogStart = 240,
+		FogEnd = 3800,
+		ShadowSoftness = 0.36,
+		Sky = "Overcast Rain",
+		StarCount = 0,
+		Clouds = { Cover = 0.88, Density = 0.78, Color = Color3.fromRGB(118, 138, 152) },
+		Bloom = { Enabled = true, Intensity = 0.24, Size = 28, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = -0.10, Contrast = 0.11, Brightness = 0.01, Tint = Color3.fromRGB(218, 238, 246) },
+		Atmo = { Enabled = true, Density = 0.26, Haze = 1.30, Glare = 0.10, Color = Color3.fromRGB(138, 160, 174), Decay = Color3.fromRGB(104, 126, 140) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Weather] Pale Frost"] = {
+		ClockTime = 10.2,
+		Brightness = 2.00,
+		Exposure = 0.10,
+		EnvDiffuse = 0.34,
+		EnvSpecular = 0.78,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(134, 148, 172),
+		OutdoorAmbient = Color3.fromRGB(170, 188, 214),
+		ColorShiftTop = Color3.fromRGB(218, 234, 255),
+		ColorShiftBottom = Color3.fromRGB(142, 158, 184),
+		FogColor = Color3.fromRGB(218, 230, 246),
+		FogStart = 260,
+		FogEnd = 4800,
+		ShadowSoftness = 0.32,
+		Sky = "Frostfall",
+		StarCount = 0,
+		Clouds = { Cover = 0.76, Density = 0.54, Color = Color3.fromRGB(224, 236, 252) },
+		Bloom = { Enabled = true, Intensity = 0.32, Size = 34, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = -0.18, Contrast = 0.10, Brightness = 0.02, Tint = Color3.fromRGB(238, 244, 255) },
+		Atmo = { Enabled = true, Density = 0.24, Haze = 1.25, Glare = 0.12, Color = Color3.fromRGB(220, 232, 248), Decay = Color3.fromRGB(186, 204, 226) },
+		SunRays = { Enabled = true, Intensity = 0.05, Spread = 0.84 },
+		DOF = { Enabled = false },
+	},
+
+	-- ========================================================================
+	-- [Retro] & [Cyber] РЕТРО И КИБЕРПАНК (8 ПРЕСЕТОВ, ВКЛЮЧАЯ VAPORWAVE 80S)
+	-- ========================================================================
+	["[Retro] Vaporwave 80s"] = {
+		ClockTime = 17.8,
+		Brightness = 1.80,
+		Exposure = 0.06,
+		EnvDiffuse = 0.26,
+		EnvSpecular = 0.68,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(100, 80, 120),
+		OutdoorAmbient = Color3.fromRGB(134, 98, 158),
+		ColorShiftTop = Color3.fromRGB(255, 132, 214),
+		ColorShiftBottom = Color3.fromRGB(98, 80, 132),
+		FogColor = Color3.fromRGB(255, 100, 200),
+		FogStart = 300,
+		FogEnd = 4800,
+		ShadowSoftness = 0.25,
+		Sky = "Pink Galaxy",
+		StarCount = 3800,
+		Clouds = { Cover = 0.52, Density = 0.36, Color = Color3.fromRGB(250, 152, 224) },
+		Bloom = { Enabled = true, Intensity = 0.34, Size = 32, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = 0.16, Contrast = 0.11, Brightness = 0.01, Tint = Color3.fromRGB(246, 212, 255) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.10, Glare = 0.14, Color = Color3.fromRGB(255, 100, 200), Decay = Color3.fromRGB(168, 92, 198) },
+		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.88 },
+		DOF = { Enabled = false },
+	},
+	["[Retro] Vibecode Pink"] = {
 		ClockTime = 17.2,
 		Brightness = 1.85,
 		Exposure = 0.08,
-		EnvDiffuse = 0.25,
+		EnvDiffuse = 0.26,
 		EnvSpecular = 0.65,
 		GlobalShadows = true,
 		Ambient = Color3.fromRGB(132, 108, 128),
 		OutdoorAmbient = Color3.fromRGB(172, 138, 166),
 		ColorShiftTop = Color3.fromRGB(255, 178, 218),
 		ColorShiftBottom = Color3.fromRGB(128, 96, 122),
-		FogColor = Color3.fromRGB(228, 158, 202),
+		FogColor = Color3.fromRGB(232, 162, 206),
 		FogStart = 280,
-		FogEnd = 7000,
+		FogEnd = 6200,
 		ShadowSoftness = 0.28,
-		Sky = "Blossom",
+		Sky = "Pink Galaxy",
 		StarCount = 3200,
-		Clouds = { Cover = 0.66, Density = 0.44, Color = Color3.fromRGB(255, 175, 220) },
+		Clouds = { Cover = 0.64, Density = 0.42, Color = Color3.fromRGB(255, 176, 222) },
 		AmbientParticles = true,
-		Bloom = { Enabled = true, Intensity = 0.40, Size = 44, Threshold = 0.82 },
-		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.12, Brightness = 0.02, Tint = Color3.fromRGB(255, 224, 242) },
-		Atmo = {
-			Enabled = true,
-			Density = 0.24,
-			Haze = 1.15,
-			Glare = 0.18,
-			Color = Color3.fromRGB(238, 162, 208),
-			Decay = Color3.fromRGB(215, 128, 182),
-		},
-		SunRays = { Enabled = true, Intensity = 0.09, Spread = 0.95 },
+		Bloom = { Enabled = true, Intensity = 0.36, Size = 38, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = 0.20, Contrast = 0.11, Brightness = 0.02, Tint = Color3.fromRGB(255, 226, 244) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.10, Glare = 0.16, Color = Color3.fromRGB(238, 164, 210), Decay = Color3.fromRGB(210, 130, 184) },
+		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.90 },
 		DOF = { Enabled = false },
 	},
-	["Tempo Aurora"] = {
-		ClockTime = 19.2,
-		Brightness = 2.15,
-		Exposure = 0.22,
-		EnvDiffuse = 0.25,
-		EnvSpecular = 0.65,
-		GlobalShadows = true,
-		Ambient = Color3.fromRGB(92, 92, 128),
-		OutdoorAmbient = Color3.fromRGB(118, 122, 172),
-		ColorShiftTop = Color3.fromRGB(155, 120, 255),
-		ColorShiftBottom = Color3.fromRGB(82, 86, 132),
-		FogColor = Color3.fromRGB(92, 88, 138),
-		FogStart = 280,
-		FogEnd = 7500,
-		ShadowSoftness = 0.25,
-		Sky = "Dreamy Galaxy",
-		StarCount = 4500,
-		Bloom = { Enabled = true, Intensity = 0.38, Size = 40, Threshold = 0.82 },
-		CC = { Enabled = true, Saturation = 0.24, Contrast = 0.14, Brightness = 0.02, Tint = Color3.fromRGB(232, 225, 255) },
-		Atmo = { Enabled = true, Density = 0.22, Haze = 1.0, Glare = 0.15, Color = Color3.fromRGB(92, 78, 168), Decay = Color3.fromRGB(68, 98, 152) },
-		SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.9 },
-		DOF = { Enabled = false },
-	},
-	["Dreamy Galaxy"] = {
-		ClockTime = 14.0,
-		Brightness = 2.0,
-		Exposure = 0.10,
-		EnvDiffuse = 0.25,
-		EnvSpecular = 0.65,
-		GlobalShadows = true,
-		Ambient = Color3.fromRGB(116, 116, 136),
-		OutdoorAmbient = Color3.fromRGB(182, 182, 198),
-		ColorShiftTop = Color3.fromRGB(0, 0, 0),
-		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
-		FogColor = Color3.fromRGB(168, 156, 198),
-		FogStart = 350,
-		FogEnd = 100000,
-		ShadowSoftness = 0.22,
-		Sky = "Dreamy Galaxy",
-		StarCount = 3000,
-		Bloom = { Enabled = true, Intensity = 0.30, Size = 28, Threshold = 0.84 },
-		CC = { Enabled = true, Saturation = 0.26, Contrast = 0.14, Brightness = 0.02, Tint = Color3.fromRGB(240, 226, 255) },
-		Atmo = { Enabled = true, Density = 0.20, Haze = 0.4, Glare = 0, Color = Color3.fromRGB(118, 96, 168), Decay = Color3.fromRGB(112, 86, 128) },
-		SunRays = { Enabled = false },
-		DOF = { Enabled = false },
-	},
-	["Bright Day"] = {
-		ClockTime = 10.0,
-		Brightness = 2.1,
-		Exposure = 0.25,
-		EnvDiffuse = 0.25,
-		EnvSpecular = 0.6,
-		GlobalShadows = true,
-		Ambient = Color3.fromRGB(102, 108, 120),
-		OutdoorAmbient = Color3.fromRGB(162, 168, 180),
-		ColorShiftTop = Color3.fromRGB(250, 250, 250),
-		ColorShiftBottom = Color3.fromRGB(250, 250, 250),
-		FogColor = Color3.fromRGB(198, 218, 242),
-		FogStart = 350,
-		FogEnd = 10000,
-		ShadowSoftness = 0.15,
-		Sky = "Clear Day",
-		StarCount = 3000,
-		Bloom = { Enabled = true, Intensity = 0.18, Size = 42, Threshold = 0.85 },
-		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.06, Brightness = 0.01, Tint = Color3.fromRGB(255, 242, 236) },
-		Atmo = { Enabled = false },
-		SunRays = { Enabled = true, Intensity = 0.05, Spread = 1.0 },
-		DOF = { Enabled = false },
-	},
-	["Sunset Inari"] = {
-		ClockTime = 6.8,
-		Brightness = 2.35,
-		Exposure = 0.18,
-		EnvDiffuse = 0.25,
-		EnvSpecular = 0.6,
-		GlobalShadows = true,
-		Ambient = Color3.fromRGB(112, 96, 104),
-		OutdoorAmbient = Color3.fromRGB(152, 122, 130),
-		ColorShiftTop = Color3.fromRGB(240, 148, 72),
-		ColorShiftBottom = Color3.fromRGB(108, 88, 98),
-		FogColor = Color3.fromRGB(204, 162, 148),
-		FogStart = 280,
-		FogEnd = 7000,
-		ShadowSoftness = 0.18,
-		Sky = "Clear Day",
-		StarCount = 3000,
-		Bloom = { Enabled = true, Intensity = 0.26, Size = 44, Threshold = 0.84 },
-		CC = { Enabled = true, Saturation = 0.12, Contrast = 0.08, Brightness = 0.01, Tint = Color3.fromRGB(255, 234, 224) },
-		Atmo = { Enabled = false },
-		SunRays = { Enabled = true, Intensity = 0.08, Spread = 1.0 },
-		DOF = { Enabled = false },
-	},
-	["Rainy Overcast"] = {
-		ClockTime = 10.0,
-		Brightness = 1.75,
-		Exposure = 0.18,
-		EnvDiffuse = 0.30,
-		EnvSpecular = 0.65,
-		GlobalShadows = true,
-		Ambient = Color3.fromRGB(138, 148, 168),
-		OutdoorAmbient = Color3.fromRGB(126, 136, 156),
-		ColorShiftTop = Color3.fromRGB(0, 0, 0),
-		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
-		FogColor = Color3.fromRGB(172, 180, 194),
-		FogStart = 260,
-		FogEnd = 6500,
-		ShadowSoftness = 0.38,
-		Sky = "Overcast",
-		StarCount = 0,
-		Bloom = { Enabled = true, Intensity = 0.24, Size = 24, Threshold = 0.85 },
-		CC = { Enabled = true, Saturation = -0.22, Contrast = 0.12, Brightness = 0.01, Tint = Color3.fromRGB(214, 222, 252) },
-		Atmo = { Enabled = true, Density = 0.24, Haze = 1.15, Glare = 0.18, Color = Color3.fromRGB(172, 180, 192), Decay = Color3.fromRGB(205, 212, 224) },
-		SunRays = { Enabled = false },
-		DOF = { Enabled = true, FocusDistance = 28, InFocusRadius = 30, FarIntensity = 0.14 },
-	},
-	["Desert Mirage"] = {
-		ClockTime = 7.2,
-		Brightness = 2.3,
-		Exposure = 0.25,
-		EnvDiffuse = 0.25,
-		EnvSpecular = 0.6,
-		GlobalShadows = true,
-		Ambient = Color3.fromRGB(124, 108, 98),
-		OutdoorAmbient = Color3.fromRGB(162, 138, 118),
-		ColorShiftTop = Color3.fromRGB(240, 152, 64),
-		ColorShiftBottom = Color3.fromRGB(195, 142, 96),
-		FogColor = Color3.fromRGB(214, 182, 150),
-		FogStart = 300,
-		FogEnd = 7000,
-		ShadowSoftness = 0.16,
-		Sky = "Clear Day",
-		StarCount = 1500,
-		Bloom = { Enabled = true, Intensity = 0.24, Size = 42, Threshold = 0.85 },
-		CC = { Enabled = true, Saturation = 0.12, Contrast = 0.08, Brightness = 0.01, Tint = Color3.fromRGB(255, 234, 218) },
-		Atmo = { Enabled = false },
-		SunRays = { Enabled = true, Intensity = 0.07, Spread = 1.0 },
-		DOF = { Enabled = false },
-	},
-	["Sakura Blossom"] = {
-		ClockTime = 16.4,
-		Brightness = 2.15,
-		Exposure = 0.18,
-		EnvDiffuse = 0.25,
-		EnvSpecular = 0.65,
-		GlobalShadows = true,
-		Ambient = Color3.fromRGB(126, 106, 118),
-		OutdoorAmbient = Color3.fromRGB(176, 146, 162),
-		ColorShiftTop = Color3.fromRGB(255, 182, 214),
-		ColorShiftBottom = Color3.fromRGB(126, 96, 116),
-		FogColor = Color3.fromRGB(236, 182, 214),
-		FogStart = 280,
-		FogEnd = 7000,
-		ShadowSoftness = 0.28,
-		Sky = "Blossom",
-		StarCount = 2200,
-		Bloom = { Enabled = true, Intensity = 0.34, Size = 42, Threshold = 0.82 },
-		CC = { Enabled = true, Saturation = 0.18, Contrast = 0.08, Brightness = 0.02, Tint = Color3.fromRGB(255, 236, 244) },
-		Atmo = { Enabled = true, Density = 0.22, Haze = 1.0, Glare = 0.2, Color = Color3.fromRGB(242, 186, 216), Decay = Color3.fromRGB(210, 134, 176) },
-		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.9 },
-		DOF = { Enabled = false },
-	},
-	["Cyberpunk Night"] = {
-		ClockTime = 0.8,
-		Brightness = 1.95,
-		Exposure = 0.22,
-		EnvDiffuse = 0.25,
-		EnvSpecular = 0.75,
+	["[Cyber] Neon City"] = {
+		ClockTime = 23.2,
+		Brightness = 1.80,
+		Exposure = 0.12,
+		EnvDiffuse = 0.26,
+		EnvSpecular = 0.78,
 		GlobalShadows = true,
 		Ambient = Color3.fromRGB(86, 92, 124),
-		OutdoorAmbient = Color3.fromRGB(108, 118, 162),
-		ColorShiftTop = Color3.fromRGB(0, 235, 255),
-		ColorShiftBottom = Color3.fromRGB(140, 62, 132),
-		FogColor = Color3.fromRGB(46, 54, 88),
-		FogStart = 300,
-		FogEnd = 7500,
+		OutdoorAmbient = Color3.fromRGB(110, 118, 162),
+		ColorShiftTop = Color3.fromRGB(64, 232, 255),
+		ColorShiftBottom = Color3.fromRGB(136, 80, 148),
+		FogColor = Color3.fromRGB(58, 66, 108),
+		FogStart = 280,
+		FogEnd = 5200,
 		ShadowSoftness = 0.22,
 		Sky = "Midnight",
-		StarCount = 5000,
-		Bloom = { Enabled = true, Intensity = 0.42, Size = 44, Threshold = 0.80 },
-		CC = { Enabled = true, Saturation = 0.26, Contrast = 0.16, Brightness = 0.03, Tint = Color3.fromRGB(224, 238, 255) },
-		Atmo = { Enabled = true, Density = 0.20, Haze = 0.95, Glare = 0.08, Color = Color3.fromRGB(56, 82, 144), Decay = Color3.fromRGB(92, 52, 126) },
+		StarCount = 4600,
+		Bloom = { Enabled = true, Intensity = 0.38, Size = 36, Threshold = 0.84 },
+		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.14, Brightness = 0.02, Tint = Color3.fromRGB(226, 236, 255) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.0, Glare = 0.12, Color = Color3.fromRGB(68, 92, 154), Decay = Color3.fromRGB(98, 60, 136) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
-	["Arctic Winter"] = {
-		ClockTime = 11.5,
-		Brightness = 2.25,
-		Exposure = 0.22,
-		EnvDiffuse = 0.30,
-		EnvSpecular = 0.7,
+	["[Retro] Synthwave Sunset"] = {
+		ClockTime = 18.1,
+		Brightness = 1.90,
+		Exposure = 0.10,
+		EnvDiffuse = 0.26,
+		EnvSpecular = 0.70,
 		GlobalShadows = true,
-		Ambient = Color3.fromRGB(128, 148, 178),
-		OutdoorAmbient = Color3.fromRGB(172, 196, 224),
-		ColorShiftTop = Color3.fromRGB(210, 235, 255),
-		ColorShiftBottom = Color3.fromRGB(152, 182, 218),
-		FogColor = Color3.fromRGB(216, 232, 250),
+		Ambient = Color3.fromRGB(108, 84, 118),
+		OutdoorAmbient = Color3.fromRGB(148, 108, 146),
+		ColorShiftTop = Color3.fromRGB(255, 118, 88),
+		ColorShiftBottom = Color3.fromRGB(104, 80, 126),
+		FogColor = Color3.fromRGB(218, 108, 156),
 		FogStart = 280,
-		FogEnd = 7000,
-		ShadowSoftness = 0.32,
-		Sky = "Arctic",
-		StarCount = 1000,
-		Bloom = { Enabled = true, Intensity = 0.30, Size = 44, Threshold = 0.84 },
-		CC = { Enabled = true, Saturation = -0.10, Contrast = 0.12, Brightness = 0.02, Tint = Color3.fromRGB(230, 242, 255) },
-		Atmo = { Enabled = true, Density = 0.22, Haze = 1.15, Glare = 0.16, Color = Color3.fromRGB(212, 232, 252), Decay = Color3.fromRGB(168, 196, 228) },
-		SunRays = { Enabled = true, Intensity = 0.05, Spread = 0.8 },
-		DOF = { Enabled = false },
-	},
-	["Vaporwave 80s"] = {
-		ClockTime = 18.0,
-		Brightness = 2.05,
-		Exposure = 0.20,
-		EnvDiffuse = 0.25,
-		EnvSpecular = 0.65,
-		GlobalShadows = true,
-		Ambient = Color3.fromRGB(114, 96, 138),
-		OutdoorAmbient = Color3.fromRGB(152, 116, 178),
-		ColorShiftTop = Color3.fromRGB(255, 85, 205),
-		ColorShiftBottom = Color3.fromRGB(96, 142, 192),
-		FogColor = Color3.fromRGB(168, 108, 172),
-		FogStart = 280,
-		FogEnd = 7000,
+		FogEnd = 5000,
 		ShadowSoftness = 0.24,
-		Sky = "Blossom",
-		StarCount = 4200,
-		Bloom = { Enabled = true, Intensity = 0.40, Size = 42, Threshold = 0.82 },
-		CC = { Enabled = true, Saturation = 0.26, Contrast = 0.14, Brightness = 0.02, Tint = Color3.fromRGB(250, 224, 255) },
-		Atmo = { Enabled = true, Density = 0.22, Haze = 1.05, Glare = 0.18, Color = Color3.fromRGB(186, 94, 176), Decay = Color3.fromRGB(98, 168, 214) },
-		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.95 },
+		Sky = "Evening Clouds",
+		StarCount = 3400,
+		Clouds = { Cover = 0.54, Density = 0.38, Color = Color3.fromRGB(255, 134, 168) },
+		Bloom = { Enabled = true, Intensity = 0.35, Size = 34, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = 0.18, Contrast = 0.12, Brightness = 0.01, Tint = Color3.fromRGB(255, 218, 238) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.10, Glare = 0.16, Color = Color3.fromRGB(228, 114, 158), Decay = Color3.fromRGB(134, 78, 156) },
+		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.90 },
 		DOF = { Enabled = false },
 	},
-	["Deep Nebula"] = {
-		ClockTime = 22.5,
-		Brightness = 1.95,
-		Exposure = 0.22,
-		EnvDiffuse = 0.25,
-		EnvSpecular = 0.65,
+	["[Retro] VHS Nostalgia"] = {
+		ClockTime = 16.2,
+		Brightness = 1.90,
+		Exposure = 0.08,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.56,
 		GlobalShadows = true,
-		Ambient = Color3.fromRGB(88, 90, 128),
-		OutdoorAmbient = Color3.fromRGB(112, 114, 162),
-		ColorShiftTop = Color3.fromRGB(120, 100, 255),
-		ColorShiftBottom = Color3.fromRGB(72, 74, 112),
-		FogColor = Color3.fromRGB(58, 56, 96),
-		FogStart = 300,
-		FogEnd = 8200,
-		ShadowSoftness = 0.26,
-		Sky = "Midnight",
-		StarCount = 5000,
-		Bloom = { Enabled = true, Intensity = 0.36, Size = 36, Threshold = 0.82 },
-		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.14, Brightness = 0.03, Tint = Color3.fromRGB(224, 228, 255) },
-		Atmo = { Enabled = true, Density = 0.18, Haze = 0.8, Glare = 0.08, Color = Color3.fromRGB(68, 64, 128), Decay = Color3.fromRGB(44, 42, 86) },
+		Ambient = Color3.fromRGB(118, 112, 116),
+		OutdoorAmbient = Color3.fromRGB(154, 146, 148),
+		ColorShiftTop = Color3.fromRGB(242, 216, 188),
+		ColorShiftBottom = Color3.fromRGB(108, 102, 112),
+		FogColor = Color3.fromRGB(206, 196, 192),
+		FogStart = 280,
+		FogEnd = 5200,
+		ShadowSoftness = 0.30,
+		Sky = "Cloudy Soft",
+		StarCount = 0,
+		SoftBlur = 1.0,
+		Bloom = { Enabled = true, Intensity = 0.26, Size = 34, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = -0.14, Contrast = 0.09, Brightness = 0.01, Tint = Color3.fromRGB(252, 240, 226) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 1.0, Glare = 0.12, Color = Color3.fromRGB(208, 198, 192), Decay = Color3.fromRGB(168, 158, 162) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
-	["RTX Realistic Midday"] = {
-		ClockTime = 9.5,
-		Brightness = 2.45,
-		Exposure = 0.30,
-		EnvDiffuse = 0.35,
-		EnvSpecular = 0.85,
+	["[Cyber] Tokyowami"] = {
+		ClockTime = 17.6,
+		Brightness = 2.00,
+		Exposure = 0.12,
+		EnvDiffuse = 0.26,
+		EnvSpecular = 0.76,
 		GlobalShadows = true,
-		Ambient = Color3.fromRGB(96, 104, 120),
-		OutdoorAmbient = Color3.fromRGB(136, 146, 166),
-		ColorShiftTop = Color3.fromRGB(255, 247, 237),
-		ColorShiftBottom = Color3.fromRGB(80, 84, 96),
-		FogColor = Color3.fromRGB(212, 230, 252),
-		FogStart = 300,
-		FogEnd = 7500,
-		ShadowSoftness = 0.16,
-		Sky = "Stylized",
-		StarCount = 1500,
-		Clouds = { Cover = 0.72, Density = 0.32, Color = Color3.fromRGB(255, 255, 255) },
-		Bloom = { Enabled = true, Intensity = 0.28, Size = 24, Threshold = 0.84 },
-		CC = { Enabled = true, Saturation = -0.10, Contrast = 0.16, Brightness = 0.02, Tint = Color3.fromRGB(246, 248, 252) },
-		Atmo = { Enabled = true, Density = 0.24, Haze = 0.75, Glare = 0.28, Color = Color3.fromRGB(182, 222, 255), Decay = Color3.fromRGB(92, 152, 205) },
-		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.9 },
-		DOF = { Enabled = true, FocusDistance = 28, InFocusRadius = 28, FarIntensity = 0.16 },
-	},
-	["RTX Golden Evening"] = {
-		ClockTime = 17.3,
-		Brightness = 2.30,
-		Exposure = 0.26,
-		EnvDiffuse = 0.30,
-		EnvSpecular = 0.85,
-		GlobalShadows = true,
-		Ambient = Color3.fromRGB(108, 96, 104),
-		OutdoorAmbient = Color3.fromRGB(148, 124, 122),
-		ColorShiftTop = Color3.fromRGB(255, 168, 95),
-		ColorShiftBottom = Color3.fromRGB(92, 82, 92),
-		FogColor = Color3.fromRGB(212, 170, 150),
+		Ambient = Color3.fromRGB(108, 94, 114),
+		OutdoorAmbient = Color3.fromRGB(146, 120, 148),
+		ColorShiftTop = Color3.fromRGB(252, 152, 118),
+		ColorShiftBottom = Color3.fromRGB(96, 86, 112),
+		FogColor = Color3.fromRGB(196, 154, 168),
 		FogStart = 280,
-		FogEnd = 7000,
+		FogEnd = 5800,
 		ShadowSoftness = 0.20,
 		Sky = "Stylized",
-		StarCount = 2000,
-		Clouds = { Cover = 0.64, Density = 0.48, Color = Color3.fromRGB(255, 176, 138) },
-		Bloom = { Enabled = true, Intensity = 0.34, Size = 34, Threshold = 0.82 },
-		CC = { Enabled = true, Saturation = -0.08, Contrast = 0.16, Brightness = 0.02, Tint = Color3.fromRGB(255, 226, 208) },
-		Atmo = { Enabled = true, Density = 0.24, Haze = 1.15, Glare = 0.28, Color = Color3.fromRGB(215, 172, 152), Decay = Color3.fromRGB(124, 92, 84) },
-		SunRays = { Enabled = true, Intensity = 0.10, Spread = 0.95 },
-		DOF = { Enabled = true, FocusDistance = 28, InFocusRadius = 26, FarIntensity = 0.16 },
-	},
-	["Tokyowami Shader"] = {
-		ClockTime = 6.8,
-		Brightness = 2.20,
-		Exposure = 0.20,
-		EnvDiffuse = 0.25,
-		EnvSpecular = 0.75,
-		GlobalShadows = true,
-		Ambient = Color3.fromRGB(108, 96, 108),
-		OutdoorAmbient = Color3.fromRGB(142, 118, 138),
-		ColorShiftTop = Color3.fromRGB(240, 146, 62),
-		ColorShiftBottom = Color3.fromRGB(96, 84, 102),
-		FogColor = Color3.fromRGB(198, 160, 152),
-		FogStart = 280,
-		FogEnd = 6800,
-		ShadowSoftness = 0.16,
-		Sky = "Stylized",
-		StarCount = 2800,
-		SoftBlur = 1.2,
-		Clouds = { Cover = 0.52, Density = 0.38, Color = Color3.fromRGB(255, 165, 145) },
-		Bloom = { Enabled = true, Intensity = 0.26, Size = 48, Threshold = 0.84 },
-		CC = { Enabled = true, Saturation = 0.10, Contrast = 0.10, Brightness = 0.01, Tint = Color3.fromRGB(255, 232, 226) },
-		Atmo = { Enabled = false },
-		SunRays = { Enabled = true, Intensity = 0.07, Spread = 1.0 },
+		StarCount = 2600,
+		SoftBlur = 1.1,
+		Clouds = { Cover = 0.52, Density = 0.38, Color = Color3.fromRGB(255, 166, 154) },
+		Bloom = { Enabled = true, Intensity = 0.30, Size = 38, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = 0.14, Contrast = 0.11, Brightness = 0.01, Tint = Color3.fromRGB(255, 230, 236) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.95, Glare = 0.14, Color = Color3.fromRGB(204, 156, 172), Decay = Color3.fromRGB(132, 98, 136) },
+		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.90 },
 		DOF = { Enabled = false },
 	},
-	["Pale Frost Shader"] = {
-		ClockTime = 10.8,
-		Brightness = 1.95,
-		Exposure = 0.22,
-		EnvDiffuse = 0.35,
-		EnvSpecular = 0.8,
+	["[Cyber] Matrix Grid"] = {
+		ClockTime = 22.4,
+		Brightness = 1.75,
+		Exposure = 0.10,
+		EnvDiffuse = 0.26,
+		EnvSpecular = 0.74,
 		GlobalShadows = true,
-		Ambient = Color3.fromRGB(142, 162, 192),
-		OutdoorAmbient = Color3.fromRGB(178, 198, 224),
-		ColorShiftTop = Color3.fromRGB(215, 232, 255),
-		ColorShiftBottom = Color3.fromRGB(152, 176, 206),
-		FogColor = Color3.fromRGB(214, 228, 246),
-		FogStart = 260,
-		FogEnd = 6800,
-		ShadowSoftness = 0.34,
-		Sky = "Frostfall",
-		StarCount = 1200,
-		Clouds = { Cover = 0.8, Density = 0.58, Color = Color3.fromRGB(220, 234, 255) },
-		Bloom = { Enabled = true, Intensity = 0.36, Size = 44, Threshold = 0.84 },
-		CC = { Enabled = true, Saturation = -0.28, Contrast = 0.12, Brightness = 0.01, Tint = Color3.fromRGB(236, 242, 255) },
-		Atmo = { Enabled = true, Density = 0.22, Haze = 1.2, Glare = 0.08, Color = Color3.fromRGB(218, 230, 248), Decay = Color3.fromRGB(182, 200, 224) },
-		SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.85 },
-		DOF = { Enabled = true, FocusDistance = 45, InFocusRadius = 36, FarIntensity = 0.18 },
-	},
-	["Dreamy Night Shader"] = {
-		ClockTime = 0.0,
-		Brightness = 1.90,
-		Exposure = 0.22,
-		EnvDiffuse = 0.25,
-		EnvSpecular = 0.75,
-		GlobalShadows = true,
-		Ambient = Color3.fromRGB(92, 98, 142),
-		OutdoorAmbient = Color3.fromRGB(116, 126, 174),
-		ColorShiftTop = Color3.fromRGB(165, 180, 255),
-		ColorShiftBottom = Color3.fromRGB(78, 86, 128),
-		FogColor = Color3.fromRGB(78, 84, 132),
+		Ambient = Color3.fromRGB(82, 104, 96),
+		OutdoorAmbient = Color3.fromRGB(104, 136, 122),
+		ColorShiftTop = Color3.fromRGB(96, 238, 168),
+		ColorShiftBottom = Color3.fromRGB(80, 92, 92),
+		FogColor = Color3.fromRGB(64, 98, 86),
 		FogStart = 280,
-		FogEnd = 7200,
-		ShadowSoftness = 0.32,
-		Sky = "Dreamy Galaxy",
-		StarCount = 5000,
-		SoftBlur = 1.6,
-		Clouds = { Cover = 0.48, Density = 0.35, Color = Color3.fromRGB(145, 160, 255) },
-		Bloom = { Enabled = true, Intensity = 0.44, Size = 48, Threshold = 0.84 },
-		CC = { Enabled = true, Saturation = 0.22, Contrast = 0.10, Brightness = 0.03, Tint = Color3.fromRGB(218, 228, 255) },
-		Atmo = { Enabled = true, Density = 0.20, Haze = 1.1, Glare = 0.14, Color = Color3.fromRGB(128, 142, 218), Decay = Color3.fromRGB(86, 98, 158) },
+		FogEnd = 4800,
+		ShadowSoftness = 0.24,
+		Sky = "Midnight",
+		StarCount = 3600,
+		Bloom = { Enabled = true, Intensity = 0.34, Size = 32, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = 0.12, Contrast = 0.13, Brightness = 0.01, Tint = Color3.fromRGB(216, 250, 232) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.0, Glare = 0.10, Color = Color3.fromRGB(70, 114, 98), Decay = Color3.fromRGB(52, 84, 76) },
 		SunRays = { Enabled = false },
 		DOF = { Enabled = false },
 	},
-	["Stormy Thunder"] = {
-		ClockTime = 15.2,
-		Brightness = 1.75,
-		Exposure = 0.20,
-		EnvDiffuse = 0.30,
-		EnvSpecular = 0.85,
+	["[Retro] Lo-Fi Chill"] = {
+		ClockTime = 18.4,
+		Brightness = 1.85,
+		Exposure = 0.10,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.62,
 		GlobalShadows = true,
-		Ambient = Color3.fromRGB(88, 94, 114),
-		OutdoorAmbient = Color3.fromRGB(112, 120, 142),
-		ColorShiftTop = Color3.fromRGB(118, 142, 182),
-		ColorShiftBottom = Color3.fromRGB(78, 84, 102),
-		FogColor = Color3.fromRGB(96, 106, 126),
-		FogStart = 260,
-		FogEnd = 6500,
-		ShadowSoftness = 0.38,
+		Ambient = Color3.fromRGB(108, 94, 118),
+		OutdoorAmbient = Color3.fromRGB(142, 122, 154),
+		ColorShiftTop = Color3.fromRGB(244, 172, 156),
+		ColorShiftBottom = Color3.fromRGB(96, 86, 114),
+		FogColor = Color3.fromRGB(172, 142, 178),
+		FogStart = 280,
+		FogEnd = 5600,
+		ShadowSoftness = 0.28,
+		Sky = "Evening Clouds",
+		StarCount = 3000,
+		Clouds = { Cover = 0.48, Density = 0.34, Color = Color3.fromRGB(232, 176, 198) },
+		Bloom = { Enabled = true, Intensity = 0.30, Size = 34, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.08, Brightness = 0.02, Tint = Color3.fromRGB(246, 228, 244) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.95, Glare = 0.12, Color = Color3.fromRGB(178, 146, 184), Decay = Color3.fromRGB(126, 104, 148) },
+		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+
+	-- ========================================================================
+	-- [Nature] ПРИРОДНЫЕ И СТИХИЙНЫЕ СЦЕНЫ (8 ПРЕСЕТОВ)
+	-- ========================================================================
+	["[Nature] Cherry Blossom"] = {
+		ClockTime = 16.4,
+		Brightness = 2.05,
+		Exposure = 0.12,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.66,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(130, 108, 122),
+		OutdoorAmbient = Color3.fromRGB(174, 144, 160),
+		ColorShiftTop = Color3.fromRGB(255, 186, 216),
+		ColorShiftBottom = Color3.fromRGB(124, 98, 116),
+		FogColor = Color3.fromRGB(240, 192, 218),
+		FogStart = 300,
+		FogEnd = 5800,
+		ShadowSoftness = 0.28,
+		Sky = "Blossom",
+		StarCount = 1800,
+		Clouds = { Cover = 0.54, Density = 0.36, Color = Color3.fromRGB(255, 204, 226) },
+		AmbientParticles = true,
+		Bloom = { Enabled = true, Intensity = 0.32, Size = 36, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = 0.16, Contrast = 0.09, Brightness = 0.02, Tint = Color3.fromRGB(255, 238, 246) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.0, Glare = 0.16, Color = Color3.fromRGB(244, 196, 222), Decay = Color3.fromRGB(212, 152, 188) },
+		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.88 },
+		DOF = { Enabled = false },
+	},
+	["[Nature] Sakura Dream"] = {
+		ClockTime = 17.0,
+		Brightness = 2.00,
+		Exposure = 0.12,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.68,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(134, 106, 126),
+		OutdoorAmbient = Color3.fromRGB(176, 138, 162),
+		ColorShiftTop = Color3.fromRGB(255, 172, 206),
+		ColorShiftBottom = Color3.fromRGB(126, 96, 118),
+		FogColor = Color3.fromRGB(244, 182, 212),
+		FogStart = 290,
+		FogEnd = 5600,
+		ShadowSoftness = 0.28,
+		Sky = "Blossom",
+		StarCount = 2400,
+		Clouds = { Cover = 0.60, Density = 0.40, Color = Color3.fromRGB(255, 188, 218) },
+		AmbientParticles = true,
+		Bloom = { Enabled = true, Intensity = 0.35, Size = 38, Threshold = 0.85 },
+		CC = { Enabled = true, Saturation = 0.18, Contrast = 0.10, Brightness = 0.02, Tint = Color3.fromRGB(255, 232, 244) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.05, Glare = 0.18, Color = Color3.fromRGB(246, 184, 214), Decay = Color3.fromRGB(208, 138, 180) },
+		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.90 },
+		DOF = { Enabled = false },
+	},
+	["[Nature] Deep Ocean"] = {
+		ClockTime = 13.0,
+		Brightness = 1.85,
+		Exposure = 0.10,
+		EnvDiffuse = 0.32,
+		EnvSpecular = 0.78,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(82, 112, 136),
+		OutdoorAmbient = Color3.fromRGB(106, 148, 178),
+		ColorShiftTop = Color3.fromRGB(112, 224, 248),
+		ColorShiftBottom = Color3.fromRGB(80, 102, 126),
+		FogColor = Color3.fromRGB(76, 146, 182),
+		FogStart = 220,
+		FogEnd = 3600,
+		ShadowSoftness = 0.30,
+		Sky = "Blue Space",
+		StarCount = 1200,
+		Clouds = { Cover = 0.58, Density = 0.42, Color = Color3.fromRGB(128, 206, 236) },
+		Bloom = { Enabled = true, Intensity = 0.30, Size = 32, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = 0.16, Contrast = 0.11, Brightness = 0.01, Tint = Color3.fromRGB(212, 244, 255) },
+		Atmo = { Enabled = true, Density = 0.26, Haze = 1.25, Glare = 0.12, Color = Color3.fromRGB(82, 156, 192), Decay = Color3.fromRGB(58, 114, 152) },
+		SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.86 },
+		DOF = { Enabled = false },
+	},
+	["[Nature] Toxic Wasteland"] = {
+		ClockTime = 15.6,
+		Brightness = 1.75,
+		Exposure = 0.08,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.64,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(96, 108, 92),
+		OutdoorAmbient = Color3.fromRGB(124, 142, 112),
+		ColorShiftTop = Color3.fromRGB(182, 228, 124),
+		ColorShiftBottom = Color3.fromRGB(88, 96, 90),
+		FogColor = Color3.fromRGB(142, 168, 118),
+		FogStart = 210,
+		FogEnd = 3100,
+		ShadowSoftness = 0.32,
 		Sky = "Overcast",
 		StarCount = 0,
-		Clouds = { Cover = 0.92, Density = 0.88, Color = Color3.fromRGB(74, 84, 106) },
-		Lightning = true,
-		Bloom = { Enabled = true, Intensity = 0.36, Size = 36, Threshold = 0.82 },
-		CC = { Enabled = true, Saturation = -0.24, Contrast = 0.16, Brightness = 0.02, Tint = Color3.fromRGB(206, 220, 244) },
-		Atmo = { Enabled = true, Density = 0.24, Haze = 1.25, Glare = 0.10, Color = Color3.fromRGB(92, 102, 124), Decay = Color3.fromRGB(68, 76, 96) },
+		Clouds = { Cover = 0.84, Density = 0.72, Color = Color3.fromRGB(134, 162, 112) },
+		Bloom = { Enabled = true, Intensity = 0.28, Size = 30, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = 0.08, Contrast = 0.12, Brightness = 0.01, Tint = Color3.fromRGB(232, 246, 214) },
+		Atmo = { Enabled = true, Density = 0.28, Haze = 1.40, Glare = 0.12, Color = Color3.fromRGB(146, 174, 120), Decay = Color3.fromRGB(108, 128, 94) },
 		SunRays = { Enabled = false },
+		DOF = { Enabled = false },
+	},
+	["[Nature] Emerald Forest"] = {
+		ClockTime = 10.8,
+		Brightness = 2.05,
+		Exposure = 0.12,
+		EnvDiffuse = 0.32,
+		EnvSpecular = 0.68,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(96, 118, 102),
+		OutdoorAmbient = Color3.fromRGB(134, 164, 138),
+		ColorShiftTop = Color3.fromRGB(216, 248, 204),
+		ColorShiftBottom = Color3.fromRGB(90, 108, 96),
+		FogColor = Color3.fromRGB(178, 216, 192),
+		FogStart = 300,
+		FogEnd = 5600,
+		ShadowSoftness = 0.24,
+		Sky = "Stylized",
+		StarCount = 0,
+		Clouds = { Cover = 0.50, Density = 0.32, Color = Color3.fromRGB(244, 255, 246) },
+		Bloom = { Enabled = true, Intensity = 0.26, Size = 30, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = 0.14, Contrast = 0.10, Brightness = 0.01, Tint = Color3.fromRGB(238, 252, 238) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.90, Glare = 0.16, Color = Color3.fromRGB(182, 220, 196), Decay = Color3.fromRGB(128, 176, 148) },
+		SunRays = { Enabled = true, Intensity = 0.08, Spread = 0.92 },
+		DOF = { Enabled = false },
+	},
+	["[Nature] Autumn Maple"] = {
+		ClockTime = 16.6,
+		Brightness = 2.05,
+		Exposure = 0.12,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.66,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(122, 98, 96),
+		OutdoorAmbient = Color3.fromRGB(166, 128, 114),
+		ColorShiftTop = Color3.fromRGB(255, 164, 96),
+		ColorShiftBottom = Color3.fromRGB(112, 90, 94),
+		FogColor = Color3.fromRGB(222, 174, 146),
+		FogStart = 290,
+		FogEnd = 5400,
+		ShadowSoftness = 0.24,
+		Sky = "Evening Clouds",
+		StarCount = 800,
+		Clouds = { Cover = 0.56, Density = 0.38, Color = Color3.fromRGB(255, 186, 148) },
+		Bloom = { Enabled = true, Intensity = 0.28, Size = 32, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = 0.16, Contrast = 0.11, Brightness = 0.01, Tint = Color3.fromRGB(255, 234, 216) },
+		Atmo = { Enabled = true, Density = 0.22, Haze = 1.0, Glare = 0.16, Color = Color3.fromRGB(226, 178, 148), Decay = Color3.fromRGB(174, 120, 102) },
+		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.90 },
+		DOF = { Enabled = false },
+	},
+	["[Nature] Lavender Fields"] = {
+		ClockTime = 16.9,
+		Brightness = 2.00,
+		Exposure = 0.12,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.66,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(118, 104, 138),
+		OutdoorAmbient = Color3.fromRGB(158, 138, 184),
+		ColorShiftTop = Color3.fromRGB(228, 186, 255),
+		ColorShiftBottom = Color3.fromRGB(108, 96, 130),
+		FogColor = Color3.fromRGB(210, 186, 238),
+		FogStart = 300,
+		FogEnd = 5800,
+		ShadowSoftness = 0.26,
+		Sky = "Blossom",
+		StarCount = 1600,
+		Clouds = { Cover = 0.50, Density = 0.34, Color = Color3.fromRGB(236, 206, 255) },
+		Bloom = { Enabled = true, Intensity = 0.30, Size = 34, Threshold = 0.86 },
+		CC = { Enabled = true, Saturation = 0.14, Contrast = 0.09, Brightness = 0.02, Tint = Color3.fromRGB(246, 234, 255) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.95, Glare = 0.14, Color = Color3.fromRGB(214, 188, 242), Decay = Color3.fromRGB(168, 142, 206) },
+		SunRays = { Enabled = true, Intensity = 0.06, Spread = 0.88 },
+		DOF = { Enabled = false },
+	},
+	["[Nature] Desert Mirage"] = {
+		ClockTime = 7.4,
+		Brightness = 2.20,
+		Exposure = 0.14,
+		EnvDiffuse = 0.28,
+		EnvSpecular = 0.64,
+		GlobalShadows = true,
+		Ambient = Color3.fromRGB(126, 110, 98),
+		OutdoorAmbient = Color3.fromRGB(168, 144, 122),
+		ColorShiftTop = Color3.fromRGB(248, 168, 86),
+		ColorShiftBottom = Color3.fromRGB(142, 116, 98),
+		FogColor = Color3.fromRGB(222, 190, 156),
+		FogStart = 320,
+		FogEnd = 6200,
+		ShadowSoftness = 0.18,
+		Sky = "Sunset Horizon",
+		StarCount = 0,
+		Clouds = { Cover = 0.32, Density = 0.22, Color = Color3.fromRGB(255, 236, 212) },
+		Bloom = { Enabled = true, Intensity = 0.24, Size = 32, Threshold = 0.88 },
+		CC = { Enabled = true, Saturation = 0.12, Contrast = 0.09, Brightness = 0.01, Tint = Color3.fromRGB(255, 238, 220) },
+		Atmo = { Enabled = true, Density = 0.20, Haze = 0.90, Glare = 0.18, Color = Color3.fromRGB(226, 194, 158), Decay = Color3.fromRGB(188, 148, 112) },
+		SunRays = { Enabled = true, Intensity = 0.07, Spread = 0.92 },
 		DOF = { Enabled = false },
 	},
 }
@@ -1203,7 +1750,92 @@ local TempoEffects = {
 	SunRays = nil,
 	SoftBlur = nil,
 	MotionBlur = nil,
+	PresetOrder = {
+		"Стандарт (Сброс)",
+		-- [Day] День (8)
+		"[Day] Bright Morning",
+		"[Day] Golden Hour",
+		"[Day] Pacific Coast",
+		"[Day] RTX Realistic Midday",
+		"[Day] Pastel Dream",
+		"[Day] Mediterranean Sun",
+		"[Day] Crisp Alpine",
+		"[Day] Sunset Inari",
+		-- [Night] Ночь (8)
+		"[Night] Tempo Aurora",
+		"[Night] Deep Space",
+		"[Night] Midnight City",
+		"[Night] Dreamy Galaxy",
+		"[Night] Velvet Moonlight",
+		"[Night] Astral Nebula",
+		"[Night] Starlight Oasis",
+		"[Night] Firefly Glade",
+		-- [Weather] Погода (8)
+		"[Weather] Winter Frost",
+		"[Weather] Stormy Thunder",
+		"[Weather] Rainy Overcast",
+		"[Weather] Arctic Blizzard",
+		"[Weather] Misty Harbor",
+		"[Weather] Sandstorm Dusk",
+		"[Weather] Monsoon Clouds",
+		"[Weather] Pale Frost",
+		-- [Retro] & [Cyber] Ретро / Кибер (8)
+		"[Retro] Vaporwave 80s",
+		"[Retro] Vibecode Pink",
+		"[Cyber] Neon City",
+		"[Retro] Synthwave Sunset",
+		"[Retro] VHS Nostalgia",
+		"[Cyber] Tokyowami",
+		"[Cyber] Matrix Grid",
+		"[Retro] Lo-Fi Chill",
+		-- [Nature] Природа (8)
+		"[Nature] Cherry Blossom",
+		"[Nature] Sakura Dream",
+		"[Nature] Deep Ocean",
+		"[Nature] Toxic Wasteland",
+		"[Nature] Emerald Forest",
+		"[Nature] Autumn Maple",
+		"[Nature] Lavender Fields",
+		"[Nature] Desert Mirage",
+	},
+	PresetAliases = {
+		["Vibecode Pink"] = "[Retro] Vibecode Pink",
+		["Tempo Aurora"] = "[Night] Tempo Aurora",
+		["Dreamy Galaxy"] = "[Night] Dreamy Galaxy",
+		["Bright Day"] = "[Day] Bright Morning",
+		["Sunset Inari"] = "[Day] Sunset Inari",
+		["Rainy Overcast"] = "[Weather] Rainy Overcast",
+		["Desert Mirage"] = "[Nature] Desert Mirage",
+		["Sakura Blossom"] = "[Nature] Cherry Blossom",
+		["Sakura Dream"] = "[Nature] Sakura Dream",
+		["Cyberpunk Night"] = "[Cyber] Neon City",
+		["Cyberpunk"] = "[Cyber] Neon City",
+		["Arctic Winter"] = "[Weather] Winter Frost",
+		["Winter Frost"] = "[Weather] Winter Frost",
+		["Vaporwave 80s"] = "[Retro] Vaporwave 80s",
+		["Deep Nebula"] = "[Night] Deep Space",
+		["RTX Realistic Midday"] = "[Day] RTX Realistic Midday",
+		["RTX Golden Evening"] = "[Day] Golden Hour",
+		["Tokyowami Shader"] = "[Cyber] Tokyowami",
+		["Pale Frost Shader"] = "[Weather] Pale Frost",
+		["Dreamy Night Shader"] = "[Night] Dreamy Galaxy",
+		["Stormy Thunder"] = "[Weather] Stormy Thunder",
+	},
 }
+
+TempoEffects.ResolvePresetName = function(name)
+	if type(name) ~= "string" or name == "" or name == "Стандарт (Сброс)" then
+		return "Стандарт (Сброс)"
+	end
+	if PRESETS[name] then
+		return name
+	end
+	local aliased = TempoEffects.PresetAliases[name]
+	if aliased and PRESETS[aliased] then
+		return aliased
+	end
+	return name
+end
 
 -- Проверка технологии рендера и качества графики: Atmosphere в Voxel / ShadowMap или на слабой графике рисует видимый куб
 local function isFutureLightingTechnology()
@@ -1244,11 +1876,11 @@ local function isFutureLightingTechnology()
 	return true
 end
 
--- Адаптивный расчёт тумана (Lighting.Fog) для ShadowMap / Voxel вместо Atmosphere
+-- Адаптивный расчёт тумана (Lighting.Fog) для ShadowMap / Voxel вместо Atmosphere (FogEnd строго >= 2500)
 TempoEffects.ResolveFog = function()
 	local baseColor = State.FogColor or OriginalLighting.FogColor or Color3.fromRGB(185, 198, 220)
 	local baseStart = tonumber(State.FogStart) or OriginalLighting.FogStart or 280
-	local baseEnd = math.max(3000, tonumber(State.FogEnd) or 7000)
+	local baseEnd = math.max(2500, tonumber(State.FogEnd) or 6000)
 
 	if State.Fullbright or State.NoFog then
 		return baseColor, baseStart, 1000000
@@ -1262,15 +1894,15 @@ TempoEffects.ResolveFog = function()
 	if State.AtmoEnabled then
 		local atmoCol = State.AtmoColor or baseColor
 		local atmoDec = State.AtmoDecay or atmoCol
-		local horizonTint = atmoCol:Lerp(atmoDec, 0.30)
-		local fogCol = baseColor:Lerp(horizonTint, 0.65)
-		local d = math.clamp(tonumber(State.AtmoDensity) or 0.25, 0.05, 0.45)
-		local fogSt = math.clamp(math.floor(320 - d * 360), 140, 320)
-		local fogEn = math.clamp(math.floor(5800 - d * 6200), 3000, 5800)
+		local horizonTint = atmoCol:Lerp(atmoDec, 0.25)
+		local fogCol = baseColor:Lerp(horizonTint, 0.45)
+		local d = math.clamp(tonumber(State.AtmoDensity) or 0.22, 0.05, 0.40)
+		local fogSt = math.clamp(math.floor(340 - d * 360), 160, 360)
+		local fogEn = math.clamp(math.min(baseEnd, math.floor(6200 - d * 6000)), 2500, 6800)
 		return fogCol, fogSt, fogEn
 	end
 
-	return baseColor, math.clamp(baseStart, 120, 450), math.clamp(baseEnd, 3000, 6500)
+	return baseColor, math.clamp(baseStart, 140, 450), math.clamp(baseEnd, 2500, 7500)
 end
 
 local function setNativeLightingChildrenSuppressed(suppressed)
@@ -1387,9 +2019,9 @@ local function syncPostEffects()
 	if State.BloomEnabled then
 		local b = ensureEffect("Bloom", "BloomEffect")
 		b.Enabled = true
-		b.Intensity = State.BloomIntensity
+		b.Intensity = math.clamp(State.BloomIntensity, 0, 0.40)
 		b.Size = State.BloomSize
-		b.Threshold = State.BloomThreshold
+		b.Threshold = math.max(0.80, State.BloomThreshold or 0.84)
 	elseif TempoEffects.Bloom then
 		TempoEffects.Bloom.Enabled = false
 	end
@@ -1397,8 +2029,8 @@ local function syncPostEffects()
 	if State.CCEnabled then
 		local cc = ensureEffect("CC", "ColorCorrectionEffect")
 		cc.Enabled = true
-		cc.Saturation = State.CCSaturation
-		cc.Contrast = State.CCContrast
+		cc.Saturation = math.clamp(State.CCSaturation, -0.30, 0.30)
+		cc.Contrast = math.clamp(State.CCContrast, -0.15, 0.15)
 		cc.Brightness = State.CCBrightness
 		cc.TintColor = State.CCTint
 	elseif TempoEffects.CC then
@@ -1866,7 +2498,7 @@ local function restoreOriginalLighting()
 	State.GlobalShadows = true
 	State.FogColor = OriginalLighting.FogColor
 	State.FogStart = OriginalLighting.FogStart
-	State.FogEnd = math.max(3000, OriginalLighting.FogEnd)
+	State.FogEnd = math.max(2500, OriginalLighting.FogEnd)
 	State.BloomEnabled = false
 	State.CCEnabled = false
 	State.AtmoEnabled = false
@@ -1900,13 +2532,14 @@ local function restoreOriginalLighting()
 end
 
 local function applyPreset(presetName)
-	if presetName == "Стандарт (Сброс)" or not PRESETS[presetName] then
+	local resolvedName = TempoEffects.ResolvePresetName(presetName)
+	if resolvedName == "Стандарт (Сброс)" or not PRESETS[resolvedName] then
 		restoreOriginalLighting()
 		return
 	end
 
-	local p = PRESETS[presetName]
-	State.ActivePreset = presetName
+	local p = PRESETS[resolvedName]
+	State.ActivePreset = resolvedName
 	State.CustomLighting = true
 	State.GlobalShadows = (p.GlobalShadows ~= false)
 	State.ClockTime = p.ClockTime
@@ -1921,7 +2554,7 @@ local function applyPreset(presetName)
 
 	State.FogColor = p.FogColor or OriginalLighting.FogColor
 	State.FogStart = p.FogStart or 280
-	State.FogEnd = math.max(3000, p.FogEnd or 7000)
+	State.FogEnd = math.max(2500, p.FogEnd or 6000)
 
 	pcall(function()
 		Lighting.ColorShift_Bottom = p.ColorShiftBottom
@@ -1942,28 +2575,31 @@ local function applyPreset(presetName)
 		State.CloudsDensity = p.Clouds.Density
 		State.CloudsColor = p.Clouds.Color
 		syncCloudsEngine()
+	else
+		State.CloudsEnabled = false
+		syncCloudsEngine()
 	end
 
 	State.StormLightningEnabled = (p.Lightning == true)
 
 	State.BloomEnabled = p.Bloom and p.Bloom.Enabled or false
 	if p.Bloom and p.Bloom.Enabled then
-		State.BloomIntensity = math.clamp(p.Bloom.Intensity, 0, 0.45)
+		State.BloomIntensity = math.clamp(p.Bloom.Intensity, 0, 0.40)
 		State.BloomSize = p.Bloom.Size
-		State.BloomThreshold = math.max(0.8, p.Bloom.Threshold or 0.82)
+		State.BloomThreshold = math.max(0.80, p.Bloom.Threshold or 0.84)
 	end
 
 	State.CCEnabled = p.CC and p.CC.Enabled or false
 	if p.CC and p.CC.Enabled then
-		State.CCSaturation = math.clamp(p.CC.Saturation, -0.3, 0.3)
-		State.CCContrast = math.clamp(p.CC.Contrast, -0.2, 0.2)
+		State.CCSaturation = math.clamp(p.CC.Saturation, -0.30, 0.30)
+		State.CCContrast = math.clamp(p.CC.Contrast, -0.15, 0.15)
 		State.CCBrightness = p.CC.Brightness
 		State.CCTint = p.CC.Tint
 	end
 
 	State.AtmoEnabled = p.Atmo and p.Atmo.Enabled or false
 	if p.Atmo and p.Atmo.Enabled then
-		State.AtmoDensity = math.clamp(p.Atmo.Density, 0, 0.4)
+		State.AtmoDensity = math.clamp(p.Atmo.Density, 0, 0.40)
 		State.AtmoHaze = p.Atmo.Haze
 		State.AtmoGlare = p.Atmo.Glare
 		State.AtmoColor = p.Atmo.Color
@@ -1983,11 +2619,9 @@ local function applyPreset(presetName)
 		State.SunRaysSpread = p.SunRays.Spread
 	end
 
-	if p.AmbientParticles ~= nil then
-		State.AmbientParticlesEnabled = (p.AmbientParticles == true)
-		if type(SpawnAmbientParticles) == "function" then
-			SpawnAmbientParticles(State.AmbientParticlesEnabled)
-		end
+	State.AmbientParticlesEnabled = (p.AmbientParticles == true)
+	if type(SpawnAmbientParticles) == "function" then
+		SpawnAmbientParticles(State.AmbientParticlesEnabled)
 	end
 
 	applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
@@ -6161,11 +6795,29 @@ local function resolveIdleVFXStyle()
 	local preset = State.ActivePreset or ""
 	local mapLower = string.lower(State.MapTheme or "")
 
-	if (seasonsOn and State.CurrentSeason == "Spring") or preset == "Sakura Blossom" or preset == "Vibecode Pink" or (State.WeatherEnabled and string.find(State.WeatherType or "", "Сакура")) then
+	if
+		(seasonsOn and State.CurrentSeason == "Spring")
+		or string.find(preset, "Sakura", 1, true)
+		or string.find(preset, "Blossom", 1, true)
+		or string.find(preset, "Vibecode Pink", 1, true)
+		or string.find(preset, "Pastel Dream", 1, true)
+		or (State.WeatherEnabled and string.find(State.WeatherType or "", "Сакура"))
+	then
 		return "Sakura", ColorSequence.new(Color3.fromRGB(255, 180, 212), Color3.fromRGB(255, 224, 240)), Vector3.new(1.0, -1.6, 0), NumberRange.new(-85, 85), 0.75
-	elseif (seasonsOn and State.CurrentSeason == "Autumn") or preset == "Sunset Inari" or preset == "RTX Golden Evening" then
+	elseif
+		(seasonsOn and State.CurrentSeason == "Autumn")
+		or string.find(preset, "Sunset Inari", 1, true)
+		or string.find(preset, "Golden Hour", 1, true)
+		or string.find(preset, "Autumn Maple", 1, true)
+	then
 		return "Autumn", ColorSequence.new(Color3.fromRGB(255, 172, 72), Color3.fromRGB(235, 102, 48)), Vector3.new(0.8, 1.2, 0), NumberRange.new(-75, 75), 0.80
-	elseif preset == "Cyberpunk Night" or preset == "Vaporwave 80s" or string.find(mapLower, "cyber") or string.find(mapLower, "neon") then
+	elseif
+		string.find(preset, "^%[Cyber%]")
+		or string.find(preset, "Vaporwave 80s", 1, true)
+		or string.find(preset, "Synthwave", 1, true)
+		or string.find(mapLower, "cyber")
+		or string.find(mapLower, "neon")
+	then
 		return "Cyberpunk", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 58, 214)), Vector3.new(0, 2.2, 0), NumberRange.new(-60, 60), 1.0
 	end
 	return "Default", ColorSequence.new(Color3.fromRGB(255, 210, 238), Color3.fromRGB(190, 220, 255)), Vector3.new(0, 1.4, 0), NumberRange.new(-55, 55), 0.85
@@ -6278,13 +6930,39 @@ local function resolveFootstepStyle(floorMat)
 	local preset = State.ActivePreset or ""
 	local mapLower = string.lower(State.MapTheme or "")
 
-	if preset == "Cyberpunk Night" or preset == "Vaporwave 80s" or floorMat == Enum.Material.Neon or string.find(mapLower, "cyber") or string.find(mapLower, "neon") then
+	if
+		string.find(preset, "^%[Cyber%]")
+		or string.find(preset, "Vaporwave 80s", 1, true)
+		or string.find(preset, "Synthwave", 1, true)
+		or floorMat == Enum.Material.Neon
+		or string.find(mapLower, "cyber")
+		or string.find(mapLower, "neon")
+	then
 		return "Cyberpunk", "rbxassetid://15502508460", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 65, 215)), 0.95
-	elseif (seasonsOn and State.CurrentSeason == "Winter") or preset == "Arctic Winter" or preset == "Pale Frost Shader" or floorMat == Enum.Material.Snow or floorMat == Enum.Material.Ice or floorMat == Enum.Material.Glacier then
+	elseif
+		(seasonsOn and State.CurrentSeason == "Winter")
+		or string.find(preset, "Frost", 1, true)
+		or string.find(preset, "Blizzard", 1, true)
+		or string.find(preset, "Alpine", 1, true)
+		or floorMat == Enum.Material.Snow
+		or floorMat == Enum.Material.Ice
+		or floorMat == Enum.Material.Glacier
+	then
 		return "Snow", "rbxassetid://243660364", ColorSequence.new(Color3.fromRGB(245, 250, 255), Color3.fromRGB(205, 228, 255)), 0.55
-	elseif (seasonsOn and State.CurrentSeason == "Spring") or preset == "Sakura Blossom" or preset == "Vibecode Pink" then
+	elseif
+		(seasonsOn and State.CurrentSeason == "Spring")
+		or string.find(preset, "Sakura", 1, true)
+		or string.find(preset, "Blossom", 1, true)
+		or string.find(preset, "Vibecode Pink", 1, true)
+		or string.find(preset, "Pastel Dream", 1, true)
+	then
 		return "Sakura", "rbxassetid://15983966825", ColorSequence.new(Color3.fromRGB(255, 188, 218), Color3.fromRGB(162, 232, 188)), 0.60
-	elseif (seasonsOn and State.CurrentSeason == "Autumn") or preset == "Sunset Inari" then
+	elseif
+		(seasonsOn and State.CurrentSeason == "Autumn")
+		or string.find(preset, "Sunset Inari", 1, true)
+		or string.find(preset, "Golden Hour", 1, true)
+		or string.find(preset, "Autumn Maple", 1, true)
+	then
 		return "Autumn", "rbxassetid://243660364", ColorSequence.new(Color3.fromRGB(245, 168, 76), Color3.fromRGB(198, 114, 54)), 0.50
 	elseif (seasonsOn and State.CurrentSeason == "Summer") or floorMat == Enum.Material.Grass or floorMat == Enum.Material.LeafyGrass then
 		return "Grass", "rbxassetid://243660364", ColorSequence.new(Color3.fromRGB(128, 224, 118), Color3.fromRGB(86, 178, 92)), 0.45
@@ -10146,103 +10824,297 @@ GlobalEnv.__TempoVisualsCleanup = fullDestroy
 end)()
 
 -- ============================================================================
--- ВКЛАДКА 1: PRESETS (ПРЕСЕТЫ ОСВЕЩЕНИЯ И БЫСТРЫЕ СЦЕНЫ)
+-- ВКЛАДКА 1: PRESETS (ПРЕСЕТЫ ОСВЕЩЕНИЯ И ВИТРИНА QUICK SCENES GRID)
 -- ============================================================================
 ;(function()
 	local T = Tabs.Presets
 
 	local secPresetMain = T:Section({
-		Title = "Atmosphere Presets",
+		Title = "Atmosphere Presets (40+)",
 		Icon = "lucide:wand-sparkles",
 		Box = true,
 		BoxBorder = true,
 		Opened = true,
 	})
 
-	local presetNames = {
-		"Стандарт (Сброс)",
-		"Vibecode Pink",
-		"Tempo Aurora",
-		"RTX Realistic Midday",
-		"RTX Golden Evening",
-		"Tokyowami Shader",
-		"Pale Frost Shader",
-		"Dreamy Night Shader",
-		"Stormy Thunder",
-		"Dreamy Galaxy",
-		"Bright Day",
-		"Sunset Inari",
-		"Rainy Overcast",
-		"Desert Mirage",
-		"Sakura Blossom",
-		"Cyberpunk Night",
-		"Arctic Winter",
-		"Vaporwave 80s",
-		"Deep Nebula",
-	}
+	-- Полный категоризированный список пресетов ([Day], [Night], [Weather], [Retro], [Cyber], [Nature])
+	local presetNames = {}
+	local seenPresets = {}
+	for _, name in ipairs(TempoEffects.PresetOrder) do
+		if name == "Стандарт (Сброс)" or PRESETS[name] then
+			table.insert(presetNames, name)
+			seenPresets[name] = true
+		end
+	end
+	local extraPresets = {}
+	for name in pairs(PRESETS) do
+		if not seenPresets[name] then
+			table.insert(extraPresets, name)
+		end
+	end
+	table.sort(extraPresets)
+	for _, name in ipairs(extraPresets) do
+		table.insert(presetNames, name)
+	end
+
+	local syncingPresetDropdown = false
+	local tileStrokesByPreset = {}
+
+	local function refreshQuickSceneHighlight(activeName)
+		local resolved = TempoEffects.ResolvePresetName(activeName)
+		for presetKey, stroke in pairs(tileStrokesByPreset) do
+			if stroke and stroke.Parent then
+				local isSelected = (presetKey == resolved)
+				stroke.Thickness = isSelected and 1.8 or 1.0
+				stroke.Transparency = isSelected and 0.12 or 0.78
+			end
+		end
+	end
 
 	local PresetDropdown = secPresetMain:Dropdown({
 		Flag = "ActivePreset",
 		Title = "Выбор пресета атмосферы",
-		Desc = "Применяет Skybox, Bloom, ColorCorrection, Atmosphere и освещение",
+		Desc = "40 сцен по категориям: [Day], [Night], [Weather], [Retro], [Cyber], [Nature]",
 		Values = presetNames,
 		Value = "Стандарт (Сброс)",
 		SearchBarEnabled = true,
 		Callback = function(selected)
-			applyPreset(selected)
+			if syncingPresetDropdown then
+				return
+			end
+			local resolved = TempoEffects.ResolvePresetName(selected)
+			applyPreset(resolved)
+			refreshQuickSceneHighlight(resolved)
 			WindUI:Notify({
 				Title = "Пресет применён",
-				Content = "Активна атмосфера: " .. tostring(selected),
+				Content = "Активна атмосфера: " .. tostring(resolved),
 				Icon = "lucide:sparkles",
 				Duration = 3,
 			})
 		end,
 	})
 
-
 	secPresetMain:Toggle({
 		Flag = "SmoothPresetTransition",
 		Title = "Плавный переход освещения (Tween)",
-		Desc = "Мягкая анимация смены яркости, времени и оттенков",
+		Desc = "Мягкая анимация смены яркости, времени суток и оттенков",
 		Value = true,
 		Callback = function(v)
 			State.SmoothPresetTransition = v
 		end,
 	})
 
-
 	local secQuickScenes = T:Section({
-		Title = "Quick Scenes",
+		Title = "Quick Scenes • Витрина сцен",
 		Icon = "lucide:sparkles",
 		Box = true,
 		BoxBorder = true,
 		Opened = true,
 	})
 
+	-- Витрина 12 топовых сцен (сетка 3×4 с цветными градиентами и иконками)
 	local quickScenes = {
-		{ Name = "Vibecode Pink", Desc = "Розово-фиолетовый монохром, мягкий Bloom, облака Pink Galaxy и парящие частицы", Color = "#FF69B4" },
-		{ Name = "Tempo Aurora", Desc = "Фирменное северное сияние и глубокие фиолетово-голубые тона", Color = "#7C3AED" },
-		{ Name = "RTX Realistic Midday", Desc = "Фотореалистичный день с объёмными облаками, бликами и боке", Color = "#0EA5E9" },
-		{ Name = "Tokyowami Shader", Desc = "Японский закатный шейдер с мягким блюром и тёплыми облаками", Color = "#EA580C" },
-		{ Name = "Pale Frost Shader", Desc = "Морозная северная атмосфера с густой дымкой и ярким свечением", Color = "#60A5FA" },
-		{ Name = "Dreamy Night Shader", Desc = "Сказочная неоновая ночь с софт-блюром и звёздным небом", Color = "#6366F1" },
-		{ Name = "Stormy Thunder", Desc = "Свинцовые грозовые тучи, мрачный контраст и молнии в небе", Color = "#475569" },
-		{ Name = "Sakura Blossom", Desc = "Весенний розовый закат в стиле цветущей сакуры", Color = "#EC4899" },
-		{ Name = "Cyberpunk Night", Desc = "Неоновая полночь с контрастными бликами", Color = "#06B6D4" },
+		{
+			Title = "Vibecode Pink",
+			Tag = "Pink Galaxy • Particles",
+			Preset = "[Retro] Vibecode Pink",
+			Icon = "lucide:heart",
+			GradA = "#DB2777",
+			GradB = "#9333EA",
+		},
+		{
+			Title = "Tempo Aurora",
+			Tag = "Northern Lights",
+			Preset = "[Night] Tempo Aurora",
+			Icon = "lucide:sparkles",
+			GradA = "#6D28D9",
+			GradB = "#0284C7",
+		},
+		{
+			Title = "Sakura Dream",
+			Tag = "Blossom Petals",
+			Preset = "[Nature] Sakura Dream",
+			Icon = "lucide:flower-2",
+			GradA = "#EC4899",
+			GradB = "#F472B6",
+		},
+		{
+			Title = "Cyberpunk",
+			Tag = "Neon Midnight",
+			Preset = "[Cyber] Neon City",
+			Icon = "lucide:zap",
+			GradA = "#0891B2",
+			GradB = "#7C3AED",
+		},
+		{
+			Title = "Winter Frost",
+			Tag = "Crisp Snowfall",
+			Preset = "[Weather] Winter Frost",
+			Icon = "lucide:snowflake",
+			GradA = "#2563EB",
+			GradB = "#38BDF8",
+		},
+		{
+			Title = "Sunset",
+			Tag = "Inari Horizon",
+			Preset = "[Day] Sunset Inari",
+			Icon = "lucide:sunset",
+			GradA = "#EA580C",
+			GradB = "#DB2777",
+		},
+		{
+			Title = "Vaporwave 80s",
+			Tag = "Pink Synth 80s",
+			Preset = "[Retro] Vaporwave 80s",
+			Icon = "lucide:radio",
+			GradA = "#D946EF",
+			GradB = "#6366F1",
+		},
+		{
+			Title = "Golden Hour",
+			Tag = "Warm Sunlit",
+			Preset = "[Day] Golden Hour",
+			Icon = "lucide:sun",
+			GradA = "#D97706",
+			GradB = "#E11D48",
+		},
+		{
+			Title = "Pacific Coast",
+			Tag = "Ocean Breeze",
+			Preset = "[Day] Pacific Coast",
+			Icon = "lucide:compass",
+			GradA = "#0284C7",
+			GradB = "#14B8A6",
+		},
+		{
+			Title = "Midnight City",
+			Tag = "Starlit Skyline",
+			Preset = "[Night] Midnight City",
+			Icon = "lucide:moon-star",
+			GradA = "#1D4ED8",
+			GradB = "#4338CA",
+		},
+		{
+			Title = "Deep Ocean",
+			Tag = "Abyssal Cyan",
+			Preset = "[Nature] Deep Ocean",
+			Icon = "lucide:waves",
+			GradA = "#0369A1",
+			GradB = "#0D9488",
+		},
+		{
+			Title = "Pastel Dream",
+			Tag = "Cotton Sky",
+			Preset = "[Day] Pastel Dream",
+			Icon = "lucide:palette",
+			GradA = "#9333EA",
+			GradB = "#EC4899",
+		},
 	}
 
-	for _, sc in ipairs(quickScenes) do
-		secQuickScenes:Button({
-			Title = "✦  " .. sc.Name,
-			Desc = sc.Desc,
-			Color = Color3.fromHex(sc.Color),
-			Callback = function()
-				pcall(function()
-					PresetDropdown:Select(sc.Name)
-				end)
-				applyPreset(sc.Name)
-			end,
-		})
+	local function styleShowcaseTile(tileBtn, sc)
+		pcall(function()
+			local frame = tileBtn and tileBtn.ElementFrame
+			if not frame then
+				return
+			end
+			local colA = Color3.fromHex(sc.GradA)
+			local colB = Color3.fromHex(sc.GradB)
+
+			frame.AutomaticSize = Enum.AutomaticSize.None
+			frame.Size = UDim2.new(frame.Size.X.Scale, frame.Size.X.Offset, 0, 58)
+			if frame:IsA("ImageButton") or frame:IsA("ImageLabel") then
+				frame.ImageColor3 = Color3.fromRGB(255, 255, 255)
+				frame.ImageTransparency = 0.04
+			else
+				frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+				frame.BackgroundTransparency = 0.04
+			end
+
+			local oldGrad = frame:FindFirstChild("_TempoTileGradient")
+			if oldGrad then
+				oldGrad:Destroy()
+			end
+			local grad = Instance.new("UIGradient")
+			grad.Name = "_TempoTileGradient"
+			grad.Rotation = 35
+			grad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, colA),
+				ColorSequenceKeypoint.new(1, colB),
+			})
+			grad.Parent = frame
+
+			local oldStroke = frame:FindFirstChild("_TempoTileStroke")
+			if oldStroke then
+				oldStroke:Destroy()
+			end
+			local stroke = Instance.new("UIStroke")
+			stroke.Name = "_TempoTileStroke"
+			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			stroke.Color = Color3.fromRGB(255, 255, 255)
+			stroke.Thickness = 1.0
+			stroke.Transparency = 0.78
+			stroke.Parent = frame
+			tileStrokesByPreset[sc.Preset] = stroke
+
+			for _, descInst in ipairs(frame:GetDescendants()) do
+				if descInst:IsA("TextLabel") then
+					descInst.TextWrapped = false
+					descInst.TextTruncate = Enum.TextTruncate.AtEnd
+					if descInst.Text == sc.Title then
+						descInst.TextSize = 13
+						descInst.TextColor3 = Color3.fromRGB(255, 255, 255)
+					elseif descInst.Text == sc.Tag then
+						descInst.TextSize = 11
+						descInst.TextColor3 = Color3.fromRGB(240, 244, 255)
+						descInst.TextTransparency = 0.16
+					end
+				end
+			end
+		end)
+	end
+
+	local COLUMNS_PER_ROW = 3
+	for rowStart = 1, #quickScenes, COLUMNS_PER_ROW do
+		local rowContainer = (type(secQuickScenes.Group) == "function") and secQuickScenes:Group() or secQuickScenes
+		if rowContainer ~= secQuickScenes then
+			pcall(function()
+				if rowContainer.ElementFrame then
+					rowContainer.ElementFrame.AutomaticSize = Enum.AutomaticSize.None
+					rowContainer.ElementFrame.Size = UDim2.new(1, 0, 0, 58)
+				end
+			end)
+		end
+
+		for colIdx = 0, COLUMNS_PER_ROW - 1 do
+			local sc = quickScenes[rowStart + colIdx]
+			if sc then
+				local tileBtn = rowContainer:Button({
+					Title = sc.Title,
+					Desc = sc.Tag,
+					Icon = sc.Icon,
+					Size = "Small",
+					Color = Color3.fromHex(sc.GradA),
+					Callback = function()
+						syncingPresetDropdown = true
+						pcall(function()
+							PresetDropdown:Select(sc.Preset)
+						end)
+						syncingPresetDropdown = false
+
+						applyPreset(sc.Preset)
+						refreshQuickSceneHighlight(sc.Preset)
+						WindUI:Notify({
+							Title = "Quick Scene: " .. sc.Title,
+							Content = "Активна сцена: " .. sc.Preset,
+							Icon = sc.Icon,
+							Duration = 2.5,
+						})
+					end,
+				})
+				styleShowcaseTile(tileBtn, sc)
+			end
+		end
 	end
 
 	secQuickScenes:Divider()
@@ -10251,9 +11123,12 @@ end)()
 		Icon = "lucide:rotate-ccw",
 		Justify = "Center",
 		Callback = function()
+			syncingPresetDropdown = true
 			pcall(function()
 				PresetDropdown:Select("Стандарт (Сброс)")
 			end)
+			syncingPresetDropdown = false
+			refreshQuickSceneHighlight("Стандарт (Сброс)")
 			restoreOriginalLighting()
 			WindUI:Notify({
 				Title = "Освещение сброшено",
@@ -13352,7 +14227,9 @@ end)()
 		end
 
 		-- Сначала применяем базовый пресет (если выбран), затем накладываем сохранённые поля State
-		local targetPreset = type(decoded.ActivePreset) == "string" and decoded.ActivePreset or "Стандарт (Сброс)"
+		local rawPreset = type(decoded.ActivePreset) == "string" and decoded.ActivePreset or "Стандарт (Сброс)"
+		local targetPreset = TempoEffects.ResolvePresetName(rawPreset)
+		decoded.ActivePreset = targetPreset
 		if targetPreset ~= "Стандарт (Сброс)" and PRESETS[targetPreset] then
 			applyPreset(targetPreset)
 		else
