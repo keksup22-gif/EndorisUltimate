@@ -229,7 +229,9 @@ local State = {
 	CustomLighting = false,
 	Fullbright = false,
 	NoFog = false,
-	FogEnd = math.max(3500, Lighting.FogEnd),
+	FogColor = Lighting.FogColor,
+	FogStart = Lighting.FogStart,
+	FogEnd = math.max(3000, Lighting.FogEnd),
 	GlobalShadows = true,
 	ClockTime = Lighting.ClockTime,
 	TimeCycle = false,
@@ -364,17 +366,17 @@ local State = {
 
 	-- Луч граба FTAP (Grab Beam)
 	GrabEnabled = true,
-	GrabSkin = "Soft Glow (Vibecode)",
+	GrabSkin = "Default",
 	GrabColor1 = Color3.fromRGB(255, 150, 205),
 	GrabColor2 = Color3.fromRGB(255, 255, 255),
 	GrabRainbow = false,
 	GrabRainbowSpeed = 1.0,
 	GrabSyncServer = false,
-	GrabWidth = 2.0,
-	GrabTextureSpeed = 1.4,
+	GrabWidth = 0.85,
+	GrabTextureSpeed = 1.0,
 	GrabCurve = 0,
 	GrabLightEmission = 1.0,
-	GrabTransparency = 0.5,
+	GrabTransparency = 0.15,
 	GrabHandView = false,
 	GrabHandSide = "Правая рука",
 	GrabSoundMode = "Стандартный",
@@ -1127,7 +1129,6 @@ local TempoEffects = {
 	SunRays = nil,
 	SoftBlur = nil,
 	MotionBlur = nil,
-	LastAtmoWarnAt = 0,
 }
 
 -- Проверка технологии рендера и качества графики: Atmosphere в Voxel / ShadowMap или на слабой графике рисует видимый куб
@@ -1169,6 +1170,35 @@ local function isFutureLightingTechnology()
 	return true
 end
 
+-- Адаптивный расчёт тумана (Lighting.Fog) для ShadowMap / Voxel вместо Atmosphere
+TempoEffects.ResolveFog = function()
+	local baseColor = State.FogColor or OriginalLighting.FogColor or Color3.fromRGB(185, 198, 220)
+	local baseStart = tonumber(State.FogStart) or OriginalLighting.FogStart or 280
+	local baseEnd = math.max(3000, tonumber(State.FogEnd) or 7000)
+
+	if State.Fullbright or State.NoFog then
+		return baseColor, baseStart, 1000000
+	end
+
+	if isFutureLightingTechnology() then
+		return baseColor, baseStart, baseEnd
+	end
+
+	-- В ShadowMap / Voxel Atmosphere принудительно отключена: создаём мягкую глубину горизонта через Lighting.Fog
+	if State.AtmoEnabled then
+		local atmoCol = State.AtmoColor or baseColor
+		local atmoDec = State.AtmoDecay or atmoCol
+		local horizonTint = atmoCol:Lerp(atmoDec, 0.30)
+		local fogCol = baseColor:Lerp(horizonTint, 0.65)
+		local d = math.clamp(tonumber(State.AtmoDensity) or 0.25, 0.05, 0.45)
+		local fogSt = math.clamp(math.floor(320 - d * 360), 140, 320)
+		local fogEn = math.clamp(math.floor(5800 - d * 6200), 3000, 5800)
+		return fogCol, fogSt, fogEn
+	end
+
+	return baseColor, math.clamp(baseStart, 120, 450), math.clamp(baseEnd, 3000, 6500)
+end
+
 local function setNativeLightingChildrenSuppressed(suppressed)
 	for child, meta in pairs(OriginalLighting.Children) do
 		if child and child.Parent ~= nil or meta.Parent then
@@ -1208,10 +1238,10 @@ local function ensureEffect(slot, className)
 end
 
 local function destroyAllTempoLightingEffects()
-	for k, obj in pairs(TempoEffects) do
-		if k ~= "MotionBlur" and k ~= "LastAtmoWarnAt" and k ~= "ClampAmbient" then
-			safeDestroy(obj)
-			TempoEffects[k] = nil
+	for _, slot in ipairs({ "Sky", "Bloom", "CC", "Atmo", "DOF", "SunRays", "SoftBlur" }) do
+		if TempoEffects[slot] ~= nil then
+			safeDestroy(TempoEffects[slot])
+			TempoEffects[slot] = nil
 		end
 	end
 end
@@ -1279,6 +1309,7 @@ local function syncPostEffects()
 		setNativeLightingChildrenSuppressed(true)
 	end
 
+	-- Bloom и ColorCorrection работают на любой технологии рендера (Future, ShadowMap, Voxel, Compatibility)
 	if State.BloomEnabled then
 		local b = ensureEffect("Bloom", "BloomEffect")
 		b.Enabled = true
@@ -1300,19 +1331,9 @@ local function syncPostEffects()
 		TempoEffects.CC.Enabled = false
 	end
 
-	-- Жесткая защита от рваного неба (куба): если рендер НЕ Future (или слабая графика), принудительно выключаем и удаляем Atmosphere
-	if not isFutureLightingTechnology() then
-		if State.AtmoEnabled then
-			local nowWarn = tick()
-			if nowWarn - (TempoEffects.LastAtmoWarnAt or 0) >= 2.0 then
-				TempoEffects.LastAtmoWarnAt = nowWarn
-				warn("[Tempo] Для пресетов с Atmosphere нужен Future рендер")
-			end
-		end
-		State.AtmoEnabled = false
-	end
-
-	if State.AtmoEnabled then
+	-- Адаптация под ShadowMap / Voxel: если Lighting.Technology ~= Future, принудительно удаляем Atmosphere без спама в консоль и включаем Lighting.Fog
+	local isFuture = isFutureLightingTechnology()
+	if isFuture and State.AtmoEnabled then
 		local atmo = ensureEffect("Atmo", "Atmosphere")
 		atmo.Density = math.clamp(State.AtmoDensity, 0, 0.35)
 		atmo.Haze = State.AtmoHaze
@@ -1332,6 +1353,23 @@ local function syncPostEffects()
 		for _, ch in ipairs(Lighting:GetChildren()) do
 			if ch:IsA("Atmosphere") and string.find(ch.Name, "^_Tempo_") then
 				safeDestroy(ch)
+			end
+		end
+		if not isFuture then
+			for _, ch in ipairs(Lighting:GetChildren()) do
+				if ch:IsA("Atmosphere") then
+					pcall(function()
+						ch.Parent = nil
+					end)
+				end
+			end
+			if State.AtmoEnabled or State.CustomLighting or (State.ActivePreset ~= "Стандарт (Сброс)") then
+				local fogCol, fogSt, fogEn = TempoEffects.ResolveFog()
+				pcall(function()
+					Lighting.FogColor = fogCol
+					Lighting.FogStart = fogSt
+					Lighting.FogEnd = fogEn
+				end)
 			end
 		end
 	end
@@ -1715,6 +1753,7 @@ local function syncLightingProperties(useTween)
 		return
 	end
 
+	local fogCol, fogSt, fogEn = TempoEffects.ResolveFog()
 	local targetProps = {
 		ClockTime = State.ClockTime,
 		Brightness = math.clamp(State.Brightness, 1.0, 2.5),
@@ -1725,7 +1764,9 @@ local function syncLightingProperties(useTween)
 		ShadowSoftness = math.clamp(State.ShadowSoftness, 0.1, 0.4),
 		EnvironmentDiffuseScale = State.EnvDiffuse,
 		EnvironmentSpecularScale = State.EnvSpecular,
-		FogEnd = State.NoFog and 1000000 or math.max(3500, State.FogEnd or 7000),
+		FogColor = fogCol,
+		FogStart = fogSt,
+		FogEnd = fogEn,
 	}
 	Lighting.GlobalShadows = (State.GlobalShadows ~= false)
 
@@ -1749,6 +1790,9 @@ local function restoreOriginalLighting()
 	State.CustomLighting = false
 	State.CustomSky = false
 	State.GlobalShadows = true
+	State.FogColor = OriginalLighting.FogColor
+	State.FogStart = OriginalLighting.FogStart
+	State.FogEnd = math.max(3000, OriginalLighting.FogEnd)
 	State.BloomEnabled = false
 	State.CCEnabled = false
 	State.AtmoEnabled = false
@@ -1801,13 +1845,12 @@ local function applyPreset(presetName)
 	State.ColorShiftTop = p.ColorShiftTop
 	State.ShadowSoftness = math.clamp(p.ShadowSoftness or 0.22, 0.1, 0.4)
 
-	State.FogEnd = math.max(3500, p.FogEnd or 7000)
+	State.FogColor = p.FogColor or OriginalLighting.FogColor
+	State.FogStart = p.FogStart or 280
+	State.FogEnd = math.max(3000, p.FogEnd or 7000)
 
 	pcall(function()
 		Lighting.ColorShift_Bottom = p.ColorShiftBottom
-		Lighting.FogColor = p.FogColor
-		Lighting.FogStart = p.FogStart
-		Lighting.FogEnd = State.NoFog and 1000000 or State.FogEnd
 	end)
 
 	State.CustomSky = true
@@ -2785,16 +2828,11 @@ end
 -- 8. МОДУЛЬ КАСТОМИЗАЦИИ ЛУЧА ГРАБА FTAP (GRAB BEAM SUITE)
 -- ============================================================================
 local GRAB_SKIN_TEXTURES = {
-	["Soft Glow (Vibecode)"] = "rbxassetid://243660364",
-	["Default"] = "rbxassetid://103833941356941",
-	["Gamepass"] = "rbxassetid://90641888604848",
-	["Wave"] = "rbxassetid://133861607819149",
-	["Fire"] = "rbxassetid://91741727165537",
-	["Chain"] = "rbxassetid://81358145120405",
-	["Pyramid"] = "rbxassetid://135934660517255",
-	["Dots"] = "rbxassetid://9169659357",
-	["Audio Visualizer"] = "rbxassetid://81588563590679",
-	["No Texture (Чистый неон)"] = "",
+	["Default"] = "rbxassetid://1316045217",
+	["Smoke"] = "rbxassetid://243660364",
+	["Neon"] = "rbxassetid://9968344372",
+	["Energy"] = "rbxassetid://81588563590679",
+	["No Texture"] = "",
 }
 
 local ActiveGrabFX = {
@@ -4061,90 +4099,75 @@ local function stepGrabVisuals(now)
 		ActiveGrabFX.Beam = beam
 	end
 
-	-- 1) Основной луч (мягкая широкая струя света Vibecode без вмешательства в физику натяжения)
+	-- 1) Основной луч граба (чистые текстуры без ряби, мерцания и Z-fighting, без вмешательства в физику натяжения)
 	if State.GrabEnabled and beam and beam.Parent then
 		pcall(function()
-			local isSoftGlow = (State.GrabSkin == "Soft Glow (Vibecode)")
-			local skinTex = GRAB_SKIN_TEXTURES[State.GrabSkin]
-			if skinTex == nil then
-				skinTex = GRAB_SKIN_TEXTURES["Soft Glow (Vibecode)"]
+			if ActiveGrabFX.SoftCoreBeam then
+				safeDestroy(ActiveGrabFX.SoftCoreBeam)
+				ActiveGrabFX.SoftCoreBeam = nil
 			end
 
-			if isSoftGlow then
-				-- Мягкая широкая струя света (rbxassetid://243660364), градиент от белого центра к розовым краям
-				local edgePink = c1
-				local centerWhite = Color3.new(1, 1, 1):Lerp(c2, 0.2)
-				local w0 = math.clamp(State.GrabWidth, 1.5, 3.0)
-				local w1 = math.clamp(w0 * 1.35, 1.5, 3.0)
-				local baseTrans = math.clamp(State.GrabTransparency, 0.35, 0.85)
+			local skinName = (GRAB_SKIN_TEXTURES[State.GrabSkin] ~= nil) and State.GrabSkin or "Default"
+			local skinTex = GRAB_SKIN_TEXTURES[skinName]
 
-				beam.Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, edgePink),
-					ColorSequenceKeypoint.new(0.5, centerWhite),
-					ColorSequenceKeypoint.new(1, edgePink),
-				})
-				beam.Width0 = w0
-				beam.Width1 = w1
-				if beam.Texture ~= skinTex then
-					beam.Texture = skinTex
-					beam.TextureMode = Enum.TextureMode.Wrap
-					beam.TextureLength = 3.8
-				end
-				beam.TextureSpeed = State.GrabTextureSpeed
-				beam.LightInfluence = 0
-				beam.LightEmission = 1
+			local targetMode = Enum.TextureMode.Stretch
+			local targetLen = 1
+			local targetSpeed = 0
+			if skinName == "Smoke" then
+				targetMode = Enum.TextureMode.Wrap
+				targetLen = 8
+				targetSpeed = math.clamp(tonumber(State.GrabTextureSpeed) or 1.0, 0, 1.5)
+			elseif skinName == "Energy" then
+				targetMode = Enum.TextureMode.Wrap
+				targetLen = 6
+				targetSpeed = math.clamp(tonumber(State.GrabTextureSpeed) or 1.0, 0, 1.5)
+			end
+
+			local targetWidth = math.clamp(tonumber(State.GrabWidth) or 0.85, 0.05, 3.5)
+			local targetTrans = math.clamp(tonumber(State.GrabTransparency) or 0.15, 0, 0.95)
+			local targetLightEm = math.clamp(tonumber(State.GrabLightEmission) or 1.0, 0, 1)
+
+			local cache = ActiveGrabFX.LastBeamCache
+			if not cache or cache.Beam ~= beam then
+				cache = { Beam = beam }
+				ActiveGrabFX.LastBeamCache = cache
 				beam.FaceCamera = true
-				beam.Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, math.clamp(baseTrans + 0.08, 0, 0.95)),
-					NumberSequenceKeypoint.new(0.5, baseTrans),
-					NumberSequenceKeypoint.new(1, math.clamp(baseTrans + 0.12, 0, 0.95)),
-				})
+				beam.LightInfluence = 0
+				beam.Segments = 32
+			end
 
-				-- Белая сердцевина внутри широкого розового ореола (от белого в центре к розовому по краям поперек струи)
-				local coreBeam = ActiveGrabFX.SoftCoreBeam
-				if not coreBeam or not coreBeam.Parent then
-					coreBeam = Instance.new("Beam")
-					coreBeam.Name = "_Tempo_GrabSoftCore"
-					coreBeam.Texture = "rbxassetid://243660364"
-					coreBeam.TextureMode = Enum.TextureMode.Wrap
-					coreBeam.TextureLength = 3.4
-					coreBeam.FaceCamera = true
-					coreBeam.LightEmission = 1
-					coreBeam.LightInfluence = 0
-					coreBeam.Segments = 24
-					coreBeam.Parent = beam.Parent
-					ActiveGrabFX.SoftCoreBeam = trackInst(coreBeam)
+			if cache.SkinName ~= skinName or beam.Texture ~= skinTex then
+				cache.SkinName = skinName
+				beam.Texture = skinTex
+				if skinTex ~= "" then
+					beam.TextureMode = targetMode
+					beam.TextureLength = targetLen
 				end
-				coreBeam.Attachment0 = beam.Attachment0
-				coreBeam.Attachment1 = beam.Attachment1
-				coreBeam.Width0 = w0 * 0.42
-				coreBeam.Width1 = w1 * 0.42
-				coreBeam.TextureSpeed = State.GrabTextureSpeed * 1.25
-				coreBeam.Color = ColorSequence.new(Color3.new(1, 1, 1), centerWhite)
-				coreBeam.Transparency = NumberSequence.new(math.clamp(baseTrans - 0.06, 0.28, 0.85))
-			else
-				if ActiveGrabFX.SoftCoreBeam then
-					safeDestroy(ActiveGrabFX.SoftCoreBeam)
-					ActiveGrabFX.SoftCoreBeam = nil
-				end
-
+			end
+			if cache.Speed ~= targetSpeed then
+				cache.Speed = targetSpeed
+				beam.TextureSpeed = targetSpeed
+			end
+			if cache.Width ~= targetWidth then
+				cache.Width = targetWidth
+				beam.Width0 = targetWidth
+				beam.Width1 = targetWidth
+			end
+			if cache.LightEm ~= targetLightEm then
+				cache.LightEm = targetLightEm
+				beam.LightEmission = targetLightEm
+			end
+			if cache.Trans ~= targetTrans then
+				cache.Trans = targetTrans
+				beam.Transparency = NumberSequence.new(targetTrans)
+			end
+			if cache.C1 ~= c1 or cache.C2 ~= c2 then
+				cache.C1 = c1
+				cache.C2 = c2
 				beam.Color = ColorSequence.new({
 					ColorSequenceKeypoint.new(0, c1),
 					ColorSequenceKeypoint.new(1, c2),
 				})
-				beam.Width0 = State.GrabWidth
-				beam.Width1 = State.GrabWidth
-				if beam.Texture ~= skinTex then
-					beam.Texture = skinTex
-					if skinTex ~= "" then
-						beam.TextureMode = Enum.TextureMode.Wrap
-						beam.TextureLength = 2.4
-					end
-				end
-				beam.TextureSpeed = State.GrabTextureSpeed
-				beam.LightInfluence = 0
-				beam.LightEmission = State.GrabLightEmission
-				beam.Transparency = NumberSequence.new(State.GrabTransparency)
 			end
 
 			if State.GrabHandView then
@@ -6000,41 +6023,17 @@ local IdleVFX = {
 	HostHRP = nil,
 	Att = nil,
 	Emitter = nil,
-	FadeValue = nil,
-	FadeConn = nil,
-	Active = false,
-	EmitAccum = 0.12,
+	EmitAccum = 0.2,
 	LastStyleKey = nil,
-	LastAlpha = -1,
 }
 
 local FootstepVFX = {
 	HostHRP = nil,
 	Att = nil,
 	Emitter = nil,
-	StepAccum = 0.10,
-	LastHRPPos = nil,
+	StepAccum = 0.2,
 	LastThemeKey = nil,
 }
-
-local function applyIdleEmitterFade(alpha)
-	local em = IdleVFX.Emitter
-	if not em or not em.Parent then
-		return
-	end
-	local a = math.clamp(alpha or 0, 0, 1)
-	if math.abs(a - (IdleVFX.LastAlpha or -1)) < 0.005 then
-		return
-	end
-	IdleVFX.LastAlpha = a
-	local startT = 0.06 + (1 - 0.06) * a
-	local midT = 0.24 + (1 - 0.24) * a
-	em.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, startT),
-		NumberSequenceKeypoint.new(0.65, midT),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-end
 
 local function resolveIdleVFXStyle()
 	local seasonsOn = State.SeasonsEnabled or State.AutoSeasonCycle
@@ -6042,106 +6041,99 @@ local function resolveIdleVFXStyle()
 	local mapLower = string.lower(State.MapTheme or "")
 
 	if (seasonsOn and State.CurrentSeason == "Spring") or preset == "Sakura Blossom" or preset == "Vibecode Pink" or (State.WeatherEnabled and string.find(State.WeatherType or "", "Сакура")) then
-		return "Sakura", "rbxassetid://6060542021", ColorSequence.new(Color3.fromRGB(255, 180, 212), Color3.fromRGB(255, 224, 240)), Vector3.new(1.2, -1.8, 0), NumberRange.new(-85, 85), 0.55, false
+		return "Sakura", "rbxassetid://6060542021", ColorSequence.new(Color3.fromRGB(255, 180, 212), Color3.fromRGB(255, 224, 240)), Vector3.new(1.0, -1.6, 0), NumberRange.new(-85, 85), 0.65
 	elseif (seasonsOn and State.CurrentSeason == "Autumn") or preset == "Sunset Inari" or preset == "RTX Golden Evening" then
-		return "Autumn", "rbxassetid://6703369286", ColorSequence.new(Color3.fromRGB(255, 162, 62), Color3.fromRGB(222, 92, 44)), Vector3.new(1.4, -2.1, 0), NumberRange.new(-95, 95), 0.45, false
+		return "Autumn", "rbxassetid://8983307836", ColorSequence.new(Color3.fromRGB(255, 172, 72), Color3.fromRGB(235, 102, 48)), Vector3.new(0.8, 1.2, 0), NumberRange.new(-75, 75), 0.75
 	elseif preset == "Cyberpunk Night" or preset == "Vaporwave 80s" or string.find(mapLower, "cyber") or string.find(mapLower, "neon") then
-		return "Cyberpunk", "rbxasset://textures/particles/sparkles_main.dds", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 58, 214)), Vector3.new(0, 2.6, 0), NumberRange.new(0, 0), 0.95, true
+		return "Cyberpunk", "rbxassetid://243098098", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 58, 214)), Vector3.new(0, 2.2, 0), NumberRange.new(-60, 60), 1.0
 	end
-	return "Default", "rbxasset://textures/particles/sparkles_main.dds", ColorSequence.new(Color3.fromRGB(225, 232, 255), Color3.fromRGB(175, 195, 255)), Vector3.new(0, 1.4, 0), NumberRange.new(-45, 45), 0.80, false
+	return "Default", "rbxassetid://243098098", ColorSequence.new(Color3.fromRGB(225, 235, 255), Color3.fromRGB(175, 198, 255)), Vector3.new(0, 1.4, 0), NumberRange.new(-45, 45), 0.85
 end
 
 local function ensureIdleEmitter(hrp)
-	if IdleVFX.HostHRP == hrp and IdleVFX.Emitter and IdleVFX.Emitter.Parent then
+	if IdleVFX.HostHRP == hrp and IdleVFX.Att and IdleVFX.Att.Parent == hrp and IdleVFX.Emitter and IdleVFX.Emitter.Parent == IdleVFX.Att then
 		return IdleVFX.Emitter
 	end
-	if IdleVFX.FadeConn then
-		pcall(function()
-			IdleVFX.FadeConn:Disconnect()
-		end)
-		IdleVFX.FadeConn = nil
-	end
 	safeDestroy(IdleVFX.Att)
-	safeDestroy(IdleVFX.FadeValue)
 
 	local att = Instance.new("Attachment")
 	att.Name = "_Tempo_IdleVFXAtt"
-	att.Position = Vector3.new(0, 0.8, 0)
+	att.Position = Vector3.new(0, 0.5, 0)
 	att.Parent = hrp
 
 	local pe = Instance.new("ParticleEmitter")
 	pe.Name = "_Tempo_IdleVFXEmitter"
-	pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	pe.Texture = "rbxassetid://243098098"
 	pe.LockedToPart = false
 	pe.Enabled = false
 	pe.Rate = 0
-	pe.Lifetime = NumberRange.new(1.6, 2.4)
-	pe.Speed = NumberRange.new(1.4, 3.2)
+	pe.Lifetime = NumberRange.new(2.0, 3.0)
+	pe.Speed = NumberRange.new(3.0, 5.5)
 	pe.SpreadAngle = Vector2.new(180, 180)
-	pe.Drag = 1.4
+	pe.Drag = 0.7
+	pe.Rotation = NumberRange.new(0, 360)
 	pe.LightInfluence = 0
+	pe.LightEmission = 0.85
 	pe.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.28),
-		NumberSequenceKeypoint.new(0.4, 0.52),
-		NumberSequenceKeypoint.new(0.8, 0.36),
+		NumberSequenceKeypoint.new(0, 0.15),
+		NumberSequenceKeypoint.new(0.35, 0.55),
+		NumberSequenceKeypoint.new(0.75, 0.42),
 		NumberSequenceKeypoint.new(1, 0),
 	})
+	pe.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.05),
+		NumberSequenceKeypoint.new(0.7, 0.22),
+		NumberSequenceKeypoint.new(1, 1),
+	})
 	pe.Parent = att
-
-	local fadeVal = Instance.new("NumberValue")
-	fadeVal.Name = "_Tempo_IdleFadeAlpha"
-	fadeVal.Value = 0
 
 	IdleVFX.HostHRP = hrp
 	IdleVFX.Att = trackInst(att)
 	IdleVFX.Emitter = pe
-	IdleVFX.FadeValue = trackInst(fadeVal)
-	IdleVFX.Active = false
-	IdleVFX.EmitAccum = 0.12
+	IdleVFX.EmitAccum = 0.2
 	IdleVFX.LastStyleKey = nil
-	IdleVFX.LastAlpha = -1
-	applyIdleEmitterFade(0)
-
-	IdleVFX.FadeConn = trackConn(fadeVal:GetPropertyChangedSignal("Value"):Connect(function()
-		applyIdleEmitterFade(fadeVal.Value)
-	end))
-
 	return pe
 end
 
-local function ensureFootstepEmitter(hrp)
-	if FootstepVFX.HostHRP == hrp and FootstepVFX.Emitter and FootstepVFX.Emitter.Parent then
+local function ensureFootstepEmitter(hrp, hum)
+	if FootstepVFX.HostHRP == hrp and FootstepVFX.Att and FootstepVFX.Att.Parent == hrp and FootstepVFX.Emitter and FootstepVFX.Emitter.Parent == FootstepVFX.Att then
 		return FootstepVFX.Emitter
 	end
 	safeDestroy(FootstepVFX.Att)
 
+	local hipH = (hum and tonumber(hum.HipHeight)) or 0
+	local hrpHalfY = (hrp.Size and hrp.Size.Y * 0.5) or 1.0
+	local footOffset = (hipH > 0) and (hipH + hrpHalfY - 0.15) or 2.75
+
 	local att = Instance.new("Attachment")
 	att.Name = "_Tempo_FootstepAtt"
-	att.Position = Vector3.new(0, -2.15, 0)
+	att.Position = Vector3.new(0, -footOffset, 0)
 	att.Parent = hrp
 
 	local pe = Instance.new("ParticleEmitter")
 	pe.Name = "_Tempo_ElementalFootsteps"
-	pe.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	pe.Texture = "rbxassetid://243660364"
 	pe.LockedToPart = false
-	pe.Enabled = false
+	pe.Enabled = true
 	pe.Rate = 0
-	pe.Lifetime = NumberRange.new(0.28, 0.46)
-	pe.Speed = NumberRange.new(3.5, 7.5)
+	pe.Lifetime = NumberRange.new(0.45, 0.75)
+	pe.Speed = NumberRange.new(3.5, 6.5)
 	pe.EmissionDirection = Enum.NormalId.Top
-	pe.SpreadAngle = Vector2.new(65, 65)
-	pe.Acceleration = Vector3.new(0, 3.5, 0)
-	pe.Drag = 3.5
+	pe.SpreadAngle = Vector2.new(75, 75)
+	pe.Acceleration = Vector3.new(0, 2.5, 0)
+	pe.Drag = 2.8
 	pe.Rotation = NumberRange.new(0, 360)
 	pe.RotSpeed = NumberRange.new(-80, 80)
+	pe.LightInfluence = 0
+	pe.LightEmission = 0.4
 	pe.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.42),
-		NumberSequenceKeypoint.new(0.45, 0.85),
-		NumberSequenceKeypoint.new(1, 1.25),
+		NumberSequenceKeypoint.new(0, 0.45),
+		NumberSequenceKeypoint.new(0.5, 0.95),
+		NumberSequenceKeypoint.new(1, 1.45),
 	})
 	pe.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.18),
-		NumberSequenceKeypoint.new(0.55, 0.52),
+		NumberSequenceKeypoint.new(0.55, 0.50),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	pe.Parent = att
@@ -6149,7 +6141,7 @@ local function ensureFootstepEmitter(hrp)
 	FootstepVFX.HostHRP = hrp
 	FootstepVFX.Att = trackInst(att)
 	FootstepVFX.Emitter = pe
-	FootstepVFX.StepAccum = 0.10
+	FootstepVFX.StepAccum = 0.2
 	FootstepVFX.LastThemeKey = nil
 	return pe
 end
@@ -6160,44 +6152,33 @@ local function resolveFootstepStyle(floorMat)
 	local mapLower = string.lower(State.MapTheme or "")
 
 	if preset == "Cyberpunk Night" or preset == "Vaporwave 80s" or floorMat == Enum.Material.Neon or string.find(mapLower, "cyber") or string.find(mapLower, "neon") then
-		return "Cyberpunk", "rbxasset://textures/particles/sparkles_main.dds", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 65, 215)), 0.9, 0
+		return "Cyberpunk", "rbxassetid://243098098", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 65, 215)), 0.95
 	elseif (seasonsOn and State.CurrentSeason == "Winter") or preset == "Arctic Winter" or preset == "Pale Frost Shader" or floorMat == Enum.Material.Snow or floorMat == Enum.Material.Ice or floorMat == Enum.Material.Glacier then
-		return "Snow", "rbxasset://textures/particles/smoke_main.dds", ColorSequence.new(Color3.fromRGB(245, 250, 255), Color3.fromRGB(205, 228, 255)), 0.45, 0.15
+		return "Snow", "rbxassetid://243660364", ColorSequence.new(Color3.fromRGB(245, 250, 255), Color3.fromRGB(205, 228, 255)), 0.55
 	elseif (seasonsOn and State.CurrentSeason == "Spring") or preset == "Sakura Blossom" or preset == "Vibecode Pink" then
-		return "Sakura", "rbxasset://textures/particles/smoke_main.dds", ColorSequence.new(Color3.fromRGB(255, 188, 218), Color3.fromRGB(162, 232, 188)), 0.55, 0.1
+		return "Sakura", "rbxassetid://243660364", ColorSequence.new(Color3.fromRGB(255, 188, 218), Color3.fromRGB(162, 232, 188)), 0.60
 	elseif (seasonsOn and State.CurrentSeason == "Autumn") or preset == "Sunset Inari" then
-		return "Autumn", "rbxasset://textures/particles/smoke_main.dds", ColorSequence.new(Color3.fromRGB(245, 168, 76), Color3.fromRGB(198, 114, 54)), 0.45, 0.15
+		return "Autumn", "rbxassetid://243660364", ColorSequence.new(Color3.fromRGB(245, 168, 76), Color3.fromRGB(198, 114, 54)), 0.50
 	elseif (seasonsOn and State.CurrentSeason == "Summer") or floorMat == Enum.Material.Grass or floorMat == Enum.Material.LeafyGrass then
-		return "Grass", "rbxasset://textures/particles/smoke_main.dds", ColorSequence.new(Color3.fromRGB(128, 224, 118), Color3.fromRGB(86, 178, 92)), 0.35, 0.2
+		return "Grass", "rbxassetid://243660364", ColorSequence.new(Color3.fromRGB(128, 224, 118), Color3.fromRGB(86, 178, 92)), 0.45
 	end
-	return "Dust", "rbxasset://textures/particles/smoke_main.dds", ColorSequence.new(Color3.fromRGB(228, 224, 218), Color3.fromRGB(182, 178, 172)), 0.35, 0.2
+	return "Dust", "rbxassetid://243660364", ColorSequence.new(Color3.fromRGB(232, 228, 222), Color3.fromRGB(192, 188, 182)), 0.40
 end
 
 CosmeticObjects.ClearIdleAndFootstepVFX = function()
 	State.IdleTime = 0
-	if IdleVFX.FadeConn then
-		pcall(function()
-			IdleVFX.FadeConn:Disconnect()
-		end)
-		IdleVFX.FadeConn = nil
-	end
 	safeDestroy(IdleVFX.Att)
-	safeDestroy(IdleVFX.FadeValue)
 	IdleVFX.HostHRP = nil
 	IdleVFX.Att = nil
 	IdleVFX.Emitter = nil
-	IdleVFX.FadeValue = nil
-	IdleVFX.Active = false
-	IdleVFX.EmitAccum = 0.12
+	IdleVFX.EmitAccum = 0.2
 	IdleVFX.LastStyleKey = nil
-	IdleVFX.LastAlpha = -1
 
 	safeDestroy(FootstepVFX.Att)
 	FootstepVFX.HostHRP = nil
 	FootstepVFX.Att = nil
 	FootstepVFX.Emitter = nil
-	FootstepVFX.StepAccum = 0.10
-	FootstepVFX.LastHRPPos = nil
+	FootstepVFX.StepAccum = 0.2
 	FootstepVFX.LastThemeKey = nil
 end
 
@@ -6205,26 +6186,11 @@ CosmeticObjects.IsCharacterRagdolled = function(char, hum)
 	if not hum then
 		return true
 	end
-	if hum.PlatformStand == true then
-		return true
-	end
 	if hum.GetState then
 		local ok, humState = pcall(function()
 			return hum:GetState()
 		end)
-		if ok and (
-			humState == Enum.HumanoidStateType.Physics
-			or humState == Enum.HumanoidStateType.FallingDown
-			or humState == Enum.HumanoidStateType.Ragdoll
-			or humState == Enum.HumanoidStateType.GettingUp
-			or humState == Enum.HumanoidStateType.Dead
-		) then
-			return true
-		end
-	end
-	if char then
-		local ragFlag = char:FindFirstChild("Ragdolled")
-		if ragFlag and ragFlag:IsA("BoolValue") and ragFlag.Value == true then
+		if ok and (humState == Enum.HumanoidStateType.Physics or humState == Enum.HumanoidStateType.FallingDown) then
 			return true
 		end
 	end
@@ -6237,138 +6203,82 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	if not hum or not hrp then
 		State.IdleTime = 0
-		FootstepVFX.LastHRPPos = nil
 		return
 	end
 
 	local vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
 	local velMag = vel.Magnitude
-	local curPos = hrp.Position
-	if FootstepVFX.LastHRPPos and dt and dt > 0.001 then
-		local dPos = curPos - FootstepVFX.LastHRPPos
-		if dPos.Magnitude < 120 then
-			local deltaSpd = (dPos / dt).Magnitude
-			if deltaSpd > velMag then
-				velMag = deltaSpd
-			end
-		end
-	end
-	FootstepVFX.LastHRPPos = curPos
+	local horizSpeed = Vector3.new(vel.X, 0, vel.Z).Magnitude
 
-	-- Строгая проверка состояния персонажа (исключаем рагдолл Physics / FallingDown / Ragdoll, воздух и сидение на доске)
 	local humState = nil
 	if hum.GetState then
 		pcall(function()
 			humState = hum:GetState()
 		end)
 	end
-	local isRagdolled = (humState == Enum.HumanoidStateType.Physics)
-		or (humState == Enum.HumanoidStateType.FallingDown)
-		or (humState == Enum.HumanoidStateType.Ragdoll)
-		or (humState == Enum.HumanoidStateType.GettingUp)
-		or (humState == Enum.HumanoidStateType.Dead)
-		or (hum.PlatformStand == true)
-	if not isRagdolled and char then
-		local ragFlag = char:FindFirstChild("Ragdolled")
-		if ragFlag and ragFlag:IsA("BoolValue") and ragFlag.Value == true then
-			isRagdolled = true
-		end
-	end
+	local notRagdoll = (humState ~= Enum.HumanoidStateType.Physics)
+		and (humState ~= Enum.HumanoidStateType.FallingDown)
 
-	local isStandingOnFeet = (not isRagdolled)
-		and (hum.FloorMaterial ~= Enum.Material.Air)
-		and (hum.Sit == false)
-
-	-- 1) IDLE VFX: работает ТОЛЬКО когда персонаж стоит на ногах на полу (без рагдолла, не в воздухе, не сидит) и скорость < 2
-	if State.IdleVFXEnabled and isStandingOnFeet and velMag < 2 then
+	-- 1) IDLE VFX: Velocity < 2, Humanoid.Sit == false и не в рагдолле (Humanoid:GetState() ~= Physics)
+	if State.IdleVFXEnabled and velMag < 2 and hum.Sit == false and notRagdoll then
 		State.IdleTime += dt
-		if State.IdleTime > 5 then
-			local em = ensureIdleEmitter(hrp)
-			local styleKey, tex, colSeq, accel, rotSpd, lightEm, pixelated = resolveIdleVFXStyle()
+		if State.IdleTime >= 5 then
+			local idleEmitter = ensureIdleEmitter(hrp)
+			local styleKey, tex, colSeq, accel, rotSpd, lightEm = resolveIdleVFXStyle()
 			if IdleVFX.LastStyleKey ~= styleKey then
 				IdleVFX.LastStyleKey = styleKey
-				em.Texture = tex
-				em.Color = colSeq
-				em.Acceleration = accel
-				em.RotSpeed = rotSpd
-				em.Rotation = pixelated and NumberRange.new(0, 0) or NumberRange.new(0, 360)
-				em.LightEmission = lightEm
-				pcall(function()
-					em.ResampleMode = pixelated and Enum.ResamplerMode.Pixelated or Enum.ResamplerMode.Default
-				end)
+				idleEmitter.Texture = tex
+				idleEmitter.Color = colSeq
+				idleEmitter.Acceleration = accel
+				idleEmitter.RotSpeed = rotSpd
+				idleEmitter.LightEmission = lightEm
 			end
-			if not IdleVFX.Active then
-				IdleVFX.Active = true
-				IdleVFX.EmitAccum = 0.12
-				if IdleVFX.FadeValue then
-					IdleVFX.FadeValue.Value = 0
-					applyIdleEmitterFade(0)
-				end
-			elseif IdleVFX.FadeValue then
-				applyIdleEmitterFade(IdleVFX.FadeValue.Value)
-			end
+			idleEmitter.Enabled = true
+			idleEmitter.Rate = 5
 
 			IdleVFX.EmitAccum += dt
-			if IdleVFX.EmitAccum >= 0.12 then
+			if IdleVFX.EmitAccum >= 0.2 then
 				IdleVFX.EmitAccum = 0
 				pcall(function()
-					em:Emit(1)
+					idleEmitter:Emit(1)
 				end)
 			end
 		end
 	else
-		-- Любое нарушение условий (рагдолл, падение, воздух, сидение или движение) мгновенно сбрасывает IdleTime и гасит эмиттер
 		State.IdleTime = 0
+		IdleVFX.EmitAccum = 0.2
 		if IdleVFX.Emitter and IdleVFX.Emitter.Parent then
+			IdleVFX.Emitter.Rate = 0
 			IdleVFX.Emitter.Enabled = false
-		end
-		if IdleVFX.Active and IdleVFX.Emitter and IdleVFX.Emitter.Parent then
-			IdleVFX.Active = false
-			if isRagdolled then
-				if IdleVFX.FadeValue then
-					IdleVFX.FadeValue.Value = 1
-				end
-				applyIdleEmitterFade(1)
-				pcall(function()
-					IdleVFX.Emitter:Clear()
-				end)
-			elseif IdleVFX.FadeValue then
-				pcall(function()
-					TweenService:Create(IdleVFX.FadeValue, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-						Value = 1,
-					}):Play()
-				end)
-				applyIdleEmitterFade(IdleVFX.FadeValue.Value)
-			end
-		elseif IdleVFX.FadeValue and IdleVFX.Emitter and IdleVFX.Emitter.Parent then
-			applyIdleEmitterFade(IdleVFX.FadeValue.Value)
 		end
 	end
 
-	-- 2) ELEMENTAL FOOTSTEPS: строго БЕЗ рагдолла, не сидя и только на полу при беге -> Emitter:Emit(1)
-	local moveMag = (hum.MoveDirection and hum.MoveDirection.Magnitude) or 0
-	local isRunningOnGround = isStandingOnFeet
-		and (velMag > 10 or (moveMag > 0.15 and (hum.WalkSpeed or 16) > 10))
+	-- 2) FOOTSTEPS: каждые 0.2 сек при беге (не сидя и не в рагдолле) вызываем FootstepEmitter:Emit(1)
+	local isRunning = State.ElementalFootstepsEnabled
+		and horizSpeed > 6
+		and hum.Sit == false
+		and notRagdoll
+		and (hum.FloorMaterial ~= Enum.Material.Air)
 
-	if State.ElementalFootstepsEnabled and isRunningOnGround then
+	if isRunning then
 		FootstepVFX.StepAccum += dt
-		if FootstepVFX.StepAccum >= 0.10 then
+		if FootstepVFX.StepAccum >= 0.2 then
 			FootstepVFX.StepAccum = 0
-			local stepEm = ensureFootstepEmitter(hrp)
-			local themeKey, tex, colSeq, lightEm, lightInf = resolveFootstepStyle(hum.FloorMaterial)
+			local footstepEmitter = ensureFootstepEmitter(hrp, hum)
+			local themeKey, tex, colSeq, lightEm = resolveFootstepStyle(hum.FloorMaterial)
 			if FootstepVFX.LastThemeKey ~= themeKey then
 				FootstepVFX.LastThemeKey = themeKey
-				stepEm.Texture = tex
-				stepEm.Color = colSeq
-				stepEm.LightEmission = lightEm
-				stepEm.LightInfluence = lightInf
+				footstepEmitter.Texture = tex
+				footstepEmitter.Color = colSeq
+				footstepEmitter.LightEmission = lightEm
 			end
+			footstepEmitter.Enabled = true
 			pcall(function()
-				stepEm:Emit(1)
+				footstepEmitter:Emit(1)
 			end)
 		end
 	else
-		FootstepVFX.StepAccum = 0.10
+		FootstepVFX.StepAccum = 0.2
 	end
 end
 end
@@ -12040,16 +11950,11 @@ end)()
 		Flag = "GrabSkin",
 		Title = "Текстура / Скин луча",
 		Values = {
-			"Soft Glow (Vibecode)",
 			"Default",
-			"Gamepass",
-			"Wave",
-			"Fire",
-			"Chain",
-			"Pyramid",
-			"Dots",
-			"Audio Visualizer",
-			"No Texture (Чистый неон)",
+			"Smoke",
+			"Neon",
+			"Energy",
+			"No Texture",
 		},
 		Value = State.GrabSkin,
 		Callback = function(v)
@@ -13199,6 +13104,10 @@ end)()
 			if hud then
 				hud.Visible = (State.HUDEnabled == true)
 			end
+		end
+
+		if GRAB_SKIN_TEXTURES[State.GrabSkin] == nil then
+			State.GrabSkin = "Default"
 		end
 
 		syncUIControlsFromState()
