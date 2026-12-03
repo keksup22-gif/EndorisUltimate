@@ -7180,7 +7180,10 @@ do
 		if child.Name:match("^Tempo_IdleRuneAnchor_%d+$") then safeDestroy(child) end
 	end
 
-	local RUNE_COUNT = 20
+	local RUNE_COUNT = 60
+	-- Keep a light on each pooled carrier, but render at most eight at a time.
+	-- Sixty simultaneous dynamic lights would defeat the larger pool's FPS goal.
+	local MAX_ACTIVE_RUNE_LIGHTS = 8
 	local RUNE_FRAME_PERIOD = 1 / 30
 	local runeMotionAccum = 0
 	local pe, cloudBox, runeFolder, hostHRP = nil, nil, nil, nil
@@ -7247,25 +7250,44 @@ do
 		return true
 	end
 
+	local runeTextures = {
+		Circles = { "rbxassetid://127817121", "rbxassetid://1260793696" },
+		Runes = { "rbxassetid://234376725", "rbxassetid://182932517", "rbxassetid://224019254" },
+		Geometry = { "rbxassetid://7709872650" },
+	}
+	local allRuneTextures = {}
+	for _, category in ipairs({ "Circles", "Runes", "Geometry" }) do
+		for _, id in ipairs(runeTextures[category]) do
+			allRuneTextures[#allRuneTextures + 1] = id
+		end
+	end
+
 	local function randomRuneOffset(i)
-		-- Random spherical shell, 10..15 studs from HRP, upper hemisphere.
-		local angle = (i - 1 + math.random()) * math.pi * 2 / RUNE_COUNT
-		local y = math.random()
-		local horizontal = math.sqrt(1 - y * y)
-		local radius = 10 + math.random() * 5
-		return Vector3.new(math.cos(angle) * horizontal * radius, y * radius,
-			math.sin(angle) * horizontal * radius)
+		-- A true 3D distance of 15..30, not merely the horizontal circle radius.
+		-- Height is independently sampled and constrained to -5..20 relative to HRP.
+		for attempt = 1, 32 do
+			local radius = 15 + math.random() * 15
+			local height = -5 + math.random() * 25
+			if math.abs(height) < radius then
+				local angle = math.random() * math.pi * 2
+				local horizontal = math.sqrt(radius * radius - height * height)
+				return Vector3.new(math.cos(angle) * horizontal, height, math.sin(angle) * horizontal)
+			end
+		end
+		return Vector3.new(20, 5, 0)
 	end
 
 	local function positionRunes(now)
 		if not auraCenter then return end
 		local elapsed = math.max(0, now - orbitEpoch)
 		for i, rune in ipairs(runePool) do
-			local angle = elapsed * (0.09 + (i % 4) * 0.012)
-			local c, sn = math.cos(angle), math.sin(angle)
 			local offset = rune.Offset
-			local p = auraCenter + Vector3.new(offset.X * c - offset.Z * sn,
-				offset.Y + math.sin(elapsed * 0.6 + i) * 0.25, offset.X * sn + offset.Z * c)
+			local radius = offset.Magnitude
+			local height = math.clamp(offset.Y + math.sin(elapsed * 0.4 + i) * 0.25,
+				-math.min(5, radius - 0.01), math.min(20, radius - 0.01))
+			local horizontal = math.sqrt(math.max(0, radius * radius - height * height))
+			local angle = math.atan2(offset.Z, offset.X) + elapsed * (0.04 + (i % 4) * 0.006)
+			local p = auraCenter + Vector3.new(math.cos(angle) * horizontal, height, math.sin(angle) * horizontal)
 			rune.Part.CFrame = CFrame.new(p) * CFrame.Angles(
 				rune.Tilt.X + elapsed * rune.Spin.X,
 				rune.Tilt.Y + elapsed * rune.Spin.Y,
@@ -7304,7 +7326,7 @@ do
 		if pe then pe.LightEmission = 1; pe.Brightness = brightness end
 		for _, rune in ipairs(runePool) do
 			for _, face in ipairs(rune.Faces) do face.Gui.Brightness = brightness end
-			if auraActive then
+			if auraActive and rune.LightSlot then
 				if rune.LightTween then rune.LightTween:Cancel() end
 				rune.LightTween = TweenService:Create(rune.Light, showInfo, { Brightness = strong and 3 or 2 })
 				rune.LightTween:Play()
@@ -7358,10 +7380,19 @@ do
 			NumberSequenceKeypoint.new(1, 1),
 		})
 
-		local textures = { "rbxassetid://127817121", "rbxassetid://234376725" }
+		-- Random selection without replacement in each batch of six: all categories
+		-- are represented, but their order is different on every character spawn.
+		local textureBag = {}
+		local function nextRuneTexture()
+			if #textureBag == 0 then
+				for _, id in ipairs(allRuneTextures) do textureBag[#textureBag + 1] = id end
+			end
+			return table.remove(textureBag, math.random(1, #textureBag))
+		end
 		for i = 1, RUNE_COUNT do
 			-- The carrier NEVER becomes visible, including during show/hide Tweens.
-			local part = makeCosmeticPart("Tempo_IdleSolidRune_" .. i, Vector3.new(4, 4, 0.2), runeFolder)
+			local sideLength = math.random(40, 80) / 10
+			local part = makeCosmeticPart("Tempo_IdleSolidRune_" .. i, Vector3.new(sideLength, sideLength, 0.2), runeFolder)
 			part.Transparency = 1
 			part.Color = State.IdleParticleColor
 			local light = Instance.new("PointLight", part)
@@ -7371,6 +7402,7 @@ do
 			light.Enabled = false
 			light.Color = State.IdleParticleColor
 			local faces = {}
+			local texture = nextRuneTexture()
 			for _, side in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
 				local gui = Instance.new("SurfaceGui", part)
 				gui.Name = "Tempo_RuneSurface"
@@ -7385,7 +7417,7 @@ do
 				image.BackgroundTransparency = 1
 				image.BorderSizePixel = 0
 				image.Size = UDim2.new(1, 0, 1, 0)
-				image.Image = textures[(i - 1) % #textures + 1]
+				image.Image = texture
 				image.ImageColor3 = State.IdleParticleColor
 				image.ImageTransparency = 1
 				image.ScaleType = Enum.ScaleType.Fit
@@ -7393,8 +7425,10 @@ do
 			end
 			runePool[i] = {
 				Part = part, Light = light, Faces = faces, Offset = randomRuneOffset(i),
-				Tilt = Vector3.new(0.1 * math.random(), math.random() * math.pi, 0.15 * math.random()),
-				Spin = Vector3.new(0.025, (0.08 + (i % 6) * 0.015) * (i % 2 == 0 and 1 or -1), 0.015),
+				LightSlot = (i - 1) % math.ceil(RUNE_COUNT / MAX_ACTIVE_RUNE_LIGHTS) == 0,
+				Tilt = Vector3.new(math.random() * math.pi, math.random() * math.pi, math.random() * math.pi),
+				Spin = Vector3.new((0.04 + (i % 5) * 0.012) * (i % 2 == 0 and 1 or -1),
+					0.05 + (i % 7) * 0.009, (0.035 + (i % 6) * 0.011) * (i % 3 == 0 and -1 or 1)),
 			}
 		end
 		positionRunes(orbitEpoch)
@@ -7425,9 +7459,13 @@ do
 		end
 		for _, rune in ipairs(runePool) do
 			if rune.LightTween then rune.LightTween:Cancel() end
-			if active then rune.Light.Enabled = true end
-			rune.LightTween = TweenService:Create(rune.Light, info, { Brightness = active and (lastBloom and 3 or 2) or 0 })
-			rune.LightTween:Play()
+			if rune.LightSlot then
+				if active then rune.Light.Enabled = true end
+				rune.LightTween = TweenService:Create(rune.Light, info, { Brightness = active and (lastBloom and 3 or 2) or 0 })
+				rune.LightTween:Play()
+			else
+				rune.Light.Enabled = false
+			end
 			for _, face in ipairs(rune.Faces) do
 				if face.Tween then face.Tween:Cancel() end
 				if active then face.Gui.Enabled = true end
@@ -13073,7 +13111,7 @@ end)()
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
 		Title = "Магические руны бездействия (Idle VFX через 5 сек)",
-		Desc = "20 прозрачных носителей рун без видимых рамок, один мягкий слой пыли",
+		Desc = "60 наклонённых рун в 3D-облаке на дистанции 15–30 стадов; один мягкий слой пыли",
 		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
