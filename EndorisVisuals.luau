@@ -442,6 +442,12 @@ local State = {
 	IdleTime = 0,
 	IdleVFXEnabled = true,
 	IdleParticleColor = Color3.fromRGB(255, 170, 0),
+	IdleRuneTextures = {
+		"rbxassetid://5833323391",
+		"rbxassetid://6772766551",
+		"rbxassetid://6772766413",
+		"rbxassetid://6703369286",
+	},
 	ElementalFootstepsEnabled = true,
 
 	SelfChamsEnabled = false,
@@ -2865,7 +2871,88 @@ local WEATHER_QUALITY_SCALE = {
 	["High"] = 1.00,
 }
 
+-- Fetch each custom texture once, outside Heartbeat. Restricted/missing assets
+-- stay on a built-in fallback instead of silently making an emitter invisible.
+do
+	local loadedTextures = {}
+	local fallback = "rbxasset://textures/particles/sparkles_main.dds"
+	TempoEffects.ResolveParticleTexture = function(id)
+		return loadedTextures[id] and id or fallback
+	end
+	task.defer(function()
+		local provider = game:GetService("ContentProvider")
+		local ids = { "rbxassetid://6060542021", "rbxassetid://8983307836" }
+		for _, id in ipairs(State.IdleRuneTextures) do
+			table.insert(ids, id)
+		end
+		for _, id in ipairs(ids) do
+			local ok = pcall(function()
+				provider:PreloadAsync({ id }, function(_, status)
+					loadedTextures[id] = status == Enum.AssetFetchStatus.Success
+				end)
+			end)
+			if not ok or not loadedTextures[id] then
+				warn("[Tempo] Particle texture unavailable; using built-in fallback:", id)
+			end
+		end
+		if State.WeatherEnabled and TempoEffects.SyncWeatherEngine then
+			TempoEffects.SyncWeatherEngine()
+		end
+	end)
+end
+
 local WEATHER_PROFILES = {
+	["Весна (Spring)"] = {
+		Texture = "rbxassetid://6060542021",
+		CustomTexture = true,
+		Color = Color3.fromRGB(255, 185, 219),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.65), NumberSequenceKeypoint.new(1, 0.25) }),
+		Squash = NumberSequence.new(0.15),
+		Speed = NumberRange.new(1, 3),
+		Lifetime = NumberRange.new(7, 10),
+		LightEmission = 0.45,
+		RotSpeed = NumberRange.new(-65, 65),
+		DefaultRate = 125,
+		BoxSize = Vector3.new(100, 6, 100),
+		Height = 16,
+		Direction = Enum.NormalId.Bottom,
+		Spread = Vector2.new(60, 60),
+		Acceleration = Vector3.new(0.4, -0.7, 0.2),
+		WindScale = 0.12,
+		Locked = false,
+	},
+	["Лето (Summer)"] = {
+		Texture = "rbxassetid://8983307836",
+		CustomTexture = true,
+		Color = Color3.fromRGB(255, 224, 112),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.25, 0.32),
+			NumberSequenceKeypoint.new(0.75, 0.24),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+		Squash = NumberSequence.new(0),
+		Speed = NumberRange.new(0.6, 1.8),
+		Lifetime = NumberRange.new(4, 7),
+		LightEmission = 1,
+		RotSpeed = NumberRange.new(-20, 20),
+		DefaultRate = 100,
+		BoxSize = Vector3.new(90, 4, 90),
+		Height = -2,
+		Direction = Enum.NormalId.Top,
+		Spread = Vector2.new(45, 45),
+		Acceleration = Vector3.new(0, 0.12, 0),
+		WindScale = 0.04,
+		Locked = false,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.15, 0.1),
+			NumberSequenceKeypoint.new(0.35, 0.8),
+			NumberSequenceKeypoint.new(0.55, 0.05),
+			NumberSequenceKeypoint.new(0.75, 0.7),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	},
 	["Дождь (Rain)"] = {
 		Texture = "rbxasset://textures/particles/smoke_main.dds",
 		Color = Color3.fromRGB(185, 220, 255),
@@ -3022,40 +3109,47 @@ local function syncWeatherEngine()
 		part.Massless = true
 		part.CastShadow = false
 		part.Transparency = 1
-		part.Size = Vector3.new(500, 10, 500)
+		part.Size = prof.BoxSize or Vector3.new(500, 10, 500)
 
 		local char = LocalPlayer.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		local cam = Workspace.CurrentCamera
 		local originPos = (hrp and hrp.Position) or (cam and cam.CFrame.Position) or Vector3.new(0, 20, 0)
-		part.CFrame = CFrame.new(originPos.X, originPos.Y + 80, originPos.Z)
+		part.CFrame = CFrame.new(originPos.X, originPos.Y + (prof.Height or 80), originPos.Z)
 		part.Parent = Workspace
 
 		local pe = Instance.new("ParticleEmitter")
 		pe.Name = "_Tempo_WeatherEmitter"
-		pe.Texture = prof.Texture
+		pe.Texture = prof.CustomTexture and TempoEffects.ResolveParticleTexture(prof.Texture) or prof.Texture
 		pe.Enabled = true
 		pe.LightInfluence = 0
-		pe.LockedToPart = true
-		pe.EmissionDirection = Enum.NormalId.Bottom
-		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.LockedToPart = prof.Locked ~= false
+		pe.EmissionDirection = prof.Direction or Enum.NormalId.Bottom
+		pe.SpreadAngle = prof.Spread or Vector2.new(180, 180)
 		pe.Rate = finalRate
 		pe.Parent = part
 
 		WeatherBox = trackInst(part)
 		WeatherEmitter = pe
 	else
-		WeatherBox.Size = Vector3.new(500, 10, 500)
+		WeatherBox.Size = prof.BoxSize or Vector3.new(500, 10, 500)
+	end
+
+	WeatherBox:SetAttribute("FollowHeight", prof.Height or 80)
+	local char = LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if hrp then
+		WeatherBox.CFrame = CFrame.new(hrp.Position.X, hrp.Position.Y + (prof.Height or 80), hrp.Position.Z)
 	end
 
 	local col = State.WeatherAutoColor and prof.Color or State.WeatherColor
 
-	WeatherEmitter.Texture = prof.Texture
+	WeatherEmitter.Texture = prof.CustomTexture and TempoEffects.ResolveParticleTexture(prof.Texture) or prof.Texture
 	WeatherEmitter.Enabled = true
 	WeatherEmitter.LightInfluence = 0
-	WeatherEmitter.LockedToPart = true
-	WeatherEmitter.EmissionDirection = Enum.NormalId.Bottom
-	WeatherEmitter.SpreadAngle = Vector2.new(180, 180)
+	WeatherEmitter.LockedToPart = prof.Locked ~= false
+	WeatherEmitter.EmissionDirection = prof.Direction or Enum.NormalId.Bottom
+	WeatherEmitter.SpreadAngle = prof.Spread or Vector2.new(180, 180)
 	WeatherEmitter.Color = ColorSequence.new(col)
 	WeatherEmitter.Size = prof.Size
 	WeatherEmitter.Squash = prof.Squash
@@ -3064,9 +3158,15 @@ local function syncWeatherEngine()
 	WeatherEmitter.LightEmission = prof.LightEmission
 	WeatherEmitter.RotSpeed = prof.RotSpeed
 	WeatherEmitter.Rate = finalRate
-	WeatherEmitter.Acceleration = Vector3.new(State.WeatherWind, -40, State.WeatherWind * 0.5)
+	local windScale = prof.WindScale or 1
+	local gravity = prof.Acceleration or Vector3.new(0, -40, 0)
+	WeatherEmitter.Acceleration = Vector3.new(
+		State.WeatherWind * windScale + gravity.X,
+		gravity.Y,
+		State.WeatherWind * windScale * 0.5 + gravity.Z
+	)
 
-	WeatherEmitter.Transparency = NumberSequence.new({
+	WeatherEmitter.Transparency = prof.Transparency or NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.05),
 		NumberSequenceKeypoint.new(0.85, 0.12),
 		NumberSequenceKeypoint.new(1, 1),
@@ -3290,6 +3390,7 @@ local function syncSeasonAutoWeather()
 		return
 	end
 	local s = State.CurrentSeason
+	local previousType = State.WeatherType
 	if s == "Winter" then
 		State.WeatherEnabled = true
 		if State.WeatherType ~= "Снегопад (Snow)" and State.WeatherType ~= "Метель (Blizzard)" then
@@ -3302,19 +3403,19 @@ local function syncSeasonAutoWeather()
 		end
 	elseif s == "Spring" then
 		State.WeatherEnabled = true
-		State.WeatherType = "Лепестки сакуры (Sakura)"
+		State.WeatherType = "Весна (Spring)"
 	elseif s == "Summer" then
-		local ct = Lighting.ClockTime
-		if ct >= 20 or ct <= 4.8 then
-			State.WeatherEnabled = true
-			State.WeatherType = "Светлячки (Fireflies)"
-		else
-			State.WeatherEnabled = false
-		end
+		-- Golden pollen by day, glowing fireflies at night; never silently off.
+		State.WeatherEnabled = true
+		State.WeatherType = "Лето (Summer)"
+	end
+	if previousType ~= State.WeatherType then
+		State.WeatherRateManual = false
 	end
 	syncWeatherEngine()
 	pushLiveUIValue("WeatherEnabled", State.WeatherEnabled)
 	pushLiveUIValue("WeatherType", State.WeatherType)
+	pushLiveUIValue("WeatherRate", State.WeatherRate)
 end
 
 local function applyFTAPMapTheme()
@@ -7080,6 +7181,16 @@ do
 	local IdleFadeTween = nil
 	local IsIdleFading = false
 	local IdleFadeTweenInfo = TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local IdleRuneIndex = 0
+	local IdleRuneElapsed = 0
+	local WasIdle = false
+
+	local function selectNextIdleRune()
+		local textures = State.IdleRuneTextures
+		IdleRuneIndex = #textures > 0 and (IdleRuneIndex % #textures + 1) or 0
+		local id = textures[IdleRuneIndex]
+		IdleEmitter.Texture = TempoEffects.ResolveParticleTexture(id)
+	end
 
 	local function createIdleEmitterOnHRP(hrp)
 		if not hrp then
@@ -7096,6 +7207,8 @@ do
 			IdleFadeTween = nil
 		end
 		IsIdleFading = false
+		WasIdle = false
+		IdleRuneElapsed = 0
 
 		if IdleAttachment then
 			safeDestroy(IdleAttachment)
@@ -7116,12 +7229,12 @@ do
 
 		local att = Instance.new("Attachment")
 		att.Name = "_Tempo_IdleVFXAtt"
-		att.Position = Vector3.new(0, 0, 0)
+		att.Position = Vector3.new(0, -0.5, 0)
 		att.Parent = hrp
 
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Name = "_Tempo_IdleVFXEmitter"
-		emitter.Texture = "rbxassetid://5833323391"
+		emitter.Texture = TempoEffects.ResolveParticleTexture(State.IdleRuneTextures[1])
 		emitter.Enabled = true
 		emitter.LockedToPart = false
 		emitter.LightEmission = 1
@@ -7134,8 +7247,8 @@ do
 		emitter.Speed = NumberRange.new(2, 4.5)
 		emitter.SpreadAngle = Vector2.new(180, 180)
 		emitter.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.85),
-			NumberSequenceKeypoint.new(0.65, 0.65),
+			NumberSequenceKeypoint.new(0, 1.5),
+			NumberSequenceKeypoint.new(0.65, 1.1),
 			NumberSequenceKeypoint.new(1, 0),
 		})
 		emitter.Transparency = NumberSequence.new({
@@ -7187,9 +7300,10 @@ do
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChild("Humanoid")
 
-		-- 0B.1) Единственное покадровое обновление позиции погоды: над HRP, а не камерой
+		-- Rain/snow stay at +80; petals fall nearby, summer pollen rises from ground.
 		if WeatherBox and WeatherBox.Parent and hrp then
-			WeatherBox.CFrame = CFrame.new(hrp.Position.X, hrp.Position.Y + 80, hrp.Position.Z)
+			local height = WeatherBox:GetAttribute("FollowHeight") or 80
+			WeatherBox.CFrame = CFrame.new(hrp.Position.X, hrp.Position.Y + height, hrp.Position.Z)
 		end
 
 		-- 0C) Проверка скорости и Idle-партиклы на Attachment внутри HumanoidRootPart с плавным затуханием Tween
@@ -7223,18 +7337,31 @@ do
 					IdleFadeTween = nil
 				end
 				IsIdleFading = false
+				IdleRuneElapsed = IdleRuneElapsed + dt
+				if not WasIdle or IdleRuneElapsed >= 2.5 then
+					IdleRuneElapsed = 0
+					selectNextIdleRune()
+					IdleEmitter:Emit(1) -- one immediate particle, never every frame
+				end
+				WasIdle = true
 				if IdleEmitter.Rate ~= 10 then
 					IdleEmitter.Rate = 10
 				end
 			elseif IdleEmitter.Rate > 0 then
+				WasIdle = false
+				IdleRuneElapsed = 0
 				if not IsIdleFading then
 					IsIdleFading = true
 					IdleFadeTween = TweenService:Create(IdleEmitter, IdleFadeTweenInfo, { Rate = 0 })
 					IdleFadeTween:Play()
 				end
-			elseif IsIdleFading then
-				IsIdleFading = false
-				IdleFadeTween = nil
+			else
+				WasIdle = false
+				IdleRuneElapsed = 0
+				if IsIdleFading then
+					IsIdleFading = false
+					IdleFadeTween = nil
+				end
 			end
 		end
 
@@ -7329,12 +7456,6 @@ do
 			Lighting.ColorShift_Top = sampled.ColorShift_Top
 			Lighting.ColorShift_Bottom = sampled.ColorShift_Bottom
 
-			if State.AutoWeather and State.CurrentSeason == "Summer" then
-				local shouldFireflies = (State.ClockTime >= 20 or State.ClockTime <= 4.8)
-				if shouldFireflies ~= State.WeatherEnabled then
-					syncSeasonAutoWeather()
-				end
-			end
 		elseif CurrentRainDim > 0.004 and not State.Fullbright then
 			local baseBright = (State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)") and State.Brightness or OriginalLighting.Brightness
 			local baseExp = (State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)") and State.Exposure or OriginalLighting.ExposureCompensation
@@ -11688,7 +11809,7 @@ end)()
 	LiveUIRefs.WeatherEnabled = secWeatherTime:Toggle({
 		Flag = "WeatherEnabled",
 		Title = "Включить 3D-погоду",
-		Desc = "Объёмные частицы без коллизий, следующие за камерой",
+		Desc = "Объёмные частицы без коллизий, следующие за игроком",
 		Value = false,
 		Callback = function(v)
 			if IsSyncingLiveUI then
@@ -11707,6 +11828,8 @@ end)()
 			"Метель (Blizzard)",
 			"Дождь (Rain)",
 			"Туманная морось (Fog)",
+			"Весна (Spring)",
+			"Лето (Summer)",
 			"Лепестки сакуры (Sakura)",
 			"Светлячки (Fireflies)",
 			"Звёздная пыль (Starlight)",
