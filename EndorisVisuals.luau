@@ -7172,14 +7172,13 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 end
 end
 
--- Pooled image runes: all 16 requested assets, no mesh geometry or local lights.
+-- Pooled 3D-volume rune cloud: camera-facing images, no mesh geometry or lights.
 do
 	local leftoverTestPart = Workspace:FindFirstChild("_Tempo_TestIdleRunePart")
 	safeDestroy(leftoverTestPart)
 
 	local IdleAttachment, pe, runeFolder, hostHRP = nil, nil, nil, nil
-	local RUNE_COUNT = 30
-	local RADIUS = 8
+	local RUNE_COUNT = 40
 	local runeMotionAccum = 0
 	local RUNE_FRAME_PERIOD = 1 / 30
 	local runePool = {}
@@ -7192,24 +7191,12 @@ do
 	local lastColor = nil
 	local runeIDs = {
 		"rbxassetid://127817121",
-		"rbxassetid://121028264",
-		"rbxassetid://160506713",
-		"rbxassetid://327794305",
-		"rbxassetid://160508788",
-		"rbxassetid://124339738",
-		"rbxassetid://268043891",
-		"rbxassetid://1260793696",
-		"rbxassetid://1193737071",
-		"rbxassetid://332014171",
-		"rbxassetid://685910499",
-		"rbxassetid://78036587",
 		"rbxassetid://234376725",
-		"rbxassetid://127817361",
-		"rbxassetid://182932517",
-		"rbxassetid://224019254",
+		"rbxassetid://1260793696",
+		"rbxassetid://7709872650",
 	}
 
-	-- Shuffle complete batches: random order while guaranteeing all 16 IDs appear.
+	-- Shuffle complete batches: random order while guaranteeing all four IDs appear.
 	local function shuffleIDs()
 		local bag = {}
 		for i, id in ipairs(runeIDs) do bag[i] = id end
@@ -7221,7 +7208,8 @@ do
 	end
 
 	local showInfo = TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-	local hideInfo = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	local hideInfo = TweenInfo.new(3.5, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	local dustHideInfo = TweenInfo.new(3, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 
 	local function clearIdleMagic()
 		for _, rune in ipairs(runePool) do
@@ -7282,17 +7270,37 @@ do
 		orbitEpoch = now
 	end
 
+	local function randomCloudOffset(playerHeight)
+		-- Rejection sampling inside a filled ellipsoid, not on a circle/shell.
+		-- Extra clearance keeps the sine bob outside the player's 3-stud bubble.
+		for attempt = 1, 64 do
+			local offsetX = math.random(-20, 20)
+			local offsetZ = math.random(-20, 20)
+			local offsetY = math.random(0, 15)
+			local horizontalSq = offsetX * offsetX + offsetZ * offsetZ
+			local normalizedY = (offsetY - 7.5) / 7.5
+			local distanceSq = horizontalSq + (offsetY - playerHeight) ^ 2
+			if horizontalSq / 400 + normalizedY * normalizedY <= 1
+				and distanceSq >= 3.5 * 3.5 then
+				return Vector3.new(offsetX, offsetY, offsetZ)
+			end
+		end
+		-- Bounded work even with pathological random samples.
+		return Vector3.new(10, 7.5, 0)
+	end
+
 	local function positionRune(rune, i, now, dt)
 		local elapsed = math.max(0, now - orbitEpoch)
-		local angle = rune.Phase + elapsed * rune.OrbitSpeed
+		local angle = elapsed * 0.025
+		local c, sn = math.cos(angle), math.sin(angle)
+		local offset = rune.Offset
 		local bob = math.sin(elapsed * rune.BobSpeed + i) * rune.BobAmplitude
 		local position = Vector3.new(
-			auraCenter.X + math.cos(angle) * rune.Radius,
-			auraCenter.Y + rune.Height + bob,
-			auraCenter.Z + math.sin(angle) * rune.Radius
+			auraCenter.X + offset.X * c - offset.Z * sn,
+			auraCenter.Y + math.clamp(offset.Y + bob, 0, 15),
+			auraCenter.Z + offset.X * sn + offset.Z * c
 		)
 		rune.Anchor.WorldCFrame = CFrame.new(position)
-		-- dt is accumulated when motion is capped at 30 Hz.
 		rune.Label.Rotation = (rune.Label.Rotation + rune.SpinSpeed * (dt or 0)) % 360
 	end
 
@@ -7353,13 +7361,9 @@ do
 
 			runePool[i] = {
 				Anchor = anchor, Gui = gui, Label = label,
-				Phase = (i - 1) * math.pi * 2 / RUNE_COUNT,
-				Radius = RADIUS,
-				-- Including the bob, stay between 2 and 6 studs above the floor.
-				Height = 2.35 + math.random() * 3.3,
-				OrbitSpeed = 0.06, -- common speed preserves equal angular spacing
-				BobAmplitude = 0.15 + (i % 4) * 0.05,
-				BobSpeed = 0.55 + (i % 7) * 0.09,
+				Offset = randomCloudOffset(hrp.Position.Y - auraCenter.Y),
+				BobAmplitude = 0.15 + (i % 3) * 0.05,
+				BobSpeed = 0.45 + (i % 7) * 0.07,
 				SpinSpeed = (8 + (i % 7) * 2) * (i % 2 == 0 and 1 or -1),
 			}
 			positionRune(runePool[i], i, spawnTime)
@@ -7373,10 +7377,10 @@ do
 		pe.Name = "Tempo_IdleMagicDust"
 		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		pe.Enabled = true
-		pe.Rate = 0 -- Tween to 150 on activation.
+		pe.Rate = 0 -- Tween to 100 on activation.
 		pe.Size = NumberSequence.new(3.5)
-		pe.Lifetime = NumberRange.new(1.5, 3)
-		pe.Speed = NumberRange.new(0.6, 1.4)
+		pe.Lifetime = NumberRange.new(2, 5)
+		pe.Speed = NumberRange.new(5, 15)
 		pe.SpreadAngle = Vector2.new(180, 180)
 		pe.RotSpeed = NumberRange.new(-180, 180)
 		pe.LightEmission = 1
@@ -7401,20 +7405,24 @@ do
 		-- A reversed target cancels them and continues from the current values.
 		if active == auraActive then return end
 		if active then
-			-- Always activate around the current player position, never an old map point.
-			if hostHRP and hostHRP.Parent then
+			-- Sample once per fresh activation; reversing a visible fade keeps its layout.
+			if (not isAuraFading or now >= fadeUntil) and hostHRP and hostHRP.Parent then
 				captureRuneCenter(hostHRP, hostHRP.Parent:FindFirstChild("Humanoid"), now)
+				local playerHeight = hostHRP.Position.Y - auraCenter.Y
+				for _, rune in ipairs(runePool) do
+					rune.Offset = randomCloudOffset(playerHeight)
+				end
 			end
 			positionRunes(now)
 		end
 		auraActive = active
 		isAuraFading = true
-		fadeUntil = now + (active and 1.5 or 1.2)
+		fadeUntil = now + (active and 1.5 or 3.5)
 		local info = active and showInfo or hideInfo
 
 		if dustTween then dustTween:Cancel() end
 		if pe then
-			dustTween = TweenService:Create(pe, info, { Rate = active and 150 or 0 })
+			dustTween = TweenService:Create(pe, active and showInfo or dustHideInfo, { Rate = active and 100 or 0 })
 			dustTween:Play()
 		end
 		for _, rune in ipairs(runePool) do
@@ -7498,7 +7506,7 @@ do
 			end
 		end
 
-		-- While active, keep the strict eight-stud ring centered on the player.
+		-- Follow while active; leave the 3D cloud in the world during its long fade.
 		-- Freeze its last center during fade-out; never restart Tweens per frame.
 		if auraCenter and (auraActive or isAuraFading) then
 			runeMotionAccum = runeMotionAccum + dt
@@ -13062,7 +13070,7 @@ end)()
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
 		Title = "Магические руны бездействия (Idle VFX через 5 сек)",
-		Desc = "30 магических изображений 60×60 по кругу радиусом 8 стадов, без подсветки земли",
+		Desc = "40 рун в объёмном облаке магии до 20 стадов вокруг, затухание 3,5 секунды",
 		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
