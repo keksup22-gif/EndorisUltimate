@@ -7172,134 +7172,62 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 end
 end
 
--- Three-layer Idle particle storm; no rune Parts or GUI pool.
+-- Minimal Idle diagnostic: one pink spark emitter, direct Heartbeat Rate control.
 do
-	safeDestroy(Workspace:FindFirstChild("_Tempo_TestIdleRunePart"))
-	safeDestroy(Workspace:FindFirstChild("_Tempo_IdleRunePool"))
-	for _, child in ipairs(Workspace.Terrain:GetChildren()) do
-		if child.Name:match("^Tempo_IdleRuneAnchor_%d+$") then safeDestroy(child) end
-	end
-
-	local layers, hostHRP = {}, nil
-	local auraActive, lastColor, lastBloom = false, nil, nil
-	local random = Random.new()
-	local showInfo = TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-	local hideInfo = TweenInfo.new(3, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	local hostHRP
 
 	local function clearIdleMagic()
-		for _, layer in ipairs(layers) do
-			if layer.Tween then layer.Tween:Cancel() end
-			safeDestroy(layer.Attachment)
-		end
-		layers, hostHRP = {}, nil
-		auraActive, lastColor, lastBloom = false, nil, nil
+		safeDestroy(CosmeticObjects.IdleAttachment)
+		hostHRP = nil
 		CosmeticObjects.IdleAttachment = nil
 		CosmeticObjects.IdleEmitter = nil
-		CosmeticObjects.IdleSparkEmitter = nil
-		CosmeticObjects.IdleEmitters = nil
 	end
 	CosmeticObjects.ClearIdleMagic = clearIdleMagic
-
-	local function applyIdleMagicColor()
-		if lastColor == State.IdleParticleColor then return end
-		lastColor = State.IdleParticleColor
-		local color = ColorSequence.new(lastColor)
-		for _, layer in ipairs(layers) do layer.Emitter.Color = color end
-	end
-	CosmeticObjects.ApplyIdleMagicColor = applyIdleMagicColor
-
-	local function syncIdleBloom()
-		local bloom = TempoEffects.Bloom
-		local strong
-		if bloom and bloom.Parent then
-			strong = bloom.Enabled and bloom.Intensity >= 0.3
-		else
-			strong = State.BloomEnabled == true and (tonumber(State.BloomIntensity) or 0) >= 0.3
-		end
-		if strong == lastBloom then return end
-		lastBloom = strong
-		for _, layer in ipairs(layers) do layer.Emitter.Brightness = strong and 1.5 or 1 end
-	end
+	-- Fixed pink diagnostic: no color/Bloom callbacks or transition controller.
+	CosmeticObjects.ApplyIdleMagicColor = nil
+	CosmeticObjects.SetIdleAuraActive = nil
+	CosmeticObjects.IdleEmitters = nil
+	CosmeticObjects.IdleSparkEmitter = nil
 
 	local function idleMagicValid(hrp)
-		if hostHRP ~= hrp or #layers ~= 3 then return false end
-		for _, layer in ipairs(layers) do
-			if layer.Attachment.Parent ~= hrp or layer.Emitter.Parent ~= layer.Attachment then return false end
-		end
-		return true
-	end
-
-	local function randomVolumePosition()
-		return Vector3.new(random:NextNumber(-15, 15), random:NextNumber(-15, 15), random:NextNumber(-15, 15))
+		local att = hrp:FindFirstChild("TempoIdleAtt")
+		local pe = att and att:FindFirstChild("TempoIdlePE")
+		return hostHRP == hrp and pe ~= nil
 	end
 
 	local function createIdleMagic(char)
 		local hrp = char:WaitForChild("HumanoidRootPart")
 		if LocalPlayer.Character ~= char or idleMagicValid(hrp) then return end
 		clearIdleMagic()
-		hostHRP = hrp
-		for _, name in ipairs({ "_Tempo_IdleVFXAtt", "_Tempo_IdleVFXEmitter", "Tempo_IdleMagic", "Tempo_IdleMagicLight",
-			"Tempo_IdleStorm_Circles", "Tempo_IdleStorm_Runes", "Tempo_IdleStorm_Sparks" }) do
+		for _, name in ipairs({ "TempoIdleAtt", "_Tempo_IdleVFXAtt", "_Tempo_IdleVFXEmitter",
+			"Tempo_IdleMagic", "Tempo_IdleMagicLight", "Tempo_IdleStorm_Circles",
+			"Tempo_IdleStorm_Runes", "Tempo_IdleStorm_Sparks" }) do
 			safeDestroy(hrp:FindFirstChild(name))
 		end
+		hostHRP = hrp
+		local att = Instance.new("Attachment")
+		att.Name = "TempoIdleAtt"
+		att.Parent = hrp
+		trackInst(att)
 
-		local function addLayer(name, texture, rate, lifetime, speed, size)
-			local attachment = Instance.new("Attachment")
-			attachment.Name = "Tempo_IdleStorm_" .. name
-			attachment.Position = randomVolumePosition()
-			attachment.Parent = hrp
-			trackInst(attachment)
-			local emitter = Instance.new("ParticleEmitter")
-			emitter.Name = name
-			emitter.Texture = texture
-			emitter.Rate = 0
-			emitter.Enabled = true
-			emitter.Lifetime = NumberRange.new(lifetime)
-			emitter.Speed = NumberRange.new(speed)
-			emitter.Size = size
-			emitter.Shape = Enum.ParticleEmitterShape.Box
-			emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-			emitter.SpreadAngle = Vector2.new(180, 180)
-			emitter.Rotation = NumberRange.new(0, 360)
-			emitter.RotSpeed = NumberRange.new(-20, 20)
-			emitter.LightEmission = 1
-			emitter.LightInfluence = 0
-			emitter.Color = ColorSequence.new(State.IdleParticleColor)
-			emitter.LockedToPart = false
-			emitter.VelocityInheritance = 0
-			emitter.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.15, 0.1),
-				NumberSequenceKeypoint.new(1, 1),
-			})
-			emitter.Parent = attachment
-			layers[#layers + 1] = { Attachment = attachment, Emitter = emitter, MaxRate = rate }
-			return emitter
-		end
-
-		CosmeticObjects.IdleEmitter = addLayer("Circles", "rbxassetid://127817121", 10, 4, 1,
-			NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 0) }))
-		addLayer("Runes", "rbxassetid://234376725", 30, 3, 3,
-			NumberSequence.new({ NumberSequenceKeypoint.new(0, 3), NumberSequenceKeypoint.new(1, 0) }))
-		CosmeticObjects.IdleSparkEmitter = addLayer("Sparks", "rbxasset://textures/particles/sparkles_main.dds",
-			100, 2, 8, NumberSequence.new(1))
-		CosmeticObjects.IdleAttachment = layers[1].Attachment
-		CosmeticObjects.IdleEmitters = layers
-		applyIdleMagicColor()
-		syncIdleBloom()
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "TempoIdlePE"
+		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		pe.Enabled = true
+		pe.Rate = 0
+		pe.Lifetime = NumberRange.new(2, 4)
+		pe.Speed = NumberRange.new(2, 5)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 2),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		pe.LightEmission = 1
+		pe.Color = ColorSequence.new(Color3.fromRGB(255, 100, 255))
+		pe.Parent = att
+		CosmeticObjects.IdleAttachment = att
+		CosmeticObjects.IdleEmitter = pe
 	end
-
-	local function setIdleAuraActive(active)
-		if active == auraActive then return end
-		auraActive = active
-		for _, layer in ipairs(layers) do
-			if layer.Tween then layer.Tween:Cancel() end
-			layer.Tween = TweenService:Create(layer.Emitter, active and showInfo or hideInfo,
-				{ Rate = active and layer.MaxRate or 0 })
-			layer.Tween:Play()
-		end
-	end
-	CosmeticObjects.SetIdleAuraActive = setIdleAuraActive
 
 	trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
 		State.IdleTime = 0
@@ -7357,18 +7285,12 @@ do
 			State.IdleTime = 0
 		end
 
-		local active = hrp ~= nil and hum ~= nil and hum.Health > 0
-			and State.IdleVFXEnabled ~= false and State.IdleTime >= 5
-		setIdleAuraActive(active, now)
-		applyIdleMagicColor()
-		syncIdleBloom()
-
-		-- ParticleEmitter.Size is a NumberSequence, not Vector3. Attachments have no
-		-- box dimensions, so sample their positions inside a 30x30x30 HRP-local volume.
-		-- Existing particles stay in world space; only new births use each new position.
-		for _, layer in ipairs(layers) do
-			if auraActive or layer.Emitter.Rate > 0 then
-				layer.Attachment.Position = randomVolumePosition()
+		local pe = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("TempoIdlePE", true)
+		if pe then
+			if State.IdleTime >= 5 then
+				pe.Rate = 50
+			else
+				pe.Rate = 0
 			end
 		end
 
