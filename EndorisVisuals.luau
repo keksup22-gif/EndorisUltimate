@@ -7180,13 +7180,17 @@ do
 	local IdleAttachment, pe, light, runeFolder, hostHRP = nil, nil, nil, nil, nil
 	local RUNE_COUNT = 20
 	local hiddenPartSize = Vector3.new(0.05, 0.05, 0.05)
-	local shownSize = Vector3.new(2.5, 2.5, 2.5)
+	local shownSize = Vector3.new(1.5, 1.5, 1.5)
+	-- FileMesh uses native asset units: never reuse Part.Size as Mesh.Scale.
+	local shownMeshScale = Vector3.new(0.05, 0.05, 0.05)
 	local zeroScale = Vector3.new(0, 0, 0)
 	local runes = {}
 	local auraActive = false
 	local isAuraFading = false
 	local dustTween, lightTween = nil, nil
 	local fadeUntil = 0
+	local auraCenter = nil
+	local orbitEpoch = 0
 	local lastColor = nil
 	local meshIds = {
 		"rbxassetid://333659455",
@@ -7212,6 +7216,8 @@ do
 		auraActive = false
 		isAuraFading = false
 		fadeUntil = 0
+		auraCenter = nil
+		orbitEpoch = 0
 		lastColor = nil
 		CosmeticObjects.IdleAttachment = nil
 		CosmeticObjects.IdleEmitter = nil
@@ -7247,11 +7253,39 @@ do
 		return true
 	end
 
+	local function captureRuneCenter(hrp, hum, now)
+		local floorY = hrp.Position.Y - math.max(2.5, (hum and hum.HipHeight or 2) + hrp.Size.Y * 0.5)
+		auraCenter = Vector3.new(hrp.Position.X, floorY, hrp.Position.Z)
+		orbitEpoch = now
+	end
+
+	local function positionRune(rune, i, now)
+		local elapsed = math.max(0, now - orbitEpoch)
+		local angle = rune.Phase + elapsed * rune.OrbitSpeed
+		local bob = math.sin(elapsed * rune.BobSpeed + i) * rune.BobAmplitude
+		local position = Vector3.new(
+			auraCenter.X + math.cos(angle) * rune.Radius,
+			auraCenter.Y + rune.Height + bob,
+			auraCenter.Z + math.sin(angle) * rune.Radius
+		)
+		rune.Part.CFrame = CFrame.new(position)
+			* CFrame.Angles(0.08 * math.sin(elapsed * 0.5 + i), elapsed * rune.SpinSpeed - angle, 0)
+	end
+
+	local function positionRunes(now)
+		if not auraCenter then return end
+		for i, rune in ipairs(runes) do
+			positionRune(rune, i, now)
+		end
+	end
+
 	local function createIdleMagic(char)
 		local hrp = char:WaitForChild("HumanoidRootPart")
 		if LocalPlayer.Character ~= char or idleMagicValid(hrp) then return end
 		clearIdleMagic()
 		hostHRP = hrp
+		local spawnTime = tick()
+		captureRuneCenter(hrp, char:FindFirstChild("Humanoid"), spawnTime)
 		for _, name in ipairs({ "_Tempo_IdleVFXAtt", "_Tempo_IdleVFXEmitter", "Tempo_IdleMagic", "Tempo_IdleMagicLight" }) do
 			safeDestroy(hrp:FindFirstChild(name))
 		end
@@ -7274,24 +7308,25 @@ do
 			part.Material = Enum.Material.Neon
 			part.Color = State.IdleParticleColor
 			part.Transparency = 1
-			part.CFrame = hrp.CFrame
 
 			local mesh = Instance.new("SpecialMesh")
 			mesh.MeshType = Enum.MeshType.FileMesh
 			mesh.MeshId = meshIds[(i - 1) % #meshIds + 1]
 			mesh.Scale = zeroScale -- FileMesh growth is controlled by Scale, not Part.Size.
 			mesh.Parent = part
-			part.Parent = runeFolder
 			runes[i] = {
 				Part = part, Mesh = mesh,
 				Phase = (i - 1) * math.pi * 2 / RUNE_COUNT,
 				Radius = 10 + ((i - 1) % 5) * 1.25,
 				Height = 0.8 + ((i * 7) % RUNE_COUNT) / (RUNE_COUNT - 1) * 8.4,
-				OrbitSpeed = 0.08 + (i % 5) * 0.018,
+				OrbitSpeed = 0.035 + (i % 5) * 0.003,
 				BobAmplitude = 0.25 + (i % 6) * 0.1,
 				BobSpeed = 0.55 + (i % 7) * 0.09,
-				SpinSpeed = (0.15 + (i % 8) * 0.055) * (i % 2 == 0 and 1 or -1),
+				SpinSpeed = (0.1 + (i % 8) * 0.018) * (i % 2 == 0 and 1 or -1),
 			}
+			-- Position on the distant ring BEFORE parenting or starting a fade.
+			positionRune(runes[i], i, spawnTime)
+			part.Parent = runeFolder
 		end
 
 		IdleAttachment = Instance.new("Attachment", hrp)
@@ -7335,6 +7370,14 @@ do
 		-- Stable state (including an in-progress fade): never restart its Tweens.
 		-- A reversed target cancels them and continues from the current values.
 		if active == auraActive then return end
+		if active then
+			-- Snapshot the world center only for a fresh, fully hidden activation.
+			-- Reversing a visible fade keeps its existing center (no teleport).
+			if (not isAuraFading or now >= fadeUntil) and hostHRP and hostHRP.Parent then
+				captureRuneCenter(hostHRP, hostHRP.Parent:FindFirstChild("Humanoid"), now)
+			end
+			positionRunes(now)
+		end
 		auraActive = active
 		isAuraFading = true
 		fadeUntil = now + (active and 1.5 or 1.2)
@@ -7359,7 +7402,7 @@ do
 			})
 			-- Roblox clamps Part.Size above zero; FileMesh.Scale can reach exactly 0.
 			rune.MeshTween = TweenService:Create(rune.Mesh, info, {
-				Scale = active and shownSize or zeroScale,
+				Scale = active and shownMeshScale or zeroScale,
 			})
 			rune.Tween:Play()
 			rune.MeshTween:Play()
@@ -7434,21 +7477,11 @@ do
 			isAuraFading = false
 		end
 
-		-- Heartbeat owns only movement. Tweens exclusively own Size/Scale,
-		-- Transparency, Rate and Brightness, even while a fade is being reversed.
-		if hrp and (auraActive or isAuraFading) then
-			local floorY = hrp.Position.Y - math.max(2.5, (hum and hum.HipHeight or 2) + hrp.Size.Y * 0.5)
-			for i, rune in ipairs(runes) do
-				local angle = rune.Phase + now * rune.OrbitSpeed
-				local bob = math.sin(now * rune.BobSpeed + i) * rune.BobAmplitude
-				local position = Vector3.new(
-					hrp.Position.X + math.cos(angle) * rune.Radius,
-					floorY + rune.Height + bob,
-					hrp.Position.Z + math.sin(angle) * rune.Radius
-				)
-				rune.Part.CFrame = CFrame.new(position)
-					* CFrame.Angles(0.15 * math.sin(now * 0.5 + i), now * rune.SpinSpeed - angle, 0)
-			end
+		-- World-anchored orbit: never add the current HRP position here.
+		-- The center stays fixed during movement and the entire fade-out.
+		-- Tween exclusively owns Transparency/Size/Scale, dust Rate and light.
+		if auraCenter and (auraActive or isAuraFading) then
+			positionRunes(now)
 		end
 
 		-- 0D) Следы от шагов (Elemental Footsteps)
