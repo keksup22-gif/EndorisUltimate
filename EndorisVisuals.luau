@@ -7172,7 +7172,7 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 end
 end
 
--- Volumetric Idle particles + pooled built-in wedge geometry. No BillboardGui/lights.
+-- Textured Neon rune tablets, two particle layers and preset-aware unshadowed lights.
 do
 	safeDestroy(Workspace:FindFirstChild("_Tempo_TestIdleRunePart"))
 	safeDestroy(Workspace:FindFirstChild("_Tempo_IdleRunePool"))
@@ -7183,31 +7183,37 @@ do
 	local RUNE_COUNT = 20
 	local RUNE_FRAME_PERIOD = 1 / 30
 	local runeMotionAccum = 0
-	local pe, cloudBox, runeFolder, hostHRP = nil, nil, nil, nil
+	local pe, sparks, cloudBox, runeFolder, hostHRP = nil, nil, nil, nil, nil
 	local runePool = {}
 	local auraActive, isAuraFading = false, false
 	local auraCenter, orbitEpoch, fadeUntil = nil, 0, 0
-	local dustTween, lastColor = nil, nil
+	local dustTween, sparksTween, lastColor, lastBloom = nil, nil, nil, nil
 	local showInfo = TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 	local hideInfo = TweenInfo.new(3, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 
 	local function clearIdleMagic()
 		if dustTween then dustTween:Cancel() end
+		if sparksTween then sparksTween:Cancel() end
 		for _, rune in ipairs(runePool) do
 			if rune.Tween then rune.Tween:Cancel() end
+			if rune.LightTween then rune.LightTween:Cancel() end
+			for _, face in ipairs(rune.Faces) do
+				if face.Tween then face.Tween:Cancel() end
+			end
 		end
 		safeDestroy(runeFolder)
 		safeDestroy(CosmeticObjects.IdleAttachment)
 		safeDestroy(CosmeticObjects.IdleLight)
-		pe, cloudBox, runeFolder, hostHRP = nil, nil, nil, nil
+		pe, sparks, cloudBox, runeFolder, hostHRP = nil, nil, nil, nil, nil
 		runePool = {}
 		auraActive, isAuraFading = false, false
 		auraCenter, orbitEpoch, fadeUntil = nil, 0, 0
-		dustTween, lastColor = nil, nil
+		dustTween, sparksTween, lastColor, lastBloom = nil, nil, nil, nil
 		runeMotionAccum = 0
 		CosmeticObjects.IdleAttachment = nil
 		CosmeticObjects.IdleLight = nil
 		CosmeticObjects.IdleEmitter = nil
+		CosmeticObjects.IdleSparkEmitter = nil
 		CosmeticObjects.IdleCloudPart = nil
 		CosmeticObjects.IdleRunes = nil
 	end
@@ -7217,19 +7223,29 @@ do
 		local color = State.IdleParticleColor
 		if lastColor == color then return end
 		lastColor = color
-		for _, rune in ipairs(runePool) do rune.Part.Color = color end
-		if pe then pe.Color = ColorSequence.new(color) end
+		for _, rune in ipairs(runePool) do
+			rune.Part.Color = color
+			rune.Light.Color = color
+			for _, face in ipairs(rune.Faces) do face.Image.ImageColor3 = color end
+		end
+		local sequence = ColorSequence.new(color)
+		if pe then pe.Color = sequence end
+		if sparks then sparks.Color = sequence end
 	end
 	CosmeticObjects.ApplyIdleMagicColor = applyIdleMagicColor
 
 	local function idleMagicValid(hrp)
 		if hostHRP ~= hrp or not runeFolder or runeFolder.Parent ~= Workspace
 			or not cloudBox or cloudBox.Parent ~= runeFolder
-			or not pe or pe.Parent ~= cloudBox or #runePool ~= RUNE_COUNT then
+			or not pe or pe.Parent ~= cloudBox or not sparks or sparks.Parent ~= cloudBox
+			or #runePool ~= RUNE_COUNT then
 			return false
 		end
 		for _, rune in ipairs(runePool) do
-			if rune.Part.Parent ~= runeFolder or rune.Mesh.Parent ~= rune.Part then return false end
+			if rune.Part.Parent ~= runeFolder or rune.Light.Parent ~= rune.Part then return false end
+			for _, face in ipairs(rune.Faces) do
+				if face.Gui.Parent ~= rune.Part or face.Image.Parent ~= face.Gui then return false end
+			end
 		end
 		return true
 	end
@@ -7248,7 +7264,11 @@ do
 		if not auraCenter then return end
 		local elapsed = math.max(0, now - orbitEpoch)
 		for i, rune in ipairs(runePool) do
-			local p = auraCenter + rune.Offset
+			local angle = elapsed * (0.09 + (i % 4) * 0.012)
+			local c, sn = math.cos(angle), math.sin(angle)
+			local offset = rune.Offset
+			local p = auraCenter + Vector3.new(offset.X * c - offset.Z * sn,
+				offset.Y + math.sin(elapsed * 0.6 + i) * 0.25, offset.X * sn + offset.Z * c)
 			rune.Part.CFrame = CFrame.new(p) * CFrame.Angles(
 				rune.Tilt.X + elapsed * rune.Spin.X,
 				rune.Tilt.Y + elapsed * rune.Spin.Y,
@@ -7272,6 +7292,30 @@ do
 		return part
 	end
 
+	local function syncIdleBloom()
+		local bloom = TempoEffects.Bloom
+		local strong
+		if bloom and bloom.Parent then
+			strong = bloom.Enabled and bloom.Intensity >= 0.3
+		else
+			strong = State.BloomEnabled == true and (tonumber(State.BloomIntensity) or 0) >= 0.3
+		end
+		if strong == lastBloom then return end
+		lastBloom = strong
+		-- LightEmission is clamped to 0..1 by Roblox. Brightness supplies HDR boost.
+		local brightness = strong and 1.5 or 1
+		if pe then pe.LightEmission = 1; pe.Brightness = brightness end
+		if sparks then sparks.LightEmission = 1; sparks.Brightness = brightness end
+		for _, rune in ipairs(runePool) do
+			for _, face in ipairs(rune.Faces) do face.Gui.Brightness = brightness end
+			if auraActive then
+				if rune.LightTween then rune.LightTween:Cancel() end
+				rune.LightTween = TweenService:Create(rune.Light, showInfo, { Brightness = strong and 3 or 2 })
+				rune.LightTween:Play()
+			end
+		end
+	end
+
 	local function createIdleMagic(char)
 		local hrp = char:WaitForChild("HumanoidRootPart")
 		if LocalPlayer.Character ~= char or idleMagicValid(hrp) then return end
@@ -7291,48 +7335,82 @@ do
 		-- alone would emit from a point. Keep the anchored box outside the character.
 		cloudBox = makeCosmeticPart("Tempo_IdleCloudVolume", Vector3.new(40, 20, 40), runeFolder)
 		cloudBox.CFrame = CFrame.new(hrp.Position + Vector3.new(0, 7, 0))
-		pe = Instance.new("ParticleEmitter", cloudBox)
-		pe.Name = "Tempo_IdleMagicCloud"
-		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		pe.Shape = Enum.ParticleEmitterShape.Box
-		pe.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-		pe.Enabled = true
-		pe.Rate = 0 -- Tween to 200 while active.
-		pe.Lifetime = NumberRange.new(2, 5)
-		pe.Speed = NumberRange.new(0)
-		pe.SpreadAngle = Vector2.new(180, 180)
-		pe.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(1, 0),
-		})
-		pe.Color = ColorSequence.new(State.IdleParticleColor)
-		pe.LightEmission = 1
-		pe.LightInfluence = 0
-		pe.VelocityInheritance = 0
-		pe.Acceleration = Vector3.new(0, 0, 0)
-		pe.Drag = 0
-		pe.LockedToPart = false
-		pe.RotSpeed = NumberRange.new(-25, 25)
+		local function makeLayer(name, texture, size, speed, lifetime, acceleration)
+			local emitter = Instance.new("ParticleEmitter", cloudBox)
+			emitter.Name = name
+			emitter.Texture = texture
+			emitter.Shape = Enum.ParticleEmitterShape.Box
+			emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+			emitter.Enabled = true
+			emitter.Rate = 0
+			emitter.Size = size
+			emitter.Speed = speed
+			emitter.Lifetime = lifetime
+			emitter.Acceleration = acceleration
+			emitter.SpreadAngle = Vector2.new(180, 180)
+			emitter.RotSpeed = NumberRange.new(-90, 90)
+			emitter.LightEmission = 1
+			emitter.LightInfluence = 0
+			emitter.VelocityInheritance = 0
+			emitter.LockedToPart = true
+			emitter.Drag = 0.25
+			emitter.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.15),
+				NumberSequenceKeypoint.new(0.75, 0.35), NumberSequenceKeypoint.new(1, 1),
+			})
+			return emitter
+		end
+		pe = makeLayer("Tempo_IdleFineDust", "rbxassetid://8983307836",
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.5, 0.35), NumberSequenceKeypoint.new(1, 0) }),
+			NumberRange.new(8, 14), NumberRange.new(1.5, 2.5), Vector3.new(2, 0.5, -2))
+		sparks = makeLayer("Tempo_IdleLargeSparks", "rbxassetid://5833323391",
+			NumberSequence.new(3), NumberRange.new(0.4, 1.8), NumberRange.new(2.5, 4), Vector3.new(-0.5, 0.2, 0.5))
 
+		local textures = { "rbxassetid://127817121", "rbxassetid://234376725" }
 		for i = 1, RUNE_COUNT do
-			local part = makeCosmeticPart("Tempo_IdleSolidRune_" .. i, Vector3.new(1.2, 0.9, 1.2), runeFolder)
+			-- Thin, genuinely 3D tablets give the rune artwork flat readable faces.
+			local part = makeCosmeticPart("Tempo_IdleSolidRune_" .. i, Vector3.new(1.3, 1.6, 0.18), runeFolder)
 			part.Material = Enum.Material.Neon
 			part.Color = State.IdleParticleColor
-			local mesh = Instance.new("SpecialMesh", part)
-			mesh.MeshType = Enum.MeshType.Wedge -- Built-in: no external mesh download.
-			mesh.Scale = Vector3.new(1, 1, 1)
+			local light = Instance.new("PointLight", part)
+			light.Brightness = 0 -- Tween to 2, or 3 with strong Bloom.
+			light.Range = 8
+			light.Shadows = false
+			light.Enabled = false
+			light.Color = State.IdleParticleColor
+			local faces = {}
+			for _, side in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+				local gui = Instance.new("SurfaceGui", part)
+				gui.Name = "Tempo_RuneSurface"
+				gui.Face = side
+				gui.CanvasSize = Vector2.new(128, 128)
+				gui.LightInfluence = 0
+				gui.Brightness = 1
+				gui.AlwaysOnTop = false
+				gui.MaxDistance = 90
+				gui.Enabled = false
+				local image = Instance.new("ImageLabel", gui)
+				image.BackgroundTransparency = 1
+				image.Size = UDim2.new(1, 0, 1, 0)
+				image.Image = textures[(i - 1) % #textures + 1]
+				image.ImageColor3 = State.IdleParticleColor
+				image.ImageTransparency = 1
+				image.ScaleType = Enum.ScaleType.Fit
+				faces[#faces + 1] = { Gui = gui, Image = image }
+			end
 			runePool[i] = {
-				Part = part, Mesh = mesh, Offset = randomRuneOffset(i),
-				Tilt = Vector3.new(math.random() * math.pi, math.random() * math.pi, math.random() * math.pi),
-				Spin = Vector3.new(0.08 + (i % 4) * 0.025,
-					(0.1 + (i % 6) * 0.025) * (i % 2 == 0 and 1 or -1), 0.06 + (i % 5) * 0.02),
+				Part = part, Light = light, Faces = faces, Offset = randomRuneOffset(i),
+				Tilt = Vector3.new(0.1 * math.random(), math.random() * math.pi, 0.15 * math.random()),
+				Spin = Vector3.new(0.025, (0.08 + (i % 6) * 0.015) * (i % 2 == 0 and 1 or -1), 0.015),
 			}
 		end
 		positionRunes(orbitEpoch)
 		CosmeticObjects.IdleEmitter = pe
+		CosmeticObjects.IdleSparkEmitter = sparks
 		CosmeticObjects.IdleCloudPart = cloudBox
 		CosmeticObjects.IdleRunes = runePool
 		applyIdleMagicColor()
+		syncIdleBloom()
 	end
 
 	local function setIdleAuraActive(active, now)
@@ -7349,14 +7427,29 @@ do
 		fadeUntil = now + (active and 1.5 or 3)
 		local info = active and showInfo or hideInfo
 		if dustTween then dustTween:Cancel() end
+		if sparksTween then sparksTween:Cancel() end
 		if pe then
-			dustTween = TweenService:Create(pe, info, { Rate = active and 200 or 0 })
+			dustTween = TweenService:Create(pe, info, { Rate = active and 100 or 0 })
 			dustTween:Play()
+		end
+		if sparks then
+			sparksTween = TweenService:Create(sparks, info, { Rate = active and 20 or 0 })
+			sparksTween:Play()
 		end
 		for _, rune in ipairs(runePool) do
 			if rune.Tween then rune.Tween:Cancel() end
-			rune.Tween = TweenService:Create(rune.Part, info, { Transparency = active and 0 or 1 })
+			if rune.LightTween then rune.LightTween:Cancel() end
+			if active then rune.Light.Enabled = true end
+			rune.Tween = TweenService:Create(rune.Part, info, { Transparency = active and 0.2 or 1 })
+			rune.LightTween = TweenService:Create(rune.Light, info, { Brightness = active and (lastBloom and 3 or 2) or 0 })
 			rune.Tween:Play()
+			rune.LightTween:Play()
+			for _, face in ipairs(rune.Faces) do
+				if face.Tween then face.Tween:Cancel() end
+				if active then face.Gui.Enabled = true end
+				face.Tween = TweenService:Create(face.Image, info, { ImageTransparency = active and 0.05 or 1 })
+				face.Tween:Play()
+			end
 		end
 	end
 	CosmeticObjects.SetIdleAuraActive = setIdleAuraActive
@@ -7421,8 +7514,17 @@ do
 			and State.IdleVFXEnabled ~= false and State.IdleTime >= 5
 		setIdleAuraActive(active, now)
 		applyIdleMagicColor()
+		syncIdleBloom()
 
-		if isAuraFading and now >= fadeUntil then isAuraFading = false end
+		if isAuraFading and now >= fadeUntil then
+			isAuraFading = false
+			if not auraActive then
+				for _, rune in ipairs(runePool) do
+					rune.Light.Enabled = false
+					for _, face in ipairs(rune.Faces) do face.Gui.Enabled = false end
+				end
+			end
+		end
 		-- Tween owns Rate/Transparency. Only update transforms while visible/fading.
 		if auraCenter and (auraActive or isAuraFading) then
 			runeMotionAccum = runeMotionAccum + dt
@@ -7430,8 +7532,11 @@ do
 				runeMotionAccum = 0
 				if auraActive and hrp then
 					auraCenter = hrp.Position
-					cloudBox.CFrame = CFrame.new(hrp.Position + Vector3.new(0, 7, 0))
 				end
+				-- LockedToPart + rotating emitter box produces real cloud rotation;
+				-- RotSpeed alone only rotates individual particle sprites.
+				cloudBox.CFrame = CFrame.new(auraCenter + Vector3.new(0, 7, 0))
+					* CFrame.Angles(0, (now - orbitEpoch) * 0.08, 0)
 				positionRunes(now)
 			end
 		else
@@ -12985,7 +13090,7 @@ end)()
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
 		Title = "Магические руны бездействия (Idle VFX через 5 сек)",
-		Desc = "Облако 40×20×40 и 20 неоновых 3D-фигур, затухание 3 секунды",
+		Desc = "20 текстурных неоновых рун со светом, два слоя частиц и вихрь; затухание 3 секунды",
 		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
