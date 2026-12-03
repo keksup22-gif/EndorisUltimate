@@ -7172,13 +7172,14 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 end
 end
 
--- Pooled Unicode Idle symbols: no image assets, mesh geometry or local lights.
+-- Pooled image runes: all 16 requested assets, no mesh geometry or local lights.
 do
 	local leftoverTestPart = Workspace:FindFirstChild("_Tempo_TestIdleRunePart")
 	safeDestroy(leftoverTestPart)
 
 	local IdleAttachment, pe, runeFolder, hostHRP = nil, nil, nil, nil
 	local RUNE_COUNT = 30
+	local RADIUS = 8
 	local runeMotionAccum = 0
 	local RUNE_FRAME_PERIOD = 1 / 30
 	local runePool = {}
@@ -7189,7 +7190,36 @@ do
 	local auraCenter = nil
 	local orbitEpoch = 0
 	local lastColor = nil
-	local runes = { "✦", "⚡", "☯", "龍", "愛", "🔥", "❄", "✧", "⚔️", "🛡️", "✡️" }
+	local runeIDs = {
+		"rbxassetid://127817121",
+		"rbxassetid://121028264",
+		"rbxassetid://160506713",
+		"rbxassetid://327794305",
+		"rbxassetid://160508788",
+		"rbxassetid://124339738",
+		"rbxassetid://268043891",
+		"rbxassetid://1260793696",
+		"rbxassetid://1193737071",
+		"rbxassetid://332014171",
+		"rbxassetid://685910499",
+		"rbxassetid://78036587",
+		"rbxassetid://234376725",
+		"rbxassetid://127817361",
+		"rbxassetid://182932517",
+		"rbxassetid://224019254",
+	}
+
+	-- Shuffle complete batches: random order while guaranteeing all 16 IDs appear.
+	local function shuffleIDs()
+		local bag = {}
+		for i, id in ipairs(runeIDs) do bag[i] = id end
+		for i = #bag, 2, -1 do
+			local j = math.random(1, i)
+			bag[i], bag[j] = bag[j], bag[i]
+		end
+		return bag
+	end
+
 	local showInfo = TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 	local hideInfo = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 
@@ -7224,7 +7254,7 @@ do
 		if lastColor == color then return end
 		lastColor = color
 		for _, rune in ipairs(runePool) do
-			rune.Label.TextColor3 = color
+			rune.Label.ImageColor3 = color
 		end
 		if pe then pe.Color = ColorSequence.new(color) end
 	end
@@ -7252,7 +7282,7 @@ do
 		orbitEpoch = now
 	end
 
-	local function positionRune(rune, i, now)
+	local function positionRune(rune, i, now, dt)
 		local elapsed = math.max(0, now - orbitEpoch)
 		local angle = rune.Phase + elapsed * rune.OrbitSpeed
 		local bob = math.sin(elapsed * rune.BobSpeed + i) * rune.BobAmplitude
@@ -7262,14 +7292,14 @@ do
 			auraCenter.Z + math.sin(angle) * rune.Radius
 		)
 		rune.Anchor.WorldCFrame = CFrame.new(position)
-		-- BillboardGui faces the camera; rotate only the text in its own plane.
-		rune.Label.Rotation = math.deg(elapsed * rune.SpinSpeed) % 360
+		-- dt is accumulated when motion is capped at 30 Hz.
+		rune.Label.Rotation = (rune.Label.Rotation + rune.SpinSpeed * (dt or 0)) % 360
 	end
 
-	local function positionRunes(now)
+	local function positionRunes(now, dt)
 		if not auraCenter then return end
 		for i, rune in ipairs(runePool) do
-			positionRune(rune, i, now)
+			positionRune(rune, i, now, dt)
 		end
 	end
 
@@ -7289,6 +7319,7 @@ do
 		runeFolder.Name = "_Tempo_IdleRunePool"
 		runeFolder.Parent = Workspace
 		trackInst(runeFolder)
+		local imageBag = shuffleIDs()
 		for i = 1, RUNE_COUNT do
 			local anchor = Instance.new("Attachment")
 			anchor.Name = "Tempo_IdleRuneAnchor_" .. i
@@ -7305,30 +7336,31 @@ do
 			gui.MaxDistance = 120
 			gui.Enabled = false
 
-			local label = Instance.new("TextLabel")
+			if i > 1 and (i - 1) % #runeIDs == 0 then
+				imageBag = shuffleIDs()
+			end
+			local label = Instance.new("ImageLabel")
 			label.Name = "Symbol"
 			label.BackgroundTransparency = 1
 			label.BorderSizePixel = 0
-			label.Size = UDim2.new(1, 0, 1, 0)
-			label.Font = Enum.Font.GothamBold
-			label.Text = runes[math.random(1, #runes)]
-			label.TextScaled = true
-			label.TextColor3 = State.IdleParticleColor
-			label.TextTransparency = 1
-			label.TextStrokeTransparency = 1
-			label.RichText = false
+			label.Size = UDim2.new(0, 60, 0, 60)
+			label.Image = imageBag[(i - 1) % #runeIDs + 1]
+			label.ImageColor3 = State.IdleParticleColor
+			label.ImageTransparency = 1 -- Tween to 0.2 after positioning.
+			label.ScaleType = Enum.ScaleType.Fit
+			label.Rotation = 0
 			label.Parent = gui
 
 			runePool[i] = {
 				Anchor = anchor, Gui = gui, Label = label,
-				Phase = (i - 1 + math.random()) * math.pi * 2 / RUNE_COUNT,
-				Radius = 15 + math.random() * 10,
-				-- With bobbing included, stay between 2 and 15 studs above the floor.
-				Height = 2.5 + math.random() * 12,
-				OrbitSpeed = 0.035 + (i % 5) * 0.003,
-				BobAmplitude = 0.2 + (i % 4) * 0.1,
+				Phase = (i - 1) * math.pi * 2 / RUNE_COUNT,
+				Radius = RADIUS,
+				-- Including the bob, stay between 2 and 6 studs above the floor.
+				Height = 2.35 + math.random() * 3.3,
+				OrbitSpeed = 0.06, -- common speed preserves equal angular spacing
+				BobAmplitude = 0.15 + (i % 4) * 0.05,
 				BobSpeed = 0.55 + (i % 7) * 0.09,
-				SpinSpeed = (0.06 + (i % 5) * 0.012) * (i % 2 == 0 and 1 or -1),
+				SpinSpeed = (8 + (i % 7) * 2) * (i % 2 == 0 and 1 or -1),
 			}
 			positionRune(runePool[i], i, spawnTime)
 			gui.Parent = runeFolder
@@ -7369,15 +7401,9 @@ do
 		-- A reversed target cancels them and continues from the current values.
 		if active == auraActive then return end
 		if active then
-			-- Snapshot the world center only for a fresh, fully hidden activation.
-			-- Reversing a visible fade keeps its existing center (no teleport).
-			if (not isAuraFading or now >= fadeUntil) and hostHRP and hostHRP.Parent then
+			-- Always activate around the current player position, never an old map point.
+			if hostHRP and hostHRP.Parent then
 				captureRuneCenter(hostHRP, hostHRP.Parent:FindFirstChild("Humanoid"), now)
-				for i, rune in ipairs(runePool) do
-					rune.Phase = (i - 1 + math.random()) * math.pi * 2 / RUNE_COUNT
-					rune.Radius = 15 + math.random() * 10
-					rune.Height = 2.5 + math.random() * 12
-				end
 			end
 			positionRunes(now)
 		end
@@ -7395,7 +7421,7 @@ do
 			if rune.Tween then rune.Tween:Cancel() end
 			if active then rune.Gui.Enabled = true end
 			rune.Tween = TweenService:Create(rune.Label, info, {
-				TextTransparency = active and 0.2 or 1,
+				ImageTransparency = active and 0.2 or 1,
 			})
 			rune.Tween:Play()
 		end
@@ -7472,14 +7498,18 @@ do
 			end
 		end
 
-		-- World-anchored orbit: never add the current HRP position here.
-		-- The center stays fixed during movement and the entire fade-out.
-		-- Tween owns text opacity and dust Rate. Cap movement at 30 Hz.
+		-- While active, keep the strict eight-stud ring centered on the player.
+		-- Freeze its last center during fade-out; never restart Tweens per frame.
 		if auraCenter and (auraActive or isAuraFading) then
 			runeMotionAccum = runeMotionAccum + dt
 			if runeMotionAccum >= RUNE_FRAME_PERIOD then
-				runeMotionAccum = runeMotionAccum % RUNE_FRAME_PERIOD
-				positionRunes(now)
+				local motionDt = runeMotionAccum
+				runeMotionAccum = 0
+				if auraActive and hrp then
+					local floorY = hrp.Position.Y - math.max(2.5, (hum and hum.HipHeight or 2) + hrp.Size.Y * 0.5)
+					auraCenter = Vector3.new(hrp.Position.X, floorY, hrp.Position.Z)
+				end
+				positionRunes(now, motionDt)
 			end
 		else
 			runeMotionAccum = 0
@@ -13032,7 +13062,7 @@ end)()
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
 		Title = "Магические руны бездействия (Idle VFX через 5 сек)",
-		Desc = "30 Unicode-символов 60×60 на расстоянии 15–25 стадов, без подсветки земли",
+		Desc = "30 магических изображений 60×60 по кругу радиусом 8 стадов, без подсветки земли",
 		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
@@ -13045,7 +13075,7 @@ end)()
 	addColorpicker(secMovementVFX, {
 		Flag = "IdleParticleColor",
 		Title = "Цвет магических рун бездействия",
-		Desc = "Единый цвет Unicode-символов и магической пыли",
+		Desc = "Единый цвет магических изображений и пыли",
 		Default = State.IdleParticleColor,
 		Callback = function(c)
 			State.IdleParticleColor = c
