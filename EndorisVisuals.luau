@@ -6845,25 +6845,9 @@ if UserInputService.InputChanged then
 end
 
 -- ============================================================================
--- 12B. IDLE VFX (МАГИЧЕСКИЕ РУНЫ БЕЗДЕЙСТВИЯ) И ELEMENTAL FOOTSTEPS
+-- 12B. ELEMENTAL FOOTSTEPS (СЛЕДЫ ОТ ШАГОВ) И МАГИЧЕСКАЯ РУНА IDLE VFX
 -- ============================================================================
 do
-local IDLE_VFX_TEXTURES = {
-	"rbxassetid://5833323391",
-	"rbxassetid://6772766551",
-	"rbxassetid://8983307836",
-}
-
-local IdleVFX = {
-	HostHRP = nil,
-	Att = nil,
-	Emitter = nil,
-	Emitters = nil,
-	EmitIndex = 0,
-	EmitAccum = 0.25,
-	LastColorHex = nil,
-}
-
 local FootstepVFX = {
 	HostHRP = nil,
 	Att = nil,
@@ -6871,67 +6855,6 @@ local FootstepVFX = {
 	StepAccum = 0.2,
 	LastThemeKey = nil,
 }
-
-local function ensureIdleEmitter(hrp)
-	if IdleVFX.HostHRP == hrp and IdleVFX.Att and IdleVFX.Att.Parent == hrp and IdleVFX.Emitters and #IdleVFX.Emitters == #IDLE_VFX_TEXTURES then
-		return IdleVFX.Emitters
-	end
-	safeDestroy(IdleVFX.Att)
-
-	local att = Instance.new("Attachment")
-	att.Name = "_Tempo_IdleVFXAtt"
-	att.Position = Vector3.new(0, 0.6, 0)
-	att.Parent = hrp
-
-	local runeColor = State.IdleParticleColor or Color3.fromRGB(255, 170, 0)
-	local runeColSeq = ColorSequence.new(runeColor)
-
-	local emitters = {}
-	for idx, texId in ipairs(IDLE_VFX_TEXTURES) do
-		local pe = Instance.new("ParticleEmitter")
-		pe.Name = (idx == 1) and "_Tempo_IdleVFXEmitter" or ("_Tempo_IdleVFXEmitter" .. tostring(idx))
-		pe.Texture = texId
-		pe.LockedToPart = false
-		pe.Enabled = true
-		pe.Rate = 0
-		pe.Color = runeColSeq
-		pe.LightInfluence = 0
-		pe.LightEmission = 1
-		pcall(function()
-			pe.Brightness = 2
-		end)
-		pe.Lifetime = NumberRange.new(2.2, 3.5)
-		pe.Speed = NumberRange.new(2.2, 4.8)
-		pe.SpreadAngle = Vector2.new(180, 180)
-		pe.Drag = 1.3
-		pe.Acceleration = Vector3.new(0, 1.15, 0)
-		pe.Rotation = NumberRange.new(-25, 25)
-		pe.RotSpeed = NumberRange.new(-35, 35)
-		pe.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.5),
-			NumberSequenceKeypoint.new(0.45, 1.2),
-			NumberSequenceKeypoint.new(0.85, 0.9),
-			NumberSequenceKeypoint.new(1, 0.5),
-		})
-		pe.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.12, 0.02),
-			NumberSequenceKeypoint.new(0.72, 0.15),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		pe.Parent = att
-		emitters[idx] = pe
-	end
-
-	IdleVFX.HostHRP = hrp
-	IdleVFX.Att = trackInst(att)
-	IdleVFX.Emitter = emitters[1]
-	IdleVFX.Emitters = emitters
-	IdleVFX.EmitIndex = 0
-	IdleVFX.EmitAccum = 0.25
-	IdleVFX.LastColorHex = nil
-	return emitters
-end
 
 local function ensureFootstepEmitter(hrp, hum)
 	if FootstepVFX.HostHRP == hrp and FootstepVFX.Att and FootstepVFX.Att.Parent == hrp and FootstepVFX.Emitter and FootstepVFX.Emitter.Parent == FootstepVFX.Att then
@@ -7031,14 +6954,11 @@ end
 
 CosmeticObjects.ClearIdleAndFootstepVFX = function()
 	State.IdleTime = 0
-	safeDestroy(IdleVFX.Att)
-	IdleVFX.HostHRP = nil
-	IdleVFX.Att = nil
-	IdleVFX.Emitter = nil
-	IdleVFX.Emitters = nil
-	IdleVFX.EmitIndex = 0
-	IdleVFX.EmitAccum = 0.25
-	IdleVFX.LastColorHex = nil
+	if CosmeticObjects.IdleAttachment then
+		safeDestroy(CosmeticObjects.IdleAttachment)
+		CosmeticObjects.IdleAttachment = nil
+		CosmeticObjects.IdleEmitter = nil
+	end
 
 	safeDestroy(FootstepVFX.Att)
 	FootstepVFX.HostHRP = nil
@@ -7063,18 +6983,17 @@ CosmeticObjects.IsCharacterRagdolled = function(char, hum)
 	return false
 end
 
+-- Только следы от шагов (НЕ трогает State.IdleTime и IdleEmitter!)
 CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 	local char = LocalPlayer.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	if not hum or not hrp then
-		State.IdleTime = 0
 		return
 	end
 
 	local vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
-	local velMag = vel.Magnitude
-	local horizSpeed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+	local horizSpeed = (vel * Vector3.new(1, 0, 1)).Magnitude
 
 	local humState = nil
 	if hum.GetState then
@@ -7085,65 +7004,6 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 	local notRagdoll = (humState ~= Enum.HumanoidStateType.Physics)
 		and (humState ~= Enum.HumanoidStateType.FallingDown)
 
-	-- 1) IDLE VFX (Магические руны): при простое (скорость <= 2) >= 5 сек возвращаем Rate = 5 и вызываем IdleEmitter:Emit(1);
-	-- при начале движения (скорость > 2) НЕ выключаем Enabled, а ставим Rate = 0, чтобы старые руны плавно дожили свой Lifetime
-	if State.IdleVFXEnabled and velMag <= 2 and hum.Sit == false and notRagdoll then
-		State.IdleTime += dt
-		if State.IdleTime >= 5 then
-			local idleEmitters = ensureIdleEmitter(hrp)
-			local IdleEmitter = IdleVFX.Emitter or idleEmitters[1]
-
-			local runeColor = State.IdleParticleColor or Color3.fromRGB(255, 170, 0)
-			local colorKey = string.format(
-				"%d_%d_%d",
-				math.floor(runeColor.R * 255 + 0.5),
-				math.floor(runeColor.G * 255 + 0.5),
-				math.floor(runeColor.B * 255 + 0.5)
-			)
-			if IdleVFX.LastColorHex ~= colorKey then
-				IdleVFX.LastColorHex = colorKey
-				local colSeq = ColorSequence.new(runeColor)
-				for _, em in ipairs(idleEmitters) do
-					em.Color = colSeq
-					em.LightEmission = 1
-				end
-			end
-
-			for idx, em in ipairs(idleEmitters) do
-				em.Enabled = true
-				em.Rate = (idx == 1) and 5 or 2
-			end
-
-			IdleVFX.EmitAccum += dt
-			if IdleVFX.EmitAccum >= 0.25 then
-				IdleVFX.EmitAccum = 0
-				IdleVFX.EmitIndex = (IdleVFX.EmitIndex % #idleEmitters) + 1
-				local activeEmitter = idleEmitters[IdleVFX.EmitIndex] or IdleEmitter
-				if IdleEmitter == activeEmitter then
-					pcall(function()
-						IdleEmitter:Emit(1)
-					end)
-				else
-					pcall(function()
-						activeEmitter:Emit(1)
-					end)
-				end
-			end
-		end
-	else
-		State.IdleTime = 0
-		IdleVFX.EmitAccum = 0.25
-		-- Плавное затухание: Enabled остаётся true, ставим Rate = 0, чтобы старые руны дожили свой Lifetime
-		if IdleVFX.Emitters then
-			for _, em in ipairs(IdleVFX.Emitters) do
-				if em and em.Parent then
-					em.Rate = 0
-				end
-			end
-		end
-	end
-
-	-- 2) FOOTSTEPS: при беге по земле каждые 0.2 сек вызываем FootstepEmitter:Emit(1)
 	local isRunning = State.ElementalFootstepsEnabled
 		and horizSpeed > 4
 		and hum.Sit == false
@@ -7174,140 +7034,241 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 end
 end
 
--- Основной цикл живого окружения, ветра от доски, звука полета и партиклов шагов / Idle (RunService.Heartbeat)
-trackConn(RunService.Heartbeat:Connect(function(dt)
-	local now = tick()
+-- Инициализация IdleEmitter на HumanoidRootPart + основной цикл RunService.Heartbeat
+do
+	local IdleAttachment = nil
+	local IdleEmitter = nil
 
-	-- 0A) Ветер строго от задней грани удерживаемой доски при скорости > 40 (выполняется ДО раннего выхода по Sit / скорости!)
-	if ActiveGrabFX and ActiveGrabFX.StepBoardAerodynamics then
-		pcall(ActiveGrabFX.StepBoardAerodynamics, dt, now)
-	end
-
-	-- 0B) Свист ветра при полете (Wind Sound, выполняется ДО раннего выхода по скорости > 30 и Sit!)
-	if ActiveGrabFX and ActiveGrabFX.StepWindSound then
-		pcall(ActiveGrabFX.StepWindSound, dt)
-	end
-
-	-- 0C) Idle VFX (:Emit(1) при IdleTime > 5) и Elemental Footsteps (:Emit(1) при беге)
-	if CosmeticObjects.StepIdleAndFootstepVFX then
-		pcall(CosmeticObjects.StepIdleAndFootstepVFX, dt)
-	end
-
-	local char = LocalPlayer.Character
-	if char then
-		local hum = char:FindFirstChild("Humanoid")
-		if hum and hum.Sit == true then
-			return
+	local function createIdleEmitterOnHRP(hrp)
+		if not hrp then
+			return nil
 		end
-		local hrp = char:FindFirstChild("HumanoidRootPart")
-		if hrp and (hrp.AssemblyLinearVelocity or hrp.Velocity).Magnitude > 30 then
-			return
+		if IdleAttachment and IdleAttachment.Parent == hrp and IdleEmitter and IdleEmitter.Parent == IdleAttachment then
+			return IdleEmitter
+		end
+
+		if IdleAttachment then
+			safeDestroy(IdleAttachment)
+			IdleAttachment = nil
+			IdleEmitter = nil
+		end
+		local oldAtt = hrp:FindFirstChild("_Tempo_IdleVFXAtt")
+		if oldAtt then
+			safeDestroy(oldAtt)
+		end
+
+		local att = Instance.new("Attachment")
+		att.Name = "_Tempo_IdleVFXAtt"
+		att.Parent = hrp
+
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Name = "_Tempo_IdleVFXEmitter"
+		emitter.Texture = "rbxassetid://5833323391"
+		emitter.Enabled = true
+		emitter.LockedToPart = false
+		emitter.LightEmission = 1
+		emitter.LightInfluence = 0
+		emitter.Rate = 0
+		emitter.Lifetime = NumberRange.new(1, 2)
+		emitter.Speed = NumberRange.new(2, 5)
+		emitter.SpreadAngle = Vector2.new(180, 180)
+		emitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.5),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		emitter.Color = ColorSequence.new(State.IdleParticleColor)
+		emitter.Parent = att
+
+		IdleAttachment = trackInst(att)
+		IdleEmitter = emitter
+		CosmeticObjects.IdleAttachment = IdleAttachment
+		CosmeticObjects.IdleEmitter = IdleEmitter
+		return emitter
+	end
+
+	-- Создаём сразу при инициализации скрипта (если персонаж уже в мире) и при каждом респавне
+	if LocalPlayer.Character then
+		local initHrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if initHrp then
+			createIdleEmitterOnHRP(initHrp)
 		end
 	end
 
-	-- 1) Следование LowCloudBox за камерой
-	if LowCloudBox and LowCloudBox.Parent and Workspace.CurrentCamera then
-		local camPos = Workspace.CurrentCamera.CFrame.Position
-		LowCloudBox.CFrame = CFrame.new(camPos.X, State.LowCloudsHeight, camPos.Z)
-		LowCloudRateSyncAccum += dt
-		if LowCloudRateSyncAccum >= 0.5 then
-			LowCloudRateSyncAccum = 0
-			syncLowCloudsLayer()
+	trackConn(LocalPlayer.CharacterAdded:Connect(function(newChar)
+		State.IdleTime = 0
+		local newHrp = newChar:WaitForChild("HumanoidRootPart", 10)
+		if newHrp then
+			createIdleEmitterOnHRP(newHrp)
 		end
-	end
+	end))
 
-	-- 1B) Следование бокса парящих частиц (Ambient Particles) за камерой / игроком
-	if State.AmbientParticlesEnabled then
-		local ambBox = CosmeticObjects and CosmeticObjects.AmbientBox
-		if not ambBox or not ambBox.Parent then
-			ambBox = SpawnAmbientParticles(true)
+	-- Основной цикл RunService.Heartbeat
+	trackConn(RunService.Heartbeat:Connect(function(dt)
+		local now = tick()
+
+		-- 0A) Ветер от задней грани удерживаемой доски при скорости > 40
+		if ActiveGrabFX and ActiveGrabFX.StepBoardAerodynamics then
+			pcall(ActiveGrabFX.StepBoardAerodynamics, dt, now)
 		end
-		if ambBox and ambBox.Parent then
-			local cam = Workspace.CurrentCamera
-			local cChar = LocalPlayer.Character
-			local cHrp = cChar and cChar:FindFirstChild("HumanoidRootPart")
-			local anchorPos = (cam and cam.CFrame.Position) or (cHrp and cHrp.Position)
-			if anchorPos then
-				ambBox.CFrame = CFrame.new(anchorPos + Vector3.new(0, 6, 0))
+
+		-- 0B) Свист ветра при полете (Wind Sound)
+		if ActiveGrabFX and ActiveGrabFX.StepWindSound then
+			pcall(ActiveGrabFX.StepWindSound, dt)
+		end
+
+		-- 0C) Проверка скорости и Idle-партиклы (ТОЧНО В HEARTBEAT)
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChild("Humanoid")
+
+		if hrp and (not IdleEmitter or not IdleEmitter.Parent or IdleEmitter.Parent.Parent ~= hrp) then
+			createIdleEmitterOnHRP(hrp)
+		end
+
+		if hrp and hum and hum.Health > 0 then
+			local speed = (hrp.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude -- Игнорируем падение вниз (Y)
+			local isRagdolled = (hum:GetState() == Enum.HumanoidStateType.Physics or hum:GetState() == Enum.HumanoidStateType.FallingDown)
+
+			-- Если игрок сидит на паллете или в рагдолле - сбрасываем таймер
+			if hum.Sit or isRagdolled then
+				State.IdleTime = 0
+			elseif speed < 3 then -- Порог скорости 3 (чтобы не сбивалось при мелких анимациях)
+				State.IdleTime = (State.IdleTime or 0) + dt
+			else
+				State.IdleTime = 0
+			end
+		else
+			State.IdleTime = 0
+		end
+
+		if IdleEmitter and IdleEmitter.Parent then
+			if State.IdleVFXEnabled ~= false and State.IdleTime >= 5 then
+				-- Включаем постоянный поток, пока стоим
+				IdleEmitter.Rate = 10
+			else
+				-- Резко выключаем поток, когда пошли (живые частицы плавно доживут свой Lifetime)
+				IdleEmitter.Rate = 0
 			end
 		end
-	end
 
-	-- 2) Авто-смена сезонов (AutoSeasonCycle)
-	if State.AutoSeasonCycle then
-		SeasonTimerAccum += dt
-		if SeasonTimerAccum >= 75 then
-			SeasonTimerAccum = 0
-			local nextIdx = 1
-			for i, name in ipairs(SEASON_ORDER) do
-				if name == State.CurrentSeason then
-					nextIdx = (i % #SEASON_ORDER) + 1
-					break
+		-- 0D) Следы от шагов (Elemental Footsteps)
+		if CosmeticObjects.StepIdleAndFootstepVFX then
+			pcall(CosmeticObjects.StepIdleAndFootstepVFX, dt)
+		end
+
+		if char then
+			if hum and hum.Sit == true then
+				return
+			end
+			if hrp and (hrp.AssemblyLinearVelocity or hrp.Velocity).Magnitude > 30 then
+				return
+			end
+		end
+
+		-- 1) Следование LowCloudBox за камерой
+		if LowCloudBox and LowCloudBox.Parent and Workspace.CurrentCamera then
+			local camPos = Workspace.CurrentCamera.CFrame.Position
+			LowCloudBox.CFrame = CFrame.new(camPos.X, State.LowCloudsHeight, camPos.Z)
+			LowCloudRateSyncAccum += dt
+			if LowCloudRateSyncAccum >= 0.5 then
+				LowCloudRateSyncAccum = 0
+				syncLowCloudsLayer()
+			end
+		end
+
+		-- 1B) Следование бокса парящих частиц (Ambient Particles) за камерой / игроком
+		if State.AmbientParticlesEnabled then
+			local ambBox = CosmeticObjects and CosmeticObjects.AmbientBox
+			if not ambBox or not ambBox.Parent then
+				ambBox = SpawnAmbientParticles(true)
+			end
+			if ambBox and ambBox.Parent then
+				local cam = Workspace.CurrentCamera
+				local cChar = LocalPlayer.Character
+				local cHrp = cChar and cChar:FindFirstChild("HumanoidRootPart")
+				local anchorPos = (cam and cam.CFrame.Position) or (cHrp and cHrp.Position)
+				if anchorPos then
+					ambBox.CFrame = CFrame.new(anchorPos + Vector3.new(0, 6, 0))
 				end
 			end
-			State.CurrentSeason = SEASON_ORDER[nextIdx]
-			applySeasonMapPaint(State.CurrentSeason)
-			syncSeasonAutoWeather()
-			pushLiveUIValue("CurrentSeason", State.CurrentSeason)
 		end
-	end
 
-	-- 3) 24h Real-Time Cycle + RainDarkness интерполяция
-	local activeProf = State.WeatherEnabled and WEATHER_PROFILES[State.WeatherType] or nil
-	local targetRainDim = (activeProf and activeProf.IsRain) and math.clamp(State.RainDarkness, 0, 0.75) or 0
-	CurrentRainDim = lerpNum(CurrentRainDim, targetRainDim, math.clamp(dt * 2.5, 0, 1))
-
-	if State.TimeCycleEnabled and not State.Fullbright then
-		if State.ActivePreset ~= "Стандарт (Сброс)" and State.ActivePreset ~= "24h Live Cycle" then
-			State.ActivePreset = "24h Live Cycle"
-		end
-		local cycleSeconds = math.max(0.5, State.TimeCycleLength) * 60
-		State.ClockTime = (State.ClockTime + dt * (24 / cycleSeconds)) % 24
-		Lighting.ClockTime = State.ClockTime
-
-		local sampled = sampleTimeCycleLighting(State.ClockTime)
-		local finalBrightness = math.max(0.25, sampled.Brightness * (1 - CurrentRainDim * 0.55))
-		local finalExposure = -CurrentRainDim * 0.45
-
-		State.Brightness = finalBrightness
-		State.Exposure = finalExposure
-		State.Ambient = sampled.Ambient
-		State.OutdoorAmbient = sampled.OutdoorAmbient
-		State.ColorShiftTop = sampled.ColorShift_Top
-
-		Lighting.Brightness = finalBrightness
-		Lighting.ExposureCompensation = finalExposure
-		Lighting.Ambient = sampled.Ambient
-		Lighting.OutdoorAmbient = sampled.OutdoorAmbient
-		Lighting.ColorShift_Top = sampled.ColorShift_Top
-		Lighting.ColorShift_Bottom = sampled.ColorShift_Bottom
-
-		if State.AutoWeather and State.CurrentSeason == "Summer" then
-			local shouldFireflies = (State.ClockTime >= 20 or State.ClockTime <= 4.8)
-			if shouldFireflies ~= State.WeatherEnabled then
+		-- 2) Авто-смена сезонов (AutoSeasonCycle)
+		if State.AutoSeasonCycle then
+			SeasonTimerAccum += dt
+			if SeasonTimerAccum >= 75 then
+				SeasonTimerAccum = 0
+				local nextIdx = 1
+				for i, name in ipairs(SEASON_ORDER) do
+					if name == State.CurrentSeason then
+						nextIdx = (i % #SEASON_ORDER) + 1
+						break
+					end
+				end
+				State.CurrentSeason = SEASON_ORDER[nextIdx]
+				applySeasonMapPaint(State.CurrentSeason)
 				syncSeasonAutoWeather()
+				pushLiveUIValue("CurrentSeason", State.CurrentSeason)
 			end
 		end
-	elseif CurrentRainDim > 0.004 and not State.Fullbright then
-		local baseBright = (State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)") and State.Brightness or OriginalLighting.Brightness
-		local baseExp = (State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)") and State.Exposure or OriginalLighting.ExposureCompensation
-		Lighting.Brightness = math.max(0.2, baseBright * (1 - CurrentRainDim * 0.5))
-		Lighting.ExposureCompensation = baseExp - CurrentRainDim * 0.4
-	end
 
-	-- 4) Live UI Sync для WindUI (4 раза в секунду)
-	if (State.TimeCycleEnabled or State.TimeCycle or CurrentRainDim > 0.01) and (now - LastLiveUISyncAt >= 0.25) then
-		LastLiveUISyncAt = now
-		pushLiveUIValue("ClockTime", math.floor(Lighting.ClockTime * 10 + 0.5) / 10)
-		pushLiveUIValue("Brightness", math.floor(Lighting.Brightness * 10 + 0.5) / 10)
-		pushLiveUIValue("Exposure", math.floor(Lighting.ExposureCompensation * 20 + 0.5) / 20)
-	end
+		-- 3) 24h Real-Time Cycle + RainDarkness интерполяция
+		local activeProf = State.WeatherEnabled and WEATHER_PROFILES[State.WeatherType] or nil
+		local targetRainDim = (activeProf and activeProf.IsRain) and math.clamp(State.RainDarkness, 0, 0.75) or 0
+		CurrentRainDim = lerpNum(CurrentRainDim, targetRainDim, math.clamp(dt * 2.5, 0, 1))
 
-	-- 5) Шлейф призраков (Ghost Trail), Теги игроков (Nametags) и Подсветка Паллетов
-	stepGhostTrail(dt, now)
-	stepPlayerAndPCLDVisuals(now)
-	stepPalletGlowVisuals(dt, now)
-end))
+		if State.TimeCycleEnabled and not State.Fullbright then
+			if State.ActivePreset ~= "Стандарт (Сброс)" and State.ActivePreset ~= "24h Live Cycle" then
+				State.ActivePreset = "24h Live Cycle"
+			end
+			local cycleSeconds = math.max(0.5, State.TimeCycleLength) * 60
+			State.ClockTime = (State.ClockTime + dt * (24 / cycleSeconds)) % 24
+			Lighting.ClockTime = State.ClockTime
+
+			local sampled = sampleTimeCycleLighting(State.ClockTime)
+			local finalBrightness = math.max(0.25, sampled.Brightness * (1 - CurrentRainDim * 0.55))
+			local finalExposure = -CurrentRainDim * 0.45
+
+			State.Brightness = finalBrightness
+			State.Exposure = finalExposure
+			State.Ambient = sampled.Ambient
+			State.OutdoorAmbient = sampled.OutdoorAmbient
+			State.ColorShiftTop = sampled.ColorShift_Top
+
+			Lighting.Brightness = finalBrightness
+			Lighting.ExposureCompensation = finalExposure
+			Lighting.Ambient = sampled.Ambient
+			Lighting.OutdoorAmbient = sampled.OutdoorAmbient
+			Lighting.ColorShift_Top = sampled.ColorShift_Top
+			Lighting.ColorShift_Bottom = sampled.ColorShift_Bottom
+
+			if State.AutoWeather and State.CurrentSeason == "Summer" then
+				local shouldFireflies = (State.ClockTime >= 20 or State.ClockTime <= 4.8)
+				if shouldFireflies ~= State.WeatherEnabled then
+					syncSeasonAutoWeather()
+				end
+			end
+		elseif CurrentRainDim > 0.004 and not State.Fullbright then
+			local baseBright = (State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)") and State.Brightness or OriginalLighting.Brightness
+			local baseExp = (State.CustomLighting or State.ActivePreset ~= "Стандарт (Сброс)") and State.Exposure or OriginalLighting.ExposureCompensation
+			Lighting.Brightness = math.max(0.2, baseBright * (1 - CurrentRainDim * 0.5))
+			Lighting.ExposureCompensation = baseExp - CurrentRainDim * 0.4
+		end
+
+		-- 4) Live UI Sync для WindUI (4 раза в секунду)
+		if (State.TimeCycleEnabled or State.TimeCycle or CurrentRainDim > 0.01) and (now - LastLiveUISyncAt >= 0.25) then
+			LastLiveUISyncAt = now
+			pushLiveUIValue("ClockTime", math.floor(Lighting.ClockTime * 10 + 0.5) / 10)
+			pushLiveUIValue("Brightness", math.floor(Lighting.Brightness * 10 + 0.5) / 10)
+			pushLiveUIValue("Exposure", math.floor(Lighting.ExposureCompensation * 20 + 0.5) / 20)
+		end
+
+		-- 5) Шлейф призраков (Ghost Trail), Теги игроков (Nametags) и Подсветка Паллетов
+		stepGhostTrail(dt, now)
+		stepPlayerAndPCLDVisuals(now)
+		stepPalletGlowVisuals(dt, now)
+	end))
+end
 
 -- Эффект приближения к яме / бездне (Void Proximity Effect) и цикл RenderStepped
 local clearVoidProximityEffect
@@ -12741,12 +12702,12 @@ end)()
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
 		Title = "Магические руны бездействия (Idle VFX через 5 сек)",
-		Desc = "Светящиеся геометрические руны и искры вокруг стоящего игрока с плавным исчезновением при движении",
+		Desc = "Светящиеся геометрические руны вокруг стоящего игрока с плавным исчезновением при движении",
 		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
-			if not v and CosmeticObjects.StepIdleAndFootstepVFX then
-				pcall(CosmeticObjects.StepIdleAndFootstepVFX, 0.016)
+			if not v and CosmeticObjects.IdleEmitter and CosmeticObjects.IdleEmitter.Parent then
+				CosmeticObjects.IdleEmitter.Rate = 0
 			end
 		end,
 	})
@@ -12754,10 +12715,13 @@ end)()
 	addColorpicker(secMovementVFX, {
 		Flag = "IdleParticleColor",
 		Title = "Цвет магических рун бездействия",
-		Desc = "Окраска рун и искр в режиме Idle VFX (по умолчанию золотисто-оранжевый)",
+		Desc = "Окраска рун в режиме Idle VFX (по умолчанию золотисто-оранжевый)",
 		Default = State.IdleParticleColor,
 		Callback = function(c)
 			State.IdleParticleColor = c
+			if CosmeticObjects.IdleEmitter and CosmeticObjects.IdleEmitter.Parent then
+				CosmeticObjects.IdleEmitter.Color = ColorSequence.new(c)
+			end
 		end,
 	})
 
@@ -14250,6 +14214,12 @@ end)()
 			applySelfChams()
 		else
 			restoreSelfChams()
+		end
+		if CosmeticObjects.IdleEmitter and CosmeticObjects.IdleEmitter.Parent then
+			CosmeticObjects.IdleEmitter.Color = ColorSequence.new(State.IdleParticleColor)
+			if not State.IdleVFXEnabled then
+				CosmeticObjects.IdleEmitter.Rate = 0
+			end
 		end
 		rebuildCosmetics()
 
