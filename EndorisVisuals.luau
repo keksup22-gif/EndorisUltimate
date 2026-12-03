@@ -441,13 +441,7 @@ local State = {
 	-- Idle VFX (бездействие) и Elemental Footsteps (следы от шагов)
 	IdleTime = 0,
 	IdleVFXEnabled = true,
-	IdleParticleColor = Color3.fromRGB(255, 170, 0),
-	IdleRuneTextures = {
-		"rbxassetid://5833323391",
-		"rbxassetid://6772766551",
-		"rbxassetid://6772766413",
-		"rbxassetid://6703369286",
-	},
+	IdleParticleColor = Color3.fromRGB(180, 100, 255),
 	ElementalFootstepsEnabled = true,
 
 	SelfChamsEnabled = false,
@@ -2881,10 +2875,7 @@ do
 	end
 	task.defer(function()
 		local provider = game:GetService("ContentProvider")
-		local ids = { "rbxassetid://6060542021", "rbxassetid://8983307836" }
-		for _, id in ipairs(State.IdleRuneTextures) do
-			table.insert(ids, id)
-		end
+		local ids = { "rbxassetid://8983307836" }
 		for _, id in ipairs(ids) do
 			local ok = pcall(function()
 				provider:PreloadAsync({ id }, function(_, status)
@@ -2903,21 +2894,27 @@ end
 
 local WEATHER_PROFILES = {
 	["Весна (Spring)"] = {
-		Texture = "rbxassetid://6060542021",
+		Texture = "rbxassetid://8983307836",
 		CustomTexture = true,
 		Color = Color3.fromRGB(255, 185, 219),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.65), NumberSequenceKeypoint.new(1, 0.25) }),
+		ColorGradient = ColorSequence.new(Color3.fromRGB(255, 185, 219), Color3.fromRGB(185, 125, 255)),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.25, 0.8),
+			NumberSequenceKeypoint.new(0.75, 0.55),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
 		Squash = NumberSequence.new(0.15),
-		Speed = NumberRange.new(1, 3),
+		Speed = NumberRange.new(0.8, 2),
 		Lifetime = NumberRange.new(7, 10),
-		LightEmission = 0.45,
-		RotSpeed = NumberRange.new(-65, 65),
+		LightEmission = 1,
+		RotSpeed = NumberRange.new(-100, 100),
 		DefaultRate = 125,
 		BoxSize = Vector3.new(100, 6, 100),
 		Height = 16,
 		Direction = Enum.NormalId.Bottom,
 		Spread = Vector2.new(60, 60),
-		Acceleration = Vector3.new(0.4, -0.7, 0.2),
+		Acceleration = Vector3.new(0.4, -0.5, 0.2),
 		WindScale = 0.12,
 		Locked = false,
 	},
@@ -3150,7 +3147,7 @@ local function syncWeatherEngine()
 	WeatherEmitter.LockedToPart = prof.Locked ~= false
 	WeatherEmitter.EmissionDirection = prof.Direction or Enum.NormalId.Bottom
 	WeatherEmitter.SpreadAngle = prof.Spread or Vector2.new(180, 180)
-	WeatherEmitter.Color = ColorSequence.new(col)
+	WeatherEmitter.Color = (State.WeatherAutoColor and prof.ColorGradient) or ColorSequence.new(col)
 	WeatherEmitter.Size = prof.Size
 	WeatherEmitter.Squash = prof.Squash
 	WeatherEmitter.Speed = prof.Speed
@@ -7085,6 +7082,10 @@ CosmeticObjects.ClearIdleAndFootstepVFX = function()
 		safeDestroy(CosmeticObjects.IdleEmitter)
 		CosmeticObjects.IdleEmitter = nil
 	end
+	if CosmeticObjects.IdleLight then
+		safeDestroy(CosmeticObjects.IdleLight)
+		CosmeticObjects.IdleLight = nil
+	end
 	if CosmeticObjects.IdleAttachment then
 		safeDestroy(CosmeticObjects.IdleAttachment)
 		CosmeticObjects.IdleAttachment = nil
@@ -7176,111 +7177,70 @@ do
 		safeDestroy(leftoverTestPart)
 	end
 
+	-- Shared by CharacterAdded and Heartbeat; never scheduled through Debris.
 	local IdleAttachment = nil
-	local IdleEmitter = nil
-	local IdleFadeTween = nil
-	local IsIdleFading = false
-	local IdleFadeTweenInfo = TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local IdleRuneIndex = 0
-	local IdleRuneElapsed = 0
-	local WasIdle = false
+	local pe = nil
+	local light = nil
 
-	local function selectNextIdleRune()
-		local textures = State.IdleRuneTextures
-		IdleRuneIndex = #textures > 0 and (IdleRuneIndex % #textures + 1) or 0
-		local id = textures[IdleRuneIndex]
-		IdleEmitter.Texture = TempoEffects.ResolveParticleTexture(id)
-	end
-
-	local function createIdleEmitterOnHRP(hrp)
-		if not hrp then
-			return nil
+	local function createIdleMagic(char)
+		local hrp = char:WaitForChild("HumanoidRootPart")
+		if LocalPlayer.Character ~= char then
+			return
 		end
-		if IdleAttachment and IdleAttachment.Parent == hrp and IdleEmitter and IdleEmitter.Parent == IdleAttachment then
-			return IdleEmitter
+		if IdleAttachment and IdleAttachment.Parent == hrp
+			and pe and pe.Parent == IdleAttachment
+			and light and light.Parent == hrp then
+			return
 		end
 
-		if IdleFadeTween then
-			pcall(function()
-				IdleFadeTween:Cancel()
-			end)
-			IdleFadeTween = nil
-		end
-		IsIdleFading = false
-		WasIdle = false
-		IdleRuneElapsed = 0
-
-		if IdleAttachment then
-			safeDestroy(IdleAttachment)
-			IdleAttachment = nil
-		end
-		if IdleEmitter then
-			safeDestroy(IdleEmitter)
-			IdleEmitter = nil
-		end
-		local oldAtt = hrp:FindFirstChild("_Tempo_IdleVFXAtt")
-		if oldAtt then
-			safeDestroy(oldAtt)
-		end
-		local oldEm = hrp:FindFirstChild("_Tempo_IdleVFXEmitter")
-		if oldEm then
-			safeDestroy(oldEm)
+		safeDestroy(pe)
+		safeDestroy(light)
+		safeDestroy(IdleAttachment)
+		for _, name in ipairs({ "_Tempo_IdleVFXAtt", "_Tempo_IdleVFXEmitter", "Tempo_IdleMagic", "Tempo_IdleMagicLight" }) do
+			safeDestroy(hrp:FindFirstChild(name))
 		end
 
-		local att = Instance.new("Attachment")
+		local att = Instance.new("Attachment", hrp)
 		att.Name = "_Tempo_IdleVFXAtt"
-		att.Position = Vector3.new(0, -0.5, 0)
-		att.Parent = hrp
-
-		local emitter = Instance.new("ParticleEmitter")
-		emitter.Name = "_Tempo_IdleVFXEmitter"
-		emitter.Texture = TempoEffects.ResolveParticleTexture(State.IdleRuneTextures[1])
-		emitter.Enabled = true
-		emitter.LockedToPart = false
-		emitter.LightEmission = 1
-		emitter.LightInfluence = 0
-		pcall(function()
-			emitter.ZOffset = 1.5
-		end)
-		emitter.Rate = 0
-		emitter.Lifetime = NumberRange.new(1.5, 2.5)
-		emitter.Speed = NumberRange.new(2, 4.5)
-		emitter.SpreadAngle = Vector2.new(180, 180)
-		emitter.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1.5),
-			NumberSequenceKeypoint.new(0.65, 1.1),
+		pe = Instance.new("ParticleEmitter", att)
+		pe.Name = "Tempo_IdleMagic"
+		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		pe.Enabled = true
+		pe.Rate = 0
+		pe.Lifetime = NumberRange.new(1.5, 3)
+		pe.Speed = NumberRange.new(2, 4)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.LightEmission = 1
+		pe.LightInfluence = 0
+		pe.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.5, 0.8),
 			NumberSequenceKeypoint.new(1, 0),
 		})
-		emitter.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.05),
-			NumberSequenceKeypoint.new(0.6, 0.2),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		emitter.Color = ColorSequence.new(State.IdleParticleColor)
-		emitter.Parent = att
+		pe.Color = ColorSequence.new(Color3.fromRGB(180, 100, 255), Color3.fromRGB(255, 150, 255))
+
+		light = Instance.new("PointLight", hrp)
+		light.Name = "Tempo_IdleMagicLight"
+		light.Brightness = 0
+		light.Range = 12
+		light.Color = Color3.fromRGB(180, 100, 255)
 
 		IdleAttachment = trackInst(att)
-		IdleEmitter = emitter
-		CosmeticObjects.IdleAttachment = IdleAttachment
-		CosmeticObjects.IdleEmitter = IdleEmitter
-		return emitter
+		trackInst(light)
+		CosmeticObjects.IdleAttachment = att
+		CosmeticObjects.IdleEmitter = pe
+		CosmeticObjects.IdleLight = light
 	end
 
-	-- Создаём сразу при инициализации скрипта (если персонаж уже в мире) и при каждом респавне
-	if LocalPlayer.Character then
-		local initHrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-		if initHrp then
-			createIdleEmitterOnHRP(initHrp)
-		end
-	end
-
-	trackConn(LocalPlayer.CharacterAdded:Connect(function(newChar)
+	trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
 		State.IdleTime = 0
-		local newHrp = newChar:WaitForChild("HumanoidRootPart", 10)
-		if newHrp and LocalPlayer.Character == newChar then
-			createIdleEmitterOnHRP(newHrp)
-		end
+		createIdleMagic(char)
 	end))
+
+	-- CharacterAdded does not fire again for an already spawned character.
+	if LocalPlayer.Character then
+		task.spawn(createIdleMagic, LocalPlayer.Character)
+	end
 
 	-- Основной цикл RunService.Heartbeat
 	trackConn(RunService.Heartbeat:Connect(function(dt)
@@ -7306,10 +7266,11 @@ do
 			WeatherBox.CFrame = CFrame.new(hrp.Position.X, hrp.Position.Y + height, hrp.Position.Z)
 		end
 
-		-- 0C) Проверка скорости и Idle-партиклы на Attachment внутри HumanoidRootPart с плавным затуханием Tween
-
-		if hrp and (not IdleAttachment or IdleAttachment.Parent ~= hrp or not IdleEmitter or IdleEmitter.Parent ~= IdleAttachment) then
-			createIdleEmitterOnHRP(hrp)
+		-- 0C) Simple built-in Idle magic; repair externally removed instances.
+		if hrp and (not IdleAttachment or IdleAttachment.Parent ~= hrp
+			or not pe or pe.Parent ~= IdleAttachment
+			or not light or light.Parent ~= hrp) then
+			createIdleMagic(char)
 		end
 
 		if hrp and hum and hum.Health > 0 then
@@ -7327,42 +7288,23 @@ do
 			State.IdleTime = 0
 		end
 
-		if IdleEmitter and IdleEmitter.Parent == IdleAttachment then
-			IdleEmitter.Enabled = true
-			if State.IdleVFXEnabled ~= false and State.IdleTime >= 5 then
-				if IdleFadeTween then
-					pcall(function()
-						IdleFadeTween:Cancel()
-					end)
-					IdleFadeTween = nil
-				end
-				IsIdleFading = false
-				IdleRuneElapsed = IdleRuneElapsed + dt
-				if not WasIdle or IdleRuneElapsed >= 2.5 then
-					IdleRuneElapsed = 0
-					selectNextIdleRune()
-					IdleEmitter:Emit(1) -- one immediate particle, never every frame
-				end
-				WasIdle = true
-				if IdleEmitter.Rate ~= 10 then
-					IdleEmitter.Rate = 10
-				end
-			elseif IdleEmitter.Rate > 0 then
-				WasIdle = false
-				IdleRuneElapsed = 0
-				if not IsIdleFading then
-					IsIdleFading = true
-					IdleFadeTween = TweenService:Create(IdleEmitter, IdleFadeTweenInfo, { Rate = 0 })
-					IdleFadeTween:Play()
+		if pe and pe.Parent == IdleAttachment and light and light.Parent == hrp then
+			pe.Enabled = true
+			if State.IdleVFXEnabled ~= false then
+				if State.IdleTime >= 5 then
+					pe.Rate = 15
+					light.Brightness = 2
+				else
+					pe.Rate = 0
+					light.Brightness = 0
 				end
 			else
-				WasIdle = false
-				IdleRuneElapsed = 0
-				if IsIdleFading then
-					IsIdleFading = false
-					IdleFadeTween = nil
-				end
+				pe.Rate = 0
+				light.Brightness = 0
 			end
+		else
+			if pe then pe.Rate = 0 end
+			if light then light.Brightness = 0 end
 		end
 
 		-- 0D) Следы от шагов (Elemental Footsteps)
@@ -12912,12 +12854,15 @@ end)()
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
 		Title = "Магические руны бездействия (Idle VFX через 5 сек)",
-		Desc = "Светящиеся геометрические руны вокруг стоящего игрока с плавным исчезновением при движении",
+		Desc = "Фиолетово-розовые искры и мягкий свет после 5 секунд простоя",
 		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
 			if not v and CosmeticObjects.IdleEmitter and CosmeticObjects.IdleEmitter.Parent then
 				CosmeticObjects.IdleEmitter.Rate = 0
+			end
+			if not v and CosmeticObjects.IdleLight and CosmeticObjects.IdleLight.Parent then
+				CosmeticObjects.IdleLight.Brightness = 0
 			end
 		end,
 	})
@@ -12925,12 +12870,15 @@ end)()
 	addColorpicker(secMovementVFX, {
 		Flag = "IdleParticleColor",
 		Title = "Цвет магических рун бездействия",
-		Desc = "Окраска рун в режиме Idle VFX (по умолчанию золотисто-оранжевый)",
+		Desc = "Начальный цвет магических искр (по умолчанию фиолетовый, переходящий в розовый)",
 		Default = State.IdleParticleColor,
 		Callback = function(c)
 			State.IdleParticleColor = c
 			if CosmeticObjects.IdleEmitter and CosmeticObjects.IdleEmitter.Parent then
-				CosmeticObjects.IdleEmitter.Color = ColorSequence.new(c)
+				CosmeticObjects.IdleEmitter.Color = ColorSequence.new(c, Color3.fromRGB(255, 150, 255))
+			end
+			if CosmeticObjects.IdleLight and CosmeticObjects.IdleLight.Parent then
+				CosmeticObjects.IdleLight.Color = c
 			end
 		end,
 	})
@@ -14426,9 +14374,15 @@ end)()
 			restoreSelfChams()
 		end
 		if CosmeticObjects.IdleEmitter and CosmeticObjects.IdleEmitter.Parent then
-			CosmeticObjects.IdleEmitter.Color = ColorSequence.new(State.IdleParticleColor)
+			CosmeticObjects.IdleEmitter.Color = ColorSequence.new(State.IdleParticleColor, Color3.fromRGB(255, 150, 255))
 			if not State.IdleVFXEnabled then
 				CosmeticObjects.IdleEmitter.Rate = 0
+			end
+		end
+		if CosmeticObjects.IdleLight and CosmeticObjects.IdleLight.Parent then
+			CosmeticObjects.IdleLight.Color = State.IdleParticleColor
+			if not State.IdleVFXEnabled then
+				CosmeticObjects.IdleLight.Brightness = 0
 			end
 		end
 		rebuildCosmetics()
