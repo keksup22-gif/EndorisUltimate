@@ -7178,8 +7178,14 @@ do
 	safeDestroy(leftoverTestPart)
 
 	local IdleAttachment, pe, light, runeFolder, hostHRP = nil, nil, nil, nil, nil
+	local RUNE_COUNT = 20
+	local hiddenPartSize = Vector3.new(0.05, 0.05, 0.05)
+	local shownSize = Vector3.new(2.5, 2.5, 2.5)
+	local zeroScale = Vector3.new(0, 0, 0)
 	local runes = {}
 	local auraActive = false
+	local isAuraFading = false
+	local dustTween, lightTween = nil, nil
 	local fadeUntil = 0
 	local lastColor = nil
 	local meshIds = {
@@ -7187,19 +7193,24 @@ do
 		"rbxassetid://1778999",
 		"rbxassetid://91675036",
 	}
-	local showInfo = TweenInfo.new(0.65, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-	local hideInfo = TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	local showInfo = TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	local hideInfo = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 
 	local function clearIdleMagic()
 		for _, rune in ipairs(runes) do
 			if rune.Tween then rune.Tween:Cancel() end
+			if rune.MeshTween then rune.MeshTween:Cancel() end
 		end
+		if dustTween then dustTween:Cancel() end
+		if lightTween then lightTween:Cancel() end
+		dustTween, lightTween = nil, nil
 		safeDestroy(runeFolder)
 		safeDestroy(IdleAttachment)
 		safeDestroy(light)
 		runes = {}
 		IdleAttachment, pe, light, runeFolder, hostHRP = nil, nil, nil, nil, nil
 		auraActive = false
+		isAuraFading = false
 		fadeUntil = 0
 		lastColor = nil
 		CosmeticObjects.IdleAttachment = nil
@@ -7225,7 +7236,7 @@ do
 		if hostHRP ~= hrp or not runeFolder or runeFolder.Parent ~= Workspace
 			or not IdleAttachment or IdleAttachment.Parent ~= hrp
 			or not pe or pe.Parent ~= IdleAttachment
-			or not light or light.Parent ~= hrp or #runes ~= 8 then
+			or not light or light.Parent ~= hrp or #runes ~= RUNE_COUNT then
 			return false
 		end
 		for _, rune in ipairs(runes) do
@@ -7250,10 +7261,10 @@ do
 		runeFolder.Name = "_Tempo_IdleRunePool"
 		runeFolder.Parent = Workspace
 		trackInst(runeFolder)
-		for i = 1, 8 do
+		for i = 1, RUNE_COUNT do
 			local part = Instance.new("Part")
 			part.Name = "Tempo_IdleRune_" .. i
-			part.Size = Vector3.new(1, 1, 1)
+			part.Size = hiddenPartSize
 			part.Anchored = true
 			part.CanCollide = false
 			part.CanTouch = false
@@ -7268,15 +7279,18 @@ do
 			local mesh = Instance.new("SpecialMesh")
 			mesh.MeshType = Enum.MeshType.FileMesh
 			mesh.MeshId = meshIds[(i - 1) % #meshIds + 1]
-			mesh.Scale = Vector3.new(0.9, 0.9, 0.9)
+			mesh.Scale = zeroScale -- FileMesh growth is controlled by Scale, not Part.Size.
 			mesh.Parent = part
 			part.Parent = runeFolder
 			runes[i] = {
 				Part = part, Mesh = mesh,
-				Phase = (i - 1) * math.pi * 2 / 8,
-				Radius = i % 2 == 0 and 4.4 or 3.4,
-				Height = 1.1 + ((i - 1) % 4) * 0.7,
-				Spin = i % 2 == 0 and 1 or -1,
+				Phase = (i - 1) * math.pi * 2 / RUNE_COUNT,
+				Radius = 10 + ((i - 1) % 5) * 1.25,
+				Height = 0.8 + ((i * 7) % RUNE_COUNT) / (RUNE_COUNT - 1) * 8.4,
+				OrbitSpeed = 0.08 + (i % 5) * 0.018,
+				BobAmplitude = 0.25 + (i % 6) * 0.1,
+				BobSpeed = 0.55 + (i % 7) * 0.09,
+				SpinSpeed = (0.15 + (i % 8) * 0.055) * (i % 2 == 0 and 1 or -1),
 			}
 		end
 
@@ -7287,8 +7301,8 @@ do
 		pe.Name = "Tempo_IdleMagicDust"
 		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		pe.Enabled = true
-		pe.Rate = 0 -- 35 only while the aura is active
-		pe.Size = NumberSequence.new(2.5)
+		pe.Rate = 0 -- Tween to 150 on activation.
+		pe.Size = NumberSequence.new(3.5)
 		pe.Lifetime = NumberRange.new(1.5, 3)
 		pe.Speed = NumberRange.new(0.6, 1.4)
 		pe.SpreadAngle = Vector2.new(180, 180)
@@ -7318,17 +7332,37 @@ do
 	end
 
 	local function setIdleAuraActive(active, now)
+		-- Stable state (including an in-progress fade): never restart its Tweens.
+		-- A reversed target cancels them and continues from the current values.
 		if active == auraActive then return end
 		auraActive = active
-		fadeUntil = active and 0 or (now + 0.9)
-		if pe then pe.Rate = active and 35 or 0 end
-		if light then light.Brightness = active and 4 or 0 end
+		isAuraFading = true
+		fadeUntil = now + (active and 1.5 or 1.2)
+		local info = active and showInfo or hideInfo
+
+		if dustTween then dustTween:Cancel() end
+		if lightTween then lightTween:Cancel() end
+		if pe then
+			dustTween = TweenService:Create(pe, info, { Rate = active and 150 or 0 })
+			dustTween:Play()
+		end
+		if light then
+			lightTween = TweenService:Create(light, info, { Brightness = active and 4 or 0 })
+			lightTween:Play()
+		end
 		for _, rune in ipairs(runes) do
 			if rune.Tween then rune.Tween:Cancel() end
-			rune.Tween = TweenService:Create(rune.Part, active and showInfo or hideInfo, {
+			if rune.MeshTween then rune.MeshTween:Cancel() end
+			rune.Tween = TweenService:Create(rune.Part, info, {
 				Transparency = active and 0.2 or 1,
+				Size = active and shownSize or hiddenPartSize,
+			})
+			-- Roblox clamps Part.Size above zero; FileMesh.Scale can reach exactly 0.
+			rune.MeshTween = TweenService:Create(rune.Mesh, info, {
+				Scale = active and shownSize or zeroScale,
 			})
 			rune.Tween:Play()
+			rune.MeshTween:Play()
 		end
 	end
 	CosmeticObjects.SetIdleAuraActive = setIdleAuraActive
@@ -7396,19 +7430,24 @@ do
 		setIdleAuraActive(active, now)
 		applyIdleMagicColor()
 
-		-- Keep following during fade-out; stop all rune transforms when fully hidden.
-		if hrp and (auraActive or now < fadeUntil) then
+		if isAuraFading and now >= fadeUntil then
+			isAuraFading = false
+		end
+
+		-- Heartbeat owns only movement. Tweens exclusively own Size/Scale,
+		-- Transparency, Rate and Brightness, even while a fade is being reversed.
+		if hrp and (auraActive or isAuraFading) then
 			local floorY = hrp.Position.Y - math.max(2.5, (hum and hum.HipHeight or 2) + hrp.Size.Y * 0.5)
 			for i, rune in ipairs(runes) do
-				local angle = rune.Phase + now * 0.22
-				local bob = math.sin(now + i) * 0.5
+				local angle = rune.Phase + now * rune.OrbitSpeed
+				local bob = math.sin(now * rune.BobSpeed + i) * rune.BobAmplitude
 				local position = Vector3.new(
 					hrp.Position.X + math.cos(angle) * rune.Radius,
 					floorY + rune.Height + bob,
 					hrp.Position.Z + math.sin(angle) * rune.Radius
 				)
 				rune.Part.CFrame = CFrame.new(position)
-					* CFrame.Angles(0.15 * math.sin(now * 0.5 + i), now * 0.35 * rune.Spin - angle, 0)
+					* CFrame.Angles(0.15 * math.sin(now * 0.5 + i), now * rune.SpinSpeed - angle, 0)
 			end
 		end
 
@@ -12959,7 +12998,7 @@ end)()
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
 		Title = "Магические руны бездействия (Idle VFX через 5 сек)",
-		Desc = "8 объёмных неоновых рун на орбите, магическая пыль и свет после 5 секунд простоя",
+		Desc = "20 объёмных рун в радиусе 10–15 стадов: плавная аура, густая пыль и свет",
 		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
