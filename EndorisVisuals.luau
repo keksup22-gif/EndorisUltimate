@@ -7172,18 +7172,15 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 end
 end
 
--- Pooled 3D Idle runes, ambient magic dust and light; one shared Heartbeat.
+-- Pooled camera-facing Idle symbols, ambient dust and ONE HRP light.
 do
 	local leftoverTestPart = Workspace:FindFirstChild("_Tempo_TestIdleRunePart")
 	safeDestroy(leftoverTestPart)
 
 	local IdleAttachment, pe, light, runeFolder, hostHRP = nil, nil, nil, nil, nil
-	local RUNE_COUNT = 20
-	local hiddenPartSize = Vector3.new(0.05, 0.05, 0.05)
-	local shownSize = Vector3.new(1.5, 1.5, 1.5)
-	-- FileMesh uses native asset units: never reuse Part.Size as Mesh.Scale.
-	local shownMeshScale = Vector3.new(0.05, 0.05, 0.05)
-	local zeroScale = Vector3.new(0, 0, 0)
+	local RUNE_COUNT = 12
+	local runeMotionAccum = 0
+	local RUNE_FRAME_PERIOD = 1 / 30
 	local runes = {}
 	local auraActive = false
 	local isAuraFading = false
@@ -7192,10 +7189,11 @@ do
 	local auraCenter = nil
 	local orbitEpoch = 0
 	local lastColor = nil
-	local meshIds = {
-		"rbxassetid://333659455",
-		"rbxassetid://1778999",
-		"rbxassetid://91675036",
+	local runeImages = {
+		"rbxassetid://124302285576089",
+		"rbxassetid://7047322890",
+		"rbxassetid://8656483322",
+		"rbxassetid://15502511288",
 	}
 	local showInfo = TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 	local hideInfo = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
@@ -7203,7 +7201,7 @@ do
 	local function clearIdleMagic()
 		for _, rune in ipairs(runes) do
 			if rune.Tween then rune.Tween:Cancel() end
-			if rune.MeshTween then rune.MeshTween:Cancel() end
+			safeDestroy(rune.Anchor)
 		end
 		if dustTween then dustTween:Cancel() end
 		if lightTween then lightTween:Cancel() end
@@ -7212,6 +7210,7 @@ do
 		safeDestroy(IdleAttachment)
 		safeDestroy(light)
 		runes = {}
+		runeMotionAccum = 0
 		IdleAttachment, pe, light, runeFolder, hostHRP = nil, nil, nil, nil, nil
 		auraActive = false
 		isAuraFading = false
@@ -7231,7 +7230,7 @@ do
 		if lastColor == color then return end
 		lastColor = color
 		for _, rune in ipairs(runes) do
-			rune.Part.Color = color
+			rune.Image.ImageColor3 = color
 		end
 		if pe then pe.Color = ColorSequence.new(color) end
 		if light then light.Color = color end
@@ -7246,7 +7245,8 @@ do
 			return false
 		end
 		for _, rune in ipairs(runes) do
-			if rune.Part.Parent ~= runeFolder or rune.Mesh.Parent ~= rune.Part then
+			if rune.Anchor.Parent ~= Workspace.Terrain or rune.Gui.Parent ~= runeFolder
+				or rune.Gui.Adornee ~= rune.Anchor or rune.Image.Parent ~= rune.Gui then
 				return false
 			end
 		end
@@ -7268,8 +7268,9 @@ do
 			auraCenter.Y + rune.Height + bob,
 			auraCenter.Z + math.sin(angle) * rune.Radius
 		)
-		rune.Part.CFrame = CFrame.new(position)
-			* CFrame.Angles(0.08 * math.sin(elapsed * 0.5 + i), elapsed * rune.SpinSpeed - angle, 0)
+		rune.Anchor.WorldPosition = position
+		-- BillboardGui handles facing the camera; only rotate the image in its plane.
+		rune.Image.Rotation = math.deg(elapsed * rune.SpinSpeed) % 360
 	end
 
 	local function positionRunes(now)
@@ -7290,43 +7291,60 @@ do
 			safeDestroy(hrp:FindFirstChild(name))
 		end
 
-		-- These anchored, cosmetic parts live outside the character's physics assembly.
+		-- Terrain attachments give world-space anchors without ANY rune Parts or meshes.
 		runeFolder = Instance.new("Folder")
 		runeFolder.Name = "_Tempo_IdleRunePool"
 		runeFolder.Parent = Workspace
 		trackInst(runeFolder)
 		for i = 1, RUNE_COUNT do
-			local part = Instance.new("Part")
-			part.Name = "Tempo_IdleRune_" .. i
-			part.Size = hiddenPartSize
-			part.Anchored = true
-			part.CanCollide = false
-			part.CanTouch = false
-			part.CanQuery = false
-			part.Massless = true
-			part.CastShadow = false
-			part.Material = Enum.Material.Neon
-			part.Color = State.IdleParticleColor
-			part.Transparency = 1
+			local anchor = Instance.new("Attachment")
+			anchor.Name = "Tempo_IdleRuneAnchor_" .. i
+			anchor.Parent = Workspace.Terrain
+			trackInst(anchor)
 
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.FileMesh
-			mesh.MeshId = meshIds[(i - 1) % #meshIds + 1]
-			mesh.Scale = zeroScale -- FileMesh growth is controlled by Scale, not Part.Size.
-			mesh.Parent = part
+			local gui = Instance.new("BillboardGui")
+			gui.Name = "Tempo_IdleRune_" .. i
+			gui.Adornee = anchor
+			gui.Size = UDim2.new(0, 60, 0, 60)
+			gui.AlwaysOnTop = false -- never draw through walls/characters
+			gui.LightInfluence = 0
+			gui.Brightness = 1
+			gui.MaxDistance = 120
+			gui.Enabled = false
+
+			local image = Instance.new("ImageLabel")
+			image.Name = "Symbol"
+			image.BackgroundTransparency = 1
+			image.BorderSizePixel = 0
+			image.Size = UDim2.new(1, 0, 1, 0)
+			image.Image = runeImages[(i - 1) % #runeImages + 1]
+			image.ImageColor3 = State.IdleParticleColor
+			image.ImageTransparency = 1
+			image.ScaleType = Enum.ScaleType.Fit
+			image.Parent = gui
+
+			local gradient = Instance.new("UIGradient")
+			gradient.Rotation = 90
+			gradient.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.25),
+				NumberSequenceKeypoint.new(0.5, 0),
+				NumberSequenceKeypoint.new(1, 0.25),
+			})
+			gradient.Parent = image
+
 			runes[i] = {
-				Part = part, Mesh = mesh,
+				Anchor = anchor, Gui = gui, Image = image,
 				Phase = (i - 1) * math.pi * 2 / RUNE_COUNT,
-				Radius = 10 + ((i - 1) % 5) * 1.25,
-				Height = 0.8 + ((i * 7) % RUNE_COUNT) / (RUNE_COUNT - 1) * 8.4,
+				Radius = 15 + ((i - 1) % 4) * (5 / 3),
+				-- Including the bob, symbol centers stay between 2 and 10 studs.
+				Height = 2.5 + ((i * 5) % RUNE_COUNT) / (RUNE_COUNT - 1) * 7,
 				OrbitSpeed = 0.035 + (i % 5) * 0.003,
-				BobAmplitude = 0.25 + (i % 6) * 0.1,
+				BobAmplitude = 0.2 + (i % 4) * 0.1,
 				BobSpeed = 0.55 + (i % 7) * 0.09,
-				SpinSpeed = (0.1 + (i % 8) * 0.018) * (i % 2 == 0 and 1 or -1),
+				SpinSpeed = (0.06 + (i % 5) * 0.012) * (i % 2 == 0 and 1 or -1),
 			}
-			-- Position on the distant ring BEFORE parenting or starting a fade.
 			positionRune(runes[i], i, spawnTime)
-			part.Parent = runeFolder
+			gui.Parent = runeFolder
 		end
 
 		IdleAttachment = Instance.new("Attachment", hrp)
@@ -7395,17 +7413,11 @@ do
 		end
 		for _, rune in ipairs(runes) do
 			if rune.Tween then rune.Tween:Cancel() end
-			if rune.MeshTween then rune.MeshTween:Cancel() end
-			rune.Tween = TweenService:Create(rune.Part, info, {
-				Transparency = active and 0.2 or 1,
-				Size = active and shownSize or hiddenPartSize,
-			})
-			-- Roblox clamps Part.Size above zero; FileMesh.Scale can reach exactly 0.
-			rune.MeshTween = TweenService:Create(rune.Mesh, info, {
-				Scale = active and shownMeshScale or zeroScale,
+			if active then rune.Gui.Enabled = true end
+			rune.Tween = TweenService:Create(rune.Image, info, {
+				ImageTransparency = active and 0.2 or 1,
 			})
 			rune.Tween:Play()
-			rune.MeshTween:Play()
 		end
 	end
 	CosmeticObjects.SetIdleAuraActive = setIdleAuraActive
@@ -7475,13 +7487,22 @@ do
 
 		if isAuraFading and now >= fadeUntil then
 			isAuraFading = false
+			if not auraActive then
+				for _, rune in ipairs(runes) do rune.Gui.Enabled = false end
+			end
 		end
 
 		-- World-anchored orbit: never add the current HRP position here.
 		-- The center stays fixed during movement and the entire fade-out.
-		-- Tween exclusively owns Transparency/Size/Scale, dust Rate and light.
+		-- Tween owns image opacity, dust Rate and light. Cap movement at 30 Hz.
 		if auraCenter and (auraActive or isAuraFading) then
-			positionRunes(now)
+			runeMotionAccum = runeMotionAccum + dt
+			if runeMotionAccum >= RUNE_FRAME_PERIOD then
+				runeMotionAccum = runeMotionAccum % RUNE_FRAME_PERIOD
+				positionRunes(now)
+			end
+		else
+			runeMotionAccum = 0
 		end
 
 		-- 0D) Следы от шагов (Elemental Footsteps)
@@ -13031,7 +13052,7 @@ end)()
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
 		Title = "Магические руны бездействия (Idle VFX через 5 сек)",
-		Desc = "20 объёмных рун в радиусе 10–15 стадов: плавная аура, густая пыль и свет",
+		Desc = "12 магических символов 60×60 на расстоянии 15–20 стадов: мягкая аура и единый свет",
 		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
@@ -13044,7 +13065,7 @@ end)()
 	addColorpicker(secMovementVFX, {
 		Flag = "IdleParticleColor",
 		Title = "Цвет магических рун бездействия",
-		Desc = "Единый цвет 3D-рун, магической пыли и света",
+		Desc = "Единый цвет символов, магической пыли и света",
 		Default = State.IdleParticleColor,
 		Callback = function(c)
 			State.IdleParticleColor = c
