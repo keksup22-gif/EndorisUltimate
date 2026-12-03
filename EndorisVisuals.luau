@@ -232,6 +232,10 @@ local State = {
 	FogColor = Lighting.FogColor,
 	FogStart = Lighting.FogStart,
 	FogEnd = math.max(3000, Lighting.FogEnd),
+	FogEndDistance = 3000,
+	FogColorOverride = Color3.fromRGB(200, 200, 200),
+	FogDensityManual = false,
+	FogColorManual = false,
 	GlobalShadows = true,
 	ClockTime = Lighting.ClockTime,
 	TimeCycle = false,
@@ -395,7 +399,7 @@ local State = {
 	-- Звуковое сопровождение (Soundscape)
 	WindSoundEnabled = true,
 	WindSoundVolume = 0.5,
-	SnapSoundEnabled = true,
+	SnapSoundEnabled = false,
 
 	-- Косметика персонажа
 	CosmeticColor1 = Color3.fromRGB(145, 95, 255),
@@ -436,6 +440,7 @@ local State = {
 	-- Idle VFX (бездействие) и Elemental Footsteps (следы от шагов)
 	IdleTime = 0,
 	IdleVFXEnabled = true,
+	IdleParticleColor = Color3.fromRGB(255, 170, 0),
 	ElementalFootstepsEnabled = true,
 
 	SelfChamsEnabled = false,
@@ -1876,15 +1881,28 @@ local function isFutureLightingTechnology()
 	return true
 end
 
--- Адаптивный расчёт тумана (Lighting.Fog) для ShadowMap / Voxel вместо Atmosphere (FogEnd строго >= 2500)
+-- Адаптивный расчёт тумана (Lighting.Fog) с поддержкой ручного Fog Controller (100..5000)
 TempoEffects.ResolveFog = function()
-	local baseColor = State.FogColor or OriginalLighting.FogColor or Color3.fromRGB(185, 198, 220)
+	local baseColor = (State.FogColorManual and State.FogColorOverride)
+		or State.FogColor
+		or State.FogColorOverride
+		or OriginalLighting.FogColor
+		or Color3.fromRGB(200, 200, 200)
 	local baseStart = tonumber(State.FogStart) or OriginalLighting.FogStart or 280
-	local baseEnd = math.max(2500, tonumber(State.FogEnd) or 6000)
 
 	if State.Fullbright or State.NoFog then
 		return baseColor, baseStart, 1000000
 	end
+
+	if State.FogDensityManual or State.FogColorManual then
+		local manualEnd = State.FogDensityManual
+			and math.clamp(tonumber(State.FogEndDistance) or 3000, 100, 5000)
+			or math.clamp(tonumber(State.FogEndDistance) or tonumber(State.FogEnd) or 3000, 2500, 5000)
+		local manualStart = math.clamp(math.min(baseStart, math.floor(manualEnd * 0.15)), 0, 400)
+		return baseColor, manualStart, manualEnd
+	end
+
+	local baseEnd = math.clamp(math.max(2500, tonumber(State.FogEndDistance) or tonumber(State.FogEnd) or 3000), 2500, 7500)
 
 	if isFutureLightingTechnology() then
 		return baseColor, baseStart, baseEnd
@@ -2037,9 +2055,10 @@ local function syncPostEffects()
 		TempoEffects.CC.Enabled = false
 	end
 
-	-- Адаптация под ShadowMap / Voxel: если Lighting.Technology ~= Future, принудительно удаляем Atmosphere без спама в консоль и включаем Lighting.Fog
+	-- Адаптация под ShadowMap / Voxel и ручной Fog Controller: если Lighting.Technology ~= Future или активен ручной туман, отключаем Atmosphere и включаем Lighting.Fog
 	local isFuture = isFutureLightingTechnology()
-	if isFuture and State.AtmoEnabled then
+	local manualFogOverride = (State.FogDensityManual == true) or (State.FogColorManual == true)
+	if isFuture and State.AtmoEnabled and not manualFogOverride then
 		local atmo = ensureEffect("Atmo", "Atmosphere")
 		atmo.Density = math.clamp(State.AtmoDensity, 0, 0.35)
 		atmo.Haze = State.AtmoHaze
@@ -2061,7 +2080,7 @@ local function syncPostEffects()
 				safeDestroy(ch)
 			end
 		end
-		if not isFuture then
+		if not isFuture or manualFogOverride then
 			for _, ch in ipairs(Lighting:GetChildren()) do
 				if ch:IsA("Atmosphere") then
 					pcall(function()
@@ -2069,7 +2088,7 @@ local function syncPostEffects()
 					end)
 				end
 			end
-			if State.AtmoEnabled or State.CustomLighting or (State.ActivePreset ~= "Стандарт (Сброс)") then
+			if manualFogOverride or State.AtmoEnabled or State.CustomLighting or (State.ActivePreset ~= "Стандарт (Сброс)") then
 				local fogCol, fogSt, fogEn = TempoEffects.ResolveFog()
 				pcall(function()
 					Lighting.FogColor = fogCol
@@ -2491,11 +2510,57 @@ end
 
 local SpawnAmbientParticles
 
+local function updateFog()
+	if State.Fullbright or State.NoFog then
+		Lighting.FogEnd = 1000000
+		return
+	end
+
+	local fogDist = math.clamp(tonumber(State.FogEndDistance) or 3000, 100, 5000)
+	local fogCol = State.FogColorOverride or Color3.fromRGB(200, 200, 200)
+
+	-- В Roblox экземпляр Atmosphere блокирует свойства Lighting.FogEnd / FogColor:
+	-- при ручном регулировании тумана убираем Atmosphere, чтобы ползунок 100..5000 работал на любой графике
+	if State.FogDensityManual or State.FogColorManual then
+		setNativeLightingChildrenSuppressed(true)
+		if TempoEffects.Atmo then
+			pcall(function()
+				TempoEffects.Atmo.Density = 0
+				TempoEffects.Atmo.Haze = 0
+				TempoEffects.Atmo.Glare = 0
+			end)
+			safeDestroy(TempoEffects.Atmo)
+			TempoEffects.Atmo = nil
+		end
+		for _, ch in ipairs(Lighting:GetChildren()) do
+			if ch:IsA("Atmosphere") then
+				pcall(function()
+					if string.find(ch.Name, "^_Tempo_") then
+						ch:Destroy()
+					else
+						ch.Parent = nil
+					end
+				end)
+			end
+		end
+	end
+
+	local baseStart = tonumber(State.FogStart) or 50
+	Lighting.FogStart = math.clamp(math.min(baseStart, math.floor(fogDist * 0.15)), 0, 400)
+	Lighting.FogEnd = fogDist
+	Lighting.FogColor = fogCol
+end
+TempoEffects.UpdateFog = updateFog
+
 local function restoreOriginalLighting()
 	State.ActivePreset = "Стандарт (Сброс)"
 	State.CustomLighting = false
 	State.CustomSky = false
 	State.GlobalShadows = true
+	State.FogDensityManual = false
+	State.FogColorManual = false
+	State.FogEndDistance = 3000
+	State.FogColorOverride = Color3.fromRGB(200, 200, 200)
 	State.FogColor = OriginalLighting.FogColor
 	State.FogStart = OriginalLighting.FogStart
 	State.FogEnd = math.max(2500, OriginalLighting.FogEnd)
@@ -2554,7 +2619,13 @@ local function applyPreset(presetName)
 
 	State.FogColor = p.FogColor or OriginalLighting.FogColor
 	State.FogStart = p.FogStart or 280
-	State.FogEnd = math.max(2500, p.FogEnd or 6000)
+	State.FogEnd = math.max(2500, p.FogEnd or 3000)
+	if not State.FogDensityManual then
+		State.FogEndDistance = math.clamp(State.FogEnd, 2500, 5000)
+	end
+	if not State.FogColorManual then
+		State.FogColorOverride = State.FogColor or Color3.fromRGB(200, 200, 200)
+	end
 
 	pcall(function()
 		Lighting.ColorShift_Bottom = p.ColorShiftBottom
@@ -2627,6 +2698,15 @@ local function applyPreset(presetName)
 	applySkyboxConfig(State.SkyPreset, State.CustomSkyId)
 	syncPostEffects()
 	syncLightingProperties(true)
+
+	-- Применяем туман через updateFog() при смене пресета (если туман не отключён)
+	if p.FogDisabled ~= true and not State.NoFog and not State.Fullbright then
+		if not State.FogColorManual and not isFutureLightingTechnology() then
+			local resolvedCol = TempoEffects.ResolveFog()
+			State.FogColorOverride = resolvedCol
+		end
+		updateFog()
+	end
 end
 
 -- Парящие частицы вокруг камеры / игрока (Vibecode Ambient Particles)
@@ -3612,26 +3692,40 @@ end
 -- SOUNDSCAPE: SNAP SOUND (ОТПУСКАНИЕ ЛИНИИ) И WIND SOUND (СВИСТ ВЕТРА В ПОЛЕТЕ)
 -- ============================================================================
 do
+	local SoundService = game:GetService("SoundService")
+
+	-- Гарантируем наличие math.lerp на любом клиенте / экзекуторе
+	local math = (type(math.lerp) == "function") and math or setmetatable({
+		lerp = function(a, b, t)
+			return a + (b - a) * t
+		end,
+	}, { __index = math })
+
 	local WindAudio = {
 		Sound = nil,
-		PlayingFlag = false,
-		LastHRPPos = nil,
 		LastSnapAt = 0,
 	}
 
+	-- 2D-звук в Roblox должен находиться в SoundService (или Workspace), а НЕ в Camera
 	local function resolveWindSoundParent()
-		if Workspace.CurrentCamera then
-			return Workspace.CurrentCamera
-		end
-		local char = LocalPlayer.Character
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		if hrp then
-			return hrp
+		if SoundService then
+			return SoundService
 		end
 		return Workspace
 	end
 
-	-- Создаётся строго один раз (без дублей и эха); при смене камеры аккуратно перепривязывается
+	-- Надёжный локальный звук свиста ветра клиента Roblox (никогда не блокируется приватностью аудио)
+	local function resolveWindSoundId()
+		local char = LocalPlayer and LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local ff = hrp and hrp:FindFirstChild("FreeFalling")
+		if ff and ff:IsA("Sound") and type(ff.SoundId) == "string" and ff.SoundId ~= "" then
+			return ff.SoundId
+		end
+		return "rbxasset://sounds/action_falling.mp3"
+	end
+
+	-- Создаётся строго один раз (без дублей и эха) в SoundService
 	ActiveGrabFX.EnsureWindSound = function()
 		local host = resolveWindSoundParent()
 		if WindAudio.Sound and WindAudio.Sound.Parent then
@@ -3656,13 +3750,12 @@ do
 
 		local snd = Instance.new("Sound")
 		snd.Name = "_Tempo_WindLoopSound"
-		snd.SoundId = "rbxassetid://1839753063"
+		snd.SoundId = resolveWindSoundId()
 		snd.Looped = true
 		snd.Volume = 0
 		snd.PlaybackSpeed = 0.8
 		snd.Parent = host
 		WindAudio.Sound = trackInst(snd)
-		WindAudio.PlayingFlag = false
 		return snd
 	end
 
@@ -3675,11 +3768,9 @@ do
 			end)
 		end
 		WindAudio.Sound = nil
-		WindAudio.PlayingFlag = false
-		WindAudio.LastHRPPos = nil
 	end
 
-	-- Snap Sound: звук в точке отпускания линии (с защитой от двойного вызова / эха)
+	-- Snap Sound: звук в точке отпускания линии (по умолчанию SnapSoundEnabled = false)
 	ActiveGrabFX.PlaySnapSound = function(burstPos)
 		if not State.SnapSoundEnabled then
 			return
@@ -3722,35 +3813,35 @@ do
 		end)
 	end
 
-	-- Wind Sound: плавный свист ветра в Heartbeat при скорости полета > 30
+	-- Wind Sound: в Heartbeat проверяем скорость персонажа (> 30 -> Play + math.lerp Volume/Pitch 0.8..1.5, < 30 -> Stop)
 	ActiveGrabFX.StepWindSound = function(dt)
+		local snd = ActiveGrabFX.EnsureWindSound()
+		if not snd then
+			return
+		end
+
+		if not State.WindSoundEnabled then
+			snd.Volume = 0
+			snd.PlaybackSpeed = 0.8
+			if snd.IsPlaying then
+				pcall(function()
+					snd:Stop()
+				end)
+			end
+			return
+		end
+
 		local flightSpeed = 0
 		local char = LocalPlayer.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-
 		if hrp then
-			local vel = Vector3.zero
 			pcall(function()
-				vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
+				local vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
+				flightSpeed = vel.Magnitude
 			end)
-			flightSpeed = vel.Magnitude
-
-			local curPos = hrp.Position
-			if WindAudio.LastHRPPos and dt and dt > 0.001 then
-				local delta = curPos - WindAudio.LastHRPPos
-				if delta.Magnitude < 250 then
-					local deltaSpd = (delta / dt).Magnitude
-					if deltaSpd > flightSpeed then
-						flightSpeed = deltaSpd
-					end
-				end
-			end
-			WindAudio.LastHRPPos = curPos
-		else
-			WindAudio.LastHRPPos = nil
 		end
 
-		-- Учитываем также скорость доски, если игрок летит на ней
+		-- Учитываем также скорость удерживаемой доски, если игрок летит на ней
 		local boardPart = ActiveGrabFX.WindBoardPart
 		if boardPart and boardPart.Parent and hrp and (boardPart.Position - hrp.Position).Magnitude < 30 then
 			pcall(function()
@@ -3761,48 +3852,39 @@ do
 			end)
 		end
 
-		local lerpIn = math.clamp((dt or 0.016) * 6.5, 0, 1)
-		local lerpOut = math.clamp((dt or 0.016) * 8.5, 0, 1)
+		local stepDt = math.clamp(dt or 0.016, 0.001, 0.2)
+		local lerpIn = math.clamp(stepDt * 6.5, 0, 1)
+		local lerpOut = math.clamp(stepDt * 10.0, 0, 1)
 
-		if State.WindSoundEnabled == true and flightSpeed > 30 then
-			local snd = ActiveGrabFX.EnsureWindSound()
-			if not snd then
-				return
+		if flightSpeed > 30 then
+			-- Подхватываем актуальный SoundId из FreeFalling, если персонаж только заспавнился
+			if snd.SoundId == "" then
+				snd.SoundId = resolveWindSoundId()
 			end
-
-			local isPlayingNow = WindAudio.PlayingFlag
-			pcall(function()
-				if snd.IsPlaying ~= nil then
-					isPlayingNow = (snd.IsPlaying == true) or WindAudio.PlayingFlag
-				end
-			end)
-			if not isPlayingNow then
-				WindAudio.PlayingFlag = true
+			if not snd.IsPlaying then
 				pcall(function()
 					snd:Play()
 				end)
 			end
 
-			local speedAlpha = math.clamp((flightSpeed - 30) / 95, 0, 1)
+			local speedAlpha = math.clamp((flightSpeed - 30) / 90, 0, 1)
 			local maxVol = math.clamp(State.WindSoundVolume or 0.5, 0, 1)
-			local targetVol = math.lerp(0, maxVol, math.clamp(0.25 + speedAlpha * 0.75, 0, 1))
+			local targetVol = math.lerp(maxVol * 0.25, maxVol, speedAlpha)
 			local targetPitch = math.lerp(0.8, 1.5, speedAlpha)
 
 			snd.Volume = math.lerp(snd.Volume, targetVol, lerpIn)
 			snd.PlaybackSpeed = math.lerp(snd.PlaybackSpeed, targetPitch, lerpIn)
 		else
-			local snd = WindAudio.Sound
-			if snd and snd.Parent then
-				snd.Volume = math.lerp(snd.Volume, 0, lerpOut)
-				snd.PlaybackSpeed = math.lerp(snd.PlaybackSpeed, 0.8, lerpOut)
-				if snd.Volume < 0.05 then
-					snd.Volume = 0
-					if WindAudio.PlayingFlag or snd.IsPlaying then
-						WindAudio.PlayingFlag = false
-						pcall(function()
-							snd:Stop()
-						end)
-					end
+			-- При скорости < 30 плавно гасим громкость через math.lerp и останавливаем Sound:Stop()
+			snd.Volume = math.lerp(snd.Volume, 0, lerpOut)
+			snd.PlaybackSpeed = math.lerp(snd.PlaybackSpeed, 0.8, lerpOut)
+			if snd.Volume <= 0.02 then
+				snd.Volume = 0
+				snd.PlaybackSpeed = 0.8
+				if snd.IsPlaying then
+					pcall(function()
+						snd:Stop()
+					end)
 				end
 			end
 		end
@@ -6763,13 +6845,13 @@ if UserInputService.InputChanged then
 end
 
 -- ============================================================================
--- 12B. IDLE VFX (БЕЗДЕЙСТВИЕ) И ELEMENTAL FOOTSTEPS (СЛЕДЫ ОТ ШАГОВ)
+-- 12B. IDLE VFX (МАГИЧЕСКИЕ РУНЫ БЕЗДЕЙСТВИЯ) И ELEMENTAL FOOTSTEPS
 -- ============================================================================
 do
 local IDLE_VFX_TEXTURES = {
-	"rbxassetid://15983966825",
-	"rbxassetid://15983965025",
-	"rbxassetid://15983967420",
+	"rbxassetid://5833323391",
+	"rbxassetid://6772766551",
+	"rbxassetid://8983307836",
 }
 
 local IdleVFX = {
@@ -6778,8 +6860,8 @@ local IdleVFX = {
 	Emitter = nil,
 	Emitters = nil,
 	EmitIndex = 0,
-	EmitAccum = 0.2,
-	LastStyleKey = nil,
+	EmitAccum = 0.25,
+	LastColorHex = nil,
 }
 
 local FootstepVFX = {
@@ -6790,39 +6872,6 @@ local FootstepVFX = {
 	LastThemeKey = nil,
 }
 
-local function resolveIdleVFXStyle()
-	local seasonsOn = State.SeasonsEnabled or State.AutoSeasonCycle
-	local preset = State.ActivePreset or ""
-	local mapLower = string.lower(State.MapTheme or "")
-
-	if
-		(seasonsOn and State.CurrentSeason == "Spring")
-		or string.find(preset, "Sakura", 1, true)
-		or string.find(preset, "Blossom", 1, true)
-		or string.find(preset, "Vibecode Pink", 1, true)
-		or string.find(preset, "Pastel Dream", 1, true)
-		or (State.WeatherEnabled and string.find(State.WeatherType or "", "Сакура"))
-	then
-		return "Sakura", ColorSequence.new(Color3.fromRGB(255, 180, 212), Color3.fromRGB(255, 224, 240)), Vector3.new(1.0, -1.6, 0), NumberRange.new(-85, 85), 0.75
-	elseif
-		(seasonsOn and State.CurrentSeason == "Autumn")
-		or string.find(preset, "Sunset Inari", 1, true)
-		or string.find(preset, "Golden Hour", 1, true)
-		or string.find(preset, "Autumn Maple", 1, true)
-	then
-		return "Autumn", ColorSequence.new(Color3.fromRGB(255, 172, 72), Color3.fromRGB(235, 102, 48)), Vector3.new(0.8, 1.2, 0), NumberRange.new(-75, 75), 0.80
-	elseif
-		string.find(preset, "^%[Cyber%]")
-		or string.find(preset, "Vaporwave 80s", 1, true)
-		or string.find(preset, "Synthwave", 1, true)
-		or string.find(mapLower, "cyber")
-		or string.find(mapLower, "neon")
-	then
-		return "Cyberpunk", ColorSequence.new(Color3.fromRGB(0, 245, 255), Color3.fromRGB(255, 58, 214)), Vector3.new(0, 2.2, 0), NumberRange.new(-60, 60), 1.0
-	end
-	return "Default", ColorSequence.new(Color3.fromRGB(255, 210, 238), Color3.fromRGB(190, 220, 255)), Vector3.new(0, 1.4, 0), NumberRange.new(-55, 55), 0.85
-end
-
 local function ensureIdleEmitter(hrp)
 	if IdleVFX.HostHRP == hrp and IdleVFX.Att and IdleVFX.Att.Parent == hrp and IdleVFX.Emitters and #IdleVFX.Emitters == #IDLE_VFX_TEXTURES then
 		return IdleVFX.Emitters
@@ -6831,8 +6880,11 @@ local function ensureIdleEmitter(hrp)
 
 	local att = Instance.new("Attachment")
 	att.Name = "_Tempo_IdleVFXAtt"
-	att.Position = Vector3.new(0, 0.5, 0)
+	att.Position = Vector3.new(0, 0.6, 0)
 	att.Parent = hrp
+
+	local runeColor = State.IdleParticleColor or Color3.fromRGB(255, 170, 0)
+	local runeColSeq = ColorSequence.new(runeColor)
 
 	local emitters = {}
 	for idx, texId in ipairs(IDLE_VFX_TEXTURES) do
@@ -6842,22 +6894,29 @@ local function ensureIdleEmitter(hrp)
 		pe.LockedToPart = false
 		pe.Enabled = true
 		pe.Rate = 0
-		pe.Lifetime = NumberRange.new(2.0, 3.0)
-		pe.Speed = NumberRange.new(3.0, 5.5)
-		pe.SpreadAngle = Vector2.new(180, 180)
-		pe.Drag = 0.7
-		pe.Rotation = NumberRange.new(0, 360)
+		pe.Color = runeColSeq
 		pe.LightInfluence = 0
-		pe.LightEmission = 0.85
+		pe.LightEmission = 1
+		pcall(function()
+			pe.Brightness = 2
+		end)
+		pe.Lifetime = NumberRange.new(2.2, 3.5)
+		pe.Speed = NumberRange.new(2.2, 4.8)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Drag = 1.3
+		pe.Acceleration = Vector3.new(0, 1.15, 0)
+		pe.Rotation = NumberRange.new(-25, 25)
+		pe.RotSpeed = NumberRange.new(-35, 35)
 		pe.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.15),
-			NumberSequenceKeypoint.new(0.35, 0.55),
-			NumberSequenceKeypoint.new(0.75, 0.42),
-			NumberSequenceKeypoint.new(1, 0),
+			NumberSequenceKeypoint.new(0, 0.5),
+			NumberSequenceKeypoint.new(0.45, 1.2),
+			NumberSequenceKeypoint.new(0.85, 0.9),
+			NumberSequenceKeypoint.new(1, 0.5),
 		})
 		pe.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.05),
-			NumberSequenceKeypoint.new(0.7, 0.22),
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.12, 0.02),
+			NumberSequenceKeypoint.new(0.72, 0.15),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		pe.Parent = att
@@ -6869,8 +6928,8 @@ local function ensureIdleEmitter(hrp)
 	IdleVFX.Emitter = emitters[1]
 	IdleVFX.Emitters = emitters
 	IdleVFX.EmitIndex = 0
-	IdleVFX.EmitAccum = 0.2
-	IdleVFX.LastStyleKey = nil
+	IdleVFX.EmitAccum = 0.25
+	IdleVFX.LastColorHex = nil
 	return emitters
 end
 
@@ -6956,7 +7015,7 @@ local function resolveFootstepStyle(floorMat)
 		or string.find(preset, "Vibecode Pink", 1, true)
 		or string.find(preset, "Pastel Dream", 1, true)
 	then
-		return "Sakura", "rbxassetid://15983966825", ColorSequence.new(Color3.fromRGB(255, 188, 218), Color3.fromRGB(162, 232, 188)), 0.60
+		return "Sakura", "rbxassetid://6772766551", ColorSequence.new(Color3.fromRGB(255, 188, 218), Color3.fromRGB(162, 232, 188)), 0.60
 	elseif
 		(seasonsOn and State.CurrentSeason == "Autumn")
 		or string.find(preset, "Sunset Inari", 1, true)
@@ -6978,8 +7037,8 @@ CosmeticObjects.ClearIdleAndFootstepVFX = function()
 	IdleVFX.Emitter = nil
 	IdleVFX.Emitters = nil
 	IdleVFX.EmitIndex = 0
-	IdleVFX.EmitAccum = 0.2
-	IdleVFX.LastStyleKey = nil
+	IdleVFX.EmitAccum = 0.25
+	IdleVFX.LastColorHex = nil
 
 	safeDestroy(FootstepVFX.Att)
 	FootstepVFX.HostHRP = nil
@@ -7026,37 +7085,55 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 	local notRagdoll = (humState ~= Enum.HumanoidStateType.Physics)
 		and (humState ~= Enum.HumanoidStateType.FallingDown)
 
-	-- 1) IDLE VFX: Velocity < 2, Humanoid.Sit == false и Humanoid:GetState() ~= Enum.HumanoidStateType.Physics -> через 5с IdleEmitter:Emit(1)
-	if State.IdleVFXEnabled and velMag < 2 and hum.Sit == false and notRagdoll then
+	-- 1) IDLE VFX (Магические руны): при простое (скорость <= 2) >= 5 сек возвращаем Rate = 5 и вызываем IdleEmitter:Emit(1);
+	-- при начале движения (скорость > 2) НЕ выключаем Enabled, а ставим Rate = 0, чтобы старые руны плавно дожили свой Lifetime
+	if State.IdleVFXEnabled and velMag <= 2 and hum.Sit == false and notRagdoll then
 		State.IdleTime += dt
 		if State.IdleTime >= 5 then
 			local idleEmitters = ensureIdleEmitter(hrp)
-			local styleKey, colSeq, accel, rotSpd, lightEm = resolveIdleVFXStyle()
-			if IdleVFX.LastStyleKey ~= styleKey then
-				IdleVFX.LastStyleKey = styleKey
+			local IdleEmitter = IdleVFX.Emitter or idleEmitters[1]
+
+			local runeColor = State.IdleParticleColor or Color3.fromRGB(255, 170, 0)
+			local colorKey = string.format(
+				"%d_%d_%d",
+				math.floor(runeColor.R * 255 + 0.5),
+				math.floor(runeColor.G * 255 + 0.5),
+				math.floor(runeColor.B * 255 + 0.5)
+			)
+			if IdleVFX.LastColorHex ~= colorKey then
+				IdleVFX.LastColorHex = colorKey
+				local colSeq = ColorSequence.new(runeColor)
 				for _, em in ipairs(idleEmitters) do
 					em.Color = colSeq
-					em.Acceleration = accel
-					em.RotSpeed = rotSpd
-					em.LightEmission = lightEm
+					em.LightEmission = 1
 				end
 			end
 
+			for idx, em in ipairs(idleEmitters) do
+				em.Enabled = true
+				em.Rate = (idx == 1) and 5 or 2
+			end
+
 			IdleVFX.EmitAccum += dt
-			if IdleVFX.EmitAccum >= 0.2 then
+			if IdleVFX.EmitAccum >= 0.25 then
 				IdleVFX.EmitAccum = 0
 				IdleVFX.EmitIndex = (IdleVFX.EmitIndex % #idleEmitters) + 1
-				local activeIdleEmitter = idleEmitters[IdleVFX.EmitIndex] or idleEmitters[1]
-				activeIdleEmitter.Enabled = true
-				activeIdleEmitter.Rate = 0
-				pcall(function()
-					activeIdleEmitter:Emit(1)
-				end)
+				local activeEmitter = idleEmitters[IdleVFX.EmitIndex] or IdleEmitter
+				if IdleEmitter == activeEmitter then
+					pcall(function()
+						IdleEmitter:Emit(1)
+					end)
+				else
+					pcall(function()
+						activeEmitter:Emit(1)
+					end)
+				end
 			end
 		end
 	else
 		State.IdleTime = 0
-		IdleVFX.EmitAccum = 0.2
+		IdleVFX.EmitAccum = 0.25
+		-- Плавное затухание: Enabled остаётся true, ставим Rate = 0, чтобы старые руны дожили свой Lifetime
 		if IdleVFX.Emitters then
 			for _, em in ipairs(IdleVFX.Emitters) do
 				if em and em.Parent then
@@ -11196,8 +11273,8 @@ end)()
 			State.NoFog = v
 			if v then
 				Lighting.FogEnd = 1000000
-			elseif State.ActivePreset ~= "Стандарт (Сброс)" or State.CustomLighting then
-				Lighting.FogEnd = math.max(3500, State.FogEnd or 7000)
+			elseif State.FogDensityManual or State.FogColorManual or State.ActivePreset ~= "Стандарт (Сброс)" or State.CustomLighting then
+				updateFog()
 			else
 				Lighting.FogEnd = OriginalLighting.FogEnd
 			end
@@ -11355,6 +11432,72 @@ end)()
 			State.ColorShiftTop = c
 			if State.CustomLighting then
 				Lighting.ColorShift_Top = c
+			end
+		end,
+	})
+
+	-- 1B. Fog Controller (Регулятор тумана)
+	local secFog = T:Section({
+		Title = "Fog Controller (Туман)",
+		Icon = "lucide:cloud-sun",
+		Box = true,
+		BoxBorder = true,
+		Opened = true,
+	})
+
+	local fogDensitySlider = secFog:Slider({
+		Flag = "FogEndDistance",
+		Title = "Плотность тумана",
+		Desc = "Дальность границы тумана (Lighting.FogEnd от 100 до 5000)",
+		Step = 50,
+		Value = { Min = 100, Max = 5000, Default = State.FogEndDistance },
+		Callback = function(v)
+			if IsSyncingConfigUI then
+				return
+			end
+			State.FogEndDistance = math.clamp(tonumber(v) or 3000, 100, 5000)
+			State.FogDensityManual = true
+			State.NoFog = false
+			updateFog()
+		end,
+	})
+
+	local fogColorPicker = addColorpicker(secFog, {
+		Flag = "FogColorOverride",
+		Title = "Цвет тумана",
+		Desc = "Окраска тумана (Lighting.FogColor)",
+		Default = State.FogColorOverride,
+		Callback = function(c)
+			State.FogColorOverride = c
+			State.FogColorManual = true
+			State.NoFog = false
+			updateFog()
+		end,
+	})
+
+	secFog:Button({
+		Title = "Сбросить ручной туман",
+		Icon = "lucide:rotate-ccw",
+		Justify = "Center",
+		Callback = function()
+			State.FogDensityManual = false
+			State.FogColorManual = false
+			State.FogEndDistance = 3000
+			State.FogColorOverride = Color3.fromRGB(200, 200, 200)
+			IsSyncingConfigUI = true
+			pcall(function()
+				if fogDensitySlider and fogDensitySlider.Set then
+					fogDensitySlider:Set(3000)
+				end
+				if fogColorPicker and fogColorPicker.Set then
+					fogColorPicker:Set(State.FogColorOverride)
+				end
+			end)
+			IsSyncingConfigUI = false
+			if State.ActivePreset ~= "Стандарт (Сброс)" and PRESETS[State.ActivePreset] then
+				applyPreset(State.ActivePreset)
+			else
+				restoreOriginalLighting()
 			end
 		end,
 	})
@@ -12597,11 +12740,24 @@ end)()
 
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
-		Title = "Эффект бездействия (Idle VFX через 5 сек)",
-		Desc = "Сакура, осенние листья, неоновые пиксели или мягкие пылинки вокруг стоящего игрока",
-		Value = true,
+		Title = "Магические руны бездействия (Idle VFX через 5 сек)",
+		Desc = "Светящиеся геометрические руны и искры вокруг стоящего игрока с плавным исчезновением при движении",
+		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
+			if not v and CosmeticObjects.StepIdleAndFootstepVFX then
+				pcall(CosmeticObjects.StepIdleAndFootstepVFX, 0.016)
+			end
+		end,
+	})
+
+	addColorpicker(secMovementVFX, {
+		Flag = "IdleParticleColor",
+		Title = "Цвет магических рун бездействия",
+		Desc = "Окраска рун и искр в режиме Idle VFX (по умолчанию золотисто-оранжевый)",
+		Default = State.IdleParticleColor,
+		Callback = function(c)
+			State.IdleParticleColor = c
 		end,
 	})
 
@@ -14048,6 +14204,11 @@ end)()
 		syncPostEffects()
 		if State.CustomLighting or State.Fullbright or State.ActivePreset ~= "Стандарт (Сброс)" or State.TimeCycleEnabled then
 			syncLightingProperties(true)
+			if not State.NoFog and not State.Fullbright then
+				updateFog()
+			end
+		elseif State.FogDensityManual or State.FogColorManual then
+			updateFog()
 		else
 			restoreOriginalLighting()
 		end
