@@ -7078,6 +7078,9 @@ end
 
 CosmeticObjects.ClearIdleAndFootstepVFX = function()
 	State.IdleTime = 0
+	if CosmeticObjects.ClearIdleMagic then
+		CosmeticObjects.ClearIdleMagic()
+	end
 	if CosmeticObjects.IdleEmitter then
 		safeDestroy(CosmeticObjects.IdleEmitter)
 		CosmeticObjects.IdleEmitter = nil
@@ -7169,75 +7172,177 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 end
 end
 
--- Инициализация IdleEmitter на Attachment внутри HumanoidRootPart + основной цикл RunService.Heartbeat
+-- Pooled 3D Idle runes, ambient magic dust and light; one shared Heartbeat.
 do
-	-- Удаляем возможный тестовый парт от прошлых запусков в Workspace
 	local leftoverTestPart = Workspace:FindFirstChild("_Tempo_TestIdleRunePart")
-	if leftoverTestPart then
-		safeDestroy(leftoverTestPart)
-	end
+	safeDestroy(leftoverTestPart)
 
-	-- Shared by CharacterAdded and Heartbeat; never scheduled through Debris.
-	local IdleAttachment = nil
-	local pe = nil
-	local light = nil
+	local IdleAttachment, pe, light, runeFolder, hostHRP = nil, nil, nil, nil, nil
+	local runes = {}
+	local auraActive = false
+	local fadeUntil = 0
+	local lastColor = nil
+	local meshIds = {
+		"rbxassetid://333659455",
+		"rbxassetid://1778999",
+		"rbxassetid://91675036",
+	}
+	local showInfo = TweenInfo.new(0.65, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	local hideInfo = TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+
+	local function clearIdleMagic()
+		for _, rune in ipairs(runes) do
+			if rune.Tween then rune.Tween:Cancel() end
+		end
+		safeDestroy(runeFolder)
+		safeDestroy(IdleAttachment)
+		safeDestroy(light)
+		runes = {}
+		IdleAttachment, pe, light, runeFolder, hostHRP = nil, nil, nil, nil, nil
+		auraActive = false
+		fadeUntil = 0
+		lastColor = nil
+		CosmeticObjects.IdleAttachment = nil
+		CosmeticObjects.IdleEmitter = nil
+		CosmeticObjects.IdleLight = nil
+		CosmeticObjects.IdleRunes = nil
+	end
+	CosmeticObjects.ClearIdleMagic = clearIdleMagic
+
+	local function applyIdleMagicColor()
+		local color = State.IdleParticleColor
+		if lastColor == color then return end
+		lastColor = color
+		for _, rune in ipairs(runes) do
+			rune.Part.Color = color
+		end
+		if pe then pe.Color = ColorSequence.new(color) end
+		if light then light.Color = color end
+	end
+	CosmeticObjects.ApplyIdleMagicColor = applyIdleMagicColor
+
+	local function idleMagicValid(hrp)
+		if hostHRP ~= hrp or not runeFolder or runeFolder.Parent ~= Workspace
+			or not IdleAttachment or IdleAttachment.Parent ~= hrp
+			or not pe or pe.Parent ~= IdleAttachment
+			or not light or light.Parent ~= hrp or #runes ~= 8 then
+			return false
+		end
+		for _, rune in ipairs(runes) do
+			if rune.Part.Parent ~= runeFolder or rune.Mesh.Parent ~= rune.Part then
+				return false
+			end
+		end
+		return true
+	end
 
 	local function createIdleMagic(char)
 		local hrp = char:WaitForChild("HumanoidRootPart")
-		if LocalPlayer.Character ~= char then
-			return
-		end
-		if IdleAttachment and IdleAttachment.Parent == hrp
-			and pe and pe.Parent == IdleAttachment
-			and light and light.Parent == hrp then
-			return
-		end
-
-		safeDestroy(pe)
-		safeDestroy(light)
-		safeDestroy(IdleAttachment)
+		if LocalPlayer.Character ~= char or idleMagicValid(hrp) then return end
+		clearIdleMagic()
+		hostHRP = hrp
 		for _, name in ipairs({ "_Tempo_IdleVFXAtt", "_Tempo_IdleVFXEmitter", "Tempo_IdleMagic", "Tempo_IdleMagicLight" }) do
 			safeDestroy(hrp:FindFirstChild(name))
 		end
 
-		local att = Instance.new("Attachment", hrp)
-		att.Name = "_Tempo_IdleVFXAtt"
-		pe = Instance.new("ParticleEmitter", att)
-		pe.Name = "Tempo_IdleMagic"
+		-- These anchored, cosmetic parts live outside the character's physics assembly.
+		runeFolder = Instance.new("Folder")
+		runeFolder.Name = "_Tempo_IdleRunePool"
+		runeFolder.Parent = Workspace
+		trackInst(runeFolder)
+		for i = 1, 8 do
+			local part = Instance.new("Part")
+			part.Name = "Tempo_IdleRune_" .. i
+			part.Size = Vector3.new(1, 1, 1)
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+			part.Massless = true
+			part.CastShadow = false
+			part.Material = Enum.Material.Neon
+			part.Color = State.IdleParticleColor
+			part.Transparency = 1
+			part.CFrame = hrp.CFrame
+
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.FileMesh
+			mesh.MeshId = meshIds[(i - 1) % #meshIds + 1]
+			mesh.Scale = Vector3.new(0.9, 0.9, 0.9)
+			mesh.Parent = part
+			part.Parent = runeFolder
+			runes[i] = {
+				Part = part, Mesh = mesh,
+				Phase = (i - 1) * math.pi * 2 / 8,
+				Radius = i % 2 == 0 and 4.4 or 3.4,
+				Height = 1.1 + ((i - 1) % 4) * 0.7,
+				Spin = i % 2 == 0 and 1 or -1,
+			}
+		end
+
+		IdleAttachment = Instance.new("Attachment", hrp)
+		IdleAttachment.Name = "_Tempo_IdleVFXAtt"
+		trackInst(IdleAttachment)
+		pe = Instance.new("ParticleEmitter", IdleAttachment)
+		pe.Name = "Tempo_IdleMagicDust"
 		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		pe.Enabled = true
-		pe.Rate = 0
+		pe.Rate = 0 -- 35 only while the aura is active
+		pe.Size = NumberSequence.new(2.5)
 		pe.Lifetime = NumberRange.new(1.5, 3)
-		pe.Speed = NumberRange.new(2, 4)
+		pe.Speed = NumberRange.new(0.6, 1.4)
 		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.RotSpeed = NumberRange.new(-180, 180)
 		pe.LightEmission = 1
 		pe.LightInfluence = 0
-		pe.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(0.5, 0.8),
-			NumberSequenceKeypoint.new(1, 0),
+		pe.Drag = 0.8
+		pe.LockedToPart = false
+		pe.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.2, 0.35),
+			NumberSequenceKeypoint.new(0.7, 0.55),
+			NumberSequenceKeypoint.new(1, 1),
 		})
-		pe.Color = ColorSequence.new(Color3.fromRGB(180, 100, 255), Color3.fromRGB(255, 150, 255))
 
 		light = Instance.new("PointLight", hrp)
 		light.Name = "Tempo_IdleMagicLight"
-		light.Brightness = 0
-		light.Range = 12
-		light.Color = Color3.fromRGB(180, 100, 255)
-
-		IdleAttachment = trackInst(att)
+		light.Brightness = 0 -- 4 only while the aura is active
+		light.Range = 25
+		light.Shadows = false
 		trackInst(light)
-		CosmeticObjects.IdleAttachment = att
+		CosmeticObjects.IdleAttachment = IdleAttachment
 		CosmeticObjects.IdleEmitter = pe
 		CosmeticObjects.IdleLight = light
+		CosmeticObjects.IdleRunes = runes
+		applyIdleMagicColor()
 	end
+
+	local function setIdleAuraActive(active, now)
+		if active == auraActive then return end
+		auraActive = active
+		fadeUntil = active and 0 or (now + 0.9)
+		if pe then pe.Rate = active and 35 or 0 end
+		if light then light.Brightness = active and 4 or 0 end
+		for _, rune in ipairs(runes) do
+			if rune.Tween then rune.Tween:Cancel() end
+			rune.Tween = TweenService:Create(rune.Part, active and showInfo or hideInfo, {
+				Transparency = active and 0.2 or 1,
+			})
+			rune.Tween:Play()
+		end
+	end
+	CosmeticObjects.SetIdleAuraActive = setIdleAuraActive
 
 	trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
 		State.IdleTime = 0
 		createIdleMagic(char)
 	end))
-
-	-- CharacterAdded does not fire again for an already spawned character.
+	trackConn(LocalPlayer.CharacterRemoving:Connect(function(char)
+		if hostHRP and hostHRP.Parent == char then
+			State.IdleTime = 0
+			clearIdleMagic()
+		end
+	end))
 	if LocalPlayer.Character then
 		task.spawn(createIdleMagic, LocalPlayer.Character)
 	end
@@ -7266,10 +7371,8 @@ do
 			WeatherBox.CFrame = CFrame.new(hrp.Position.X, hrp.Position.Y + height, hrp.Position.Z)
 		end
 
-		-- 0C) Simple built-in Idle magic; repair externally removed instances.
-		if hrp and (not IdleAttachment or IdleAttachment.Parent ~= hrp
-			or not pe or pe.Parent ~= IdleAttachment
-			or not light or light.Parent ~= hrp) then
+		-- Rebuild only on spawn or external destruction, never for an Idle transition.
+		if hrp and not idleMagicValid(hrp) then
 			createIdleMagic(char)
 		end
 
@@ -7288,23 +7391,25 @@ do
 			State.IdleTime = 0
 		end
 
-		if pe and pe.Parent == IdleAttachment and light and light.Parent == hrp then
-			pe.Enabled = true
-			if State.IdleVFXEnabled ~= false then
-				if State.IdleTime >= 5 then
-					pe.Rate = 15
-					light.Brightness = 2
-				else
-					pe.Rate = 0
-					light.Brightness = 0
-				end
-			else
-				pe.Rate = 0
-				light.Brightness = 0
+		local active = hrp ~= nil and hum ~= nil and hum.Health > 0
+			and State.IdleVFXEnabled ~= false and State.IdleTime >= 5
+		setIdleAuraActive(active, now)
+		applyIdleMagicColor()
+
+		-- Keep following during fade-out; stop all rune transforms when fully hidden.
+		if hrp and (auraActive or now < fadeUntil) then
+			local floorY = hrp.Position.Y - math.max(2.5, (hum and hum.HipHeight or 2) + hrp.Size.Y * 0.5)
+			for i, rune in ipairs(runes) do
+				local angle = rune.Phase + now * 0.22
+				local bob = math.sin(now + i) * 0.5
+				local position = Vector3.new(
+					hrp.Position.X + math.cos(angle) * rune.Radius,
+					floorY + rune.Height + bob,
+					hrp.Position.Z + math.sin(angle) * rune.Radius
+				)
+				rune.Part.CFrame = CFrame.new(position)
+					* CFrame.Angles(0.15 * math.sin(now * 0.5 + i), now * 0.35 * rune.Spin - angle, 0)
 			end
-		else
-			if pe then pe.Rate = 0 end
-			if light then light.Brightness = 0 end
 		end
 
 		-- 0D) Следы от шагов (Elemental Footsteps)
@@ -12854,15 +12959,12 @@ end)()
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
 		Title = "Магические руны бездействия (Idle VFX через 5 сек)",
-		Desc = "Фиолетово-розовые искры и мягкий свет после 5 секунд простоя",
+		Desc = "8 объёмных неоновых рун на орбите, магическая пыль и свет после 5 секунд простоя",
 		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
-			if not v and CosmeticObjects.IdleEmitter and CosmeticObjects.IdleEmitter.Parent then
-				CosmeticObjects.IdleEmitter.Rate = 0
-			end
-			if not v and CosmeticObjects.IdleLight and CosmeticObjects.IdleLight.Parent then
-				CosmeticObjects.IdleLight.Brightness = 0
+			if not v and CosmeticObjects.SetIdleAuraActive then
+				CosmeticObjects.SetIdleAuraActive(false, tick())
 			end
 		end,
 	})
@@ -12870,15 +12972,12 @@ end)()
 	addColorpicker(secMovementVFX, {
 		Flag = "IdleParticleColor",
 		Title = "Цвет магических рун бездействия",
-		Desc = "Начальный цвет магических искр (по умолчанию фиолетовый, переходящий в розовый)",
+		Desc = "Единый цвет 3D-рун, магической пыли и света",
 		Default = State.IdleParticleColor,
 		Callback = function(c)
 			State.IdleParticleColor = c
-			if CosmeticObjects.IdleEmitter and CosmeticObjects.IdleEmitter.Parent then
-				CosmeticObjects.IdleEmitter.Color = ColorSequence.new(c, Color3.fromRGB(255, 150, 255))
-			end
-			if CosmeticObjects.IdleLight and CosmeticObjects.IdleLight.Parent then
-				CosmeticObjects.IdleLight.Color = c
+			if CosmeticObjects.ApplyIdleMagicColor then
+				CosmeticObjects.ApplyIdleMagicColor()
 			end
 		end,
 	})
@@ -14373,17 +14472,11 @@ end)()
 		else
 			restoreSelfChams()
 		end
-		if CosmeticObjects.IdleEmitter and CosmeticObjects.IdleEmitter.Parent then
-			CosmeticObjects.IdleEmitter.Color = ColorSequence.new(State.IdleParticleColor, Color3.fromRGB(255, 150, 255))
-			if not State.IdleVFXEnabled then
-				CosmeticObjects.IdleEmitter.Rate = 0
-			end
+		if CosmeticObjects.ApplyIdleMagicColor then
+			CosmeticObjects.ApplyIdleMagicColor()
 		end
-		if CosmeticObjects.IdleLight and CosmeticObjects.IdleLight.Parent then
-			CosmeticObjects.IdleLight.Color = State.IdleParticleColor
-			if not State.IdleVFXEnabled then
-				CosmeticObjects.IdleLight.Brightness = 0
-			end
+		if not State.IdleVFXEnabled and CosmeticObjects.SetIdleAuraActive then
+			CosmeticObjects.SetIdleAuraActive(false, tick())
 		end
 		rebuildCosmetics()
 
