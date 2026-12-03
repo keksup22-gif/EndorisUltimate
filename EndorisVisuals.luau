@@ -7172,7 +7172,7 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 end
 end
 
--- Invisible rune carriers: only transparent artwork and one subtle built-in dust layer.
+-- Small distant rune artwork, no local lights, one bright built-in spark emitter.
 do
 	safeDestroy(Workspace:FindFirstChild("_Tempo_TestIdleRunePart"))
 	safeDestroy(Workspace:FindFirstChild("_Tempo_IdleRunePool"))
@@ -7181,9 +7181,9 @@ do
 	end
 
 	local RUNE_COUNT = 60
-	-- Keep a light on each pooled carrier, but render at most eight at a time.
-	-- Sixty simultaneous dynamic lights would defeat the larger pool's FPS goal.
-	local MAX_ACTIVE_RUNE_LIGHTS = 8
+	local MIN_RUNE_RADIUS = 20
+	local MAX_RUNE_RADIUS = 30
+	local MIN_VIEW_DISTANCE_SQ = 20 * 20
 	local RUNE_FRAME_PERIOD = 1 / 30
 	local runeMotionAccum = 0
 	local pe, cloudBox, runeFolder, hostHRP = nil, nil, nil, nil
@@ -7197,7 +7197,6 @@ do
 	local function clearIdleMagic()
 		if dustTween then dustTween:Cancel() end
 		for _, rune in ipairs(runePool) do
-			if rune.LightTween then rune.LightTween:Cancel() end
 			for _, face in ipairs(rune.Faces) do
 				if face.Tween then face.Tween:Cancel() end
 			end
@@ -7226,7 +7225,6 @@ do
 		lastColor = color
 		for _, rune in ipairs(runePool) do
 			rune.Part.Color = color
-			rune.Light.Color = color
 			for _, face in ipairs(rune.Faces) do face.Image.ImageColor3 = color end
 		end
 		local sequence = ColorSequence.new(color)
@@ -7242,7 +7240,7 @@ do
 			return false
 		end
 		for _, rune in ipairs(runePool) do
-			if rune.Part.Parent ~= runeFolder or rune.Light.Parent ~= rune.Part then return false end
+			if rune.Part.Parent ~= runeFolder then return false end
 			for _, face in ipairs(rune.Faces) do
 				if face.Gui.Parent ~= rune.Part or face.Image.Parent ~= face.Gui then return false end
 			end
@@ -7250,23 +7248,25 @@ do
 		return true
 	end
 
+	-- Conservative whitelist: omit the unverified mixed image assets.
+	-- Removing particle layers alone cannot remove a black background baked in an image.
 	local runeTextures = {
-		Circles = { "rbxassetid://127817121", "rbxassetid://1260793696" },
-		Runes = { "rbxassetid://234376725", "rbxassetid://182932517", "rbxassetid://224019254" },
-		Geometry = { "rbxassetid://7709872650" },
+		Circles = { "rbxassetid://127817121" },
+		Runes = { "rbxassetid://234376725" },
 	}
+
 	local allRuneTextures = {}
-	for _, category in ipairs({ "Circles", "Runes", "Geometry" }) do
+	for _, category in ipairs({ "Circles", "Runes" }) do
 		for _, id in ipairs(runeTextures[category]) do
 			allRuneTextures[#allRuneTextures + 1] = id
 		end
 	end
 
 	local function randomRuneOffset(i)
-		-- A true 3D distance of 15..30, not merely the horizontal circle radius.
+		-- A true 3D distance of 20..30, not merely the horizontal circle radius.
 		-- Height is independently sampled and constrained to -5..20 relative to HRP.
 		for attempt = 1, 32 do
-			local radius = 15 + math.random() * 15
+			local radius = MIN_RUNE_RADIUS + math.random() * (MAX_RUNE_RADIUS - MIN_RUNE_RADIUS)
 			local height = -5 + math.random() * 25
 			if math.abs(height) < radius then
 				local angle = math.random() * math.pi * 2
@@ -7274,25 +7274,42 @@ do
 				return Vector3.new(math.cos(angle) * horizontal, height, math.sin(angle) * horizontal)
 			end
 		end
-		return Vector3.new(20, 5, 0)
+		return Vector3.new(MIN_RUNE_RADIUS + 1, 0, 0)
 	end
 
 	local function positionRunes(now)
 		if not auraCenter then return end
 		local elapsed = math.max(0, now - orbitEpoch)
+		local camera = Workspace.CurrentCamera
+		local cameraPosition = camera and camera.CFrame.Position
+		local playerPosition = hostHRP and hostHRP.Parent and hostHRP.Position
 		for i, rune in ipairs(runePool) do
 			local offset = rune.Offset
 			local radius = offset.Magnitude
-			local height = math.clamp(offset.Y + math.sin(elapsed * 0.4 + i) * 0.25,
+			local height = math.clamp(offset.Y + math.sin(elapsed * 0.2 + i) * 0.15,
 				-math.min(5, radius - 0.01), math.min(20, radius - 0.01))
 			local horizontal = math.sqrt(math.max(0, radius * radius - height * height))
-			local angle = math.atan2(offset.Z, offset.X) + elapsed * (0.04 + (i % 4) * 0.006)
+			local angle = math.atan2(offset.Z, offset.X) + elapsed * (0.015 + (i % 4) * 0.002)
 			local p = auraCenter + Vector3.new(math.cos(angle) * horizontal, height, math.sin(angle) * horizontal)
 			rune.Part.CFrame = CFrame.new(p) * CFrame.Angles(
-				rune.Tilt.X + elapsed * rune.Spin.X,
-				rune.Tilt.Y + elapsed * rune.Spin.Y,
-				rune.Tilt.Z + elapsed * rune.Spin.Z
+				rune.Tilt.X + math.sin(elapsed * 0.1 + i) * 0.025,
+				rune.Tilt.Y + elapsed * 0.008,
+				rune.Tilt.Z + math.sin(elapsed * 0.08 + i) * 0.025
 			)
+			-- HRP radius alone does not protect a zoomed-out third-person camera.
+			-- Also hide symbols approached by the camera/player during world-space fade.
+			local visible = auraActive or isAuraFading
+			if cameraPosition then
+				local dx, dy, dz = p.X - cameraPosition.X, p.Y - cameraPosition.Y, p.Z - cameraPosition.Z
+				visible = visible and dx * dx + dy * dy + dz * dz >= MIN_VIEW_DISTANCE_SQ
+			end
+			if playerPosition then
+				local dx, dy, dz = p.X - playerPosition.X, p.Y - playerPosition.Y, p.Z - playerPosition.Z
+				visible = visible and dx * dx + dy * dy + dz * dz >= MIN_VIEW_DISTANCE_SQ
+			end
+			for _, face in ipairs(rune.Faces) do
+				if face.Gui.Enabled ~= visible then face.Gui.Enabled = visible end
+			end
 		end
 	end
 
@@ -7326,11 +7343,6 @@ do
 		if pe then pe.LightEmission = 1; pe.Brightness = brightness end
 		for _, rune in ipairs(runePool) do
 			for _, face in ipairs(rune.Faces) do face.Gui.Brightness = brightness end
-			if auraActive and rune.LightSlot then
-				if rune.LightTween then rune.LightTween:Cancel() end
-				rune.LightTween = TweenService:Create(rune.Light, showInfo, { Brightness = strong and 3 or 2 })
-				rune.LightTween:Play()
-			end
 		end
 	end
 
@@ -7380,8 +7392,7 @@ do
 			NumberSequenceKeypoint.new(1, 1),
 		})
 
-		-- Random selection without replacement in each batch of six: all categories
-		-- are represented, but their order is different on every character spawn.
+		-- Random order, using only the two whitelisted transparent rune images.
 		local textureBag = {}
 		local function nextRuneTexture()
 			if #textureBag == 0 then
@@ -7391,32 +7402,26 @@ do
 		end
 		for i = 1, RUNE_COUNT do
 			-- The carrier NEVER becomes visible, including during show/hide Tweens.
-			local sideLength = math.random(40, 80) / 10
-			local part = makeCosmeticPart("Tempo_IdleSolidRune_" .. i, Vector3.new(sideLength, sideLength, 0.2), runeFolder)
+			local part = makeCosmeticPart("Tempo_IdleSolidRune_" .. i, Vector3.new(1.2, 1.2, 0.05), runeFolder)
+			part.Material = Enum.Material.Neon
 			part.Transparency = 1
 			part.Color = State.IdleParticleColor
-			local light = Instance.new("PointLight", part)
-			light.Brightness = 0 -- Tween to 2, or 3 with strong Bloom.
-			light.Range = 8
-			light.Shadows = false
-			light.Enabled = false
-			light.Color = State.IdleParticleColor
 			local faces = {}
 			local texture = nextRuneTexture()
 			for _, side in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
 				local gui = Instance.new("SurfaceGui", part)
 				gui.Name = "Tempo_RuneSurface"
 				gui.Face = side
-				gui.CanvasSize = Vector2.new(128, 128)
+				gui.CanvasSize = Vector2.new(40, 40)
 				gui.LightInfluence = 0
 				gui.Brightness = 1
-				gui.AlwaysOnTop = true
+				gui.AlwaysOnTop = false -- respect scene depth instead of drawing over gameplay
 				gui.MaxDistance = 90
 				gui.Enabled = false
 				local image = Instance.new("ImageLabel", gui)
 				image.BackgroundTransparency = 1
 				image.BorderSizePixel = 0
-				image.Size = UDim2.new(1, 0, 1, 0)
+				image.Size = UDim2.new(0, 40, 0, 40)
 				image.Image = texture
 				image.ImageColor3 = State.IdleParticleColor
 				image.ImageTransparency = 1
@@ -7424,11 +7429,9 @@ do
 				faces[#faces + 1] = { Gui = gui, Image = image }
 			end
 			runePool[i] = {
-				Part = part, Light = light, Faces = faces, Offset = randomRuneOffset(i),
-				LightSlot = (i - 1) % math.ceil(RUNE_COUNT / MAX_ACTIVE_RUNE_LIGHTS) == 0,
-				Tilt = Vector3.new(math.random() * math.pi, math.random() * math.pi, math.random() * math.pi),
-				Spin = Vector3.new((0.04 + (i % 5) * 0.012) * (i % 2 == 0 and 1 or -1),
-					0.05 + (i % 7) * 0.009, (0.035 + (i % 6) * 0.011) * (i % 3 == 0 and -1 or 1)),
+				Part = part, Faces = faces, Offset = randomRuneOffset(i),
+				Tilt = Vector3.new((math.random() - 0.5) * 0.12, math.random() * math.pi * 2,
+					(math.random() - 0.5) * 0.12),
 			}
 		end
 		positionRunes(orbitEpoch)
@@ -7458,21 +7461,13 @@ do
 			dustTween:Play()
 		end
 		for _, rune in ipairs(runePool) do
-			if rune.LightTween then rune.LightTween:Cancel() end
-			if rune.LightSlot then
-				if active then rune.Light.Enabled = true end
-				rune.LightTween = TweenService:Create(rune.Light, info, { Brightness = active and (lastBloom and 3 or 2) or 0 })
-				rune.LightTween:Play()
-			else
-				rune.Light.Enabled = false
-			end
 			for _, face in ipairs(rune.Faces) do
 				if face.Tween then face.Tween:Cancel() end
-				if active then face.Gui.Enabled = true end
 				face.Tween = TweenService:Create(face.Image, info, { ImageTransparency = active and 0.2 or 1 })
 				face.Tween:Play()
 			end
 		end
+		positionRunes(now) -- apply distance visibility after updating active/fading flags
 	end
 	CosmeticObjects.SetIdleAuraActive = setIdleAuraActive
 
@@ -7542,7 +7537,6 @@ do
 			isAuraFading = false
 			if not auraActive then
 				for _, rune in ipairs(runePool) do
-					rune.Light.Enabled = false
 					for _, face in ipairs(rune.Faces) do face.Gui.Enabled = false end
 				end
 			end
@@ -13111,7 +13105,7 @@ end)()
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
 		Title = "Магические руны бездействия (Idle VFX через 5 сек)",
-		Desc = "60 наклонённых рун в 3D-облаке на дистанции 15–30 стадов; один мягкий слой пыли",
+		Desc = "60 маленьких рун не ближе 20 стадов от игрока и камеры, без света и дыма",
 		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
@@ -13124,7 +13118,7 @@ end)()
 	addColorpicker(secMovementVFX, {
 		Flag = "IdleParticleColor",
 		Title = "Цвет магических рун бездействия",
-		Desc = "Единый цвет рисунков рун, мягкой пыли и подсветки",
+		Desc = "Единый цвет светящихся рисунков рун и маленьких искр",
 		Default = State.IdleParticleColor,
 		Callback = function(c)
 			State.IdleParticleColor = c
