@@ -330,7 +330,8 @@ local State = {
 	-- Погода
 	WeatherEnabled = false,
 	WeatherType = "Снегопад (Snow)",
-	WeatherRate = 85,
+	WeatherRate = 500,
+	WeatherRateManual = false,
 	WeatherWind = 6,
 	WeatherAutoColor = true,
 	WeatherColor = Color3.fromRGB(230, 240, 255),
@@ -2720,10 +2721,12 @@ local function applyPreset(presetName)
 	if autoWeatherType and type(TempoEffects.SyncWeatherEngine) == "function" then
 		State.WeatherEnabled = true
 		State.WeatherType = autoWeatherType
+		State.WeatherRateManual = false
 		TempoEffects.SyncWeatherEngine()
 		if type(TempoEffects.PushLiveUIValue) == "function" then
 			TempoEffects.PushLiveUIValue("WeatherEnabled", true)
 			TempoEffects.PushLiveUIValue("WeatherType", autoWeatherType)
+			TempoEffects.PushLiveUIValue("WeatherRate", State.WeatherRate)
 		end
 	end
 end
@@ -2857,131 +2860,115 @@ local WeatherEmitter = nil
 local SnowHazeEffect = nil
 
 local WEATHER_QUALITY_SCALE = {
-	["Low"] = 0.35,
-	["Balanced"] = 0.75,
-	["High"] = 1.25,
+	["Low"] = 0.50,
+	["Balanced"] = 1.00,
+	["High"] = 1.00,
 }
 
 local WEATHER_PROFILES = {
 	["Дождь (Rain)"] = {
 		Texture = "rbxasset://textures/particles/smoke_main.dds",
 		Color = Color3.fromRGB(185, 220, 255),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.38), NumberSequenceKeypoint.new(1, 0.32) }),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.46), NumberSequenceKeypoint.new(1, 0.38) }),
 		Squash = NumberSequence.new(2.5),
-		Speed = NumberRange.new(48, 65),
-		Lifetime = NumberRange.new(0.8, 1.2),
+		Speed = NumberRange.new(38, 55),
+		Lifetime = NumberRange.new(2.2, 2.8),
 		LightEmission = 0.65,
 		RotSpeed = NumberRange.new(0, 0),
-		Spread = Vector2.new(6, 6),
-		Height = 18,
-		Downward = true,
+		DefaultRate = 1000,
 		IsRain = true,
 	},
 	["Снегопад (Snow)"] = {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
 		Color = Color3.fromRGB(245, 250, 255),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.65), NumberSequenceKeypoint.new(1, 0.35) }),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 0.42) }),
 		Squash = NumberSequence.new(0),
-		Speed = NumberRange.new(6.0, 11.0),
-		Lifetime = NumberRange.new(3.5, 5.5),
+		Speed = NumberRange.new(6.0, 12.0),
+		Lifetime = NumberRange.new(2.8, 3.8),
 		LightEmission = 0.85,
 		RotSpeed = NumberRange.new(-42, 42),
-		Spread = Vector2.new(22, 22),
-		Height = 14,
-		Downward = true,
+		DefaultRate = 500,
 		IsSnow = true,
 	},
 	["Метель (Blizzard)"] = {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
 		Color = Color3.fromRGB(240, 248, 255),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.72), NumberSequenceKeypoint.new(1, 0.40) }),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.82), NumberSequenceKeypoint.new(1, 0.46) }),
 		Squash = NumberSequence.new(0.15),
-		Speed = NumberRange.new(13, 22),
-		Lifetime = NumberRange.new(2.8, 4.5),
+		Speed = NumberRange.new(14, 24),
+		Lifetime = NumberRange.new(2.5, 3.5),
 		LightEmission = 0.85,
 		RotSpeed = NumberRange.new(-85, 85),
-		Spread = Vector2.new(32, 32),
-		Height = 14,
-		Downward = true,
+		DefaultRate = 650,
 		IsSnow = true,
 	},
 	["Туманная морось (Fog)"] = {
 		Texture = "rbxasset://textures/particles/smoke_main.dds",
 		Color = Color3.fromRGB(200, 216, 238),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.34), NumberSequenceKeypoint.new(1, 0.28) }),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.40), NumberSequenceKeypoint.new(1, 0.32) }),
 		Squash = NumberSequence.new(1.8),
-		Speed = NumberRange.new(26, 38),
-		Lifetime = NumberRange.new(1.1, 1.7),
+		Speed = NumberRange.new(28, 42),
+		Lifetime = NumberRange.new(2.4, 3.0),
 		LightEmission = 0.55,
 		RotSpeed = NumberRange.new(0, 0),
-		Spread = Vector2.new(10, 10),
-		Height = 16,
-		Downward = true,
+		DefaultRate = 750,
 		IsRain = true,
 	},
 	["Лепестки сакуры (Sakura)"] = {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
 		Color = Color3.fromRGB(255, 168, 210),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.62), NumberSequenceKeypoint.new(1, 0.38) }),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.72), NumberSequenceKeypoint.new(1, 0.44) }),
 		Squash = NumberSequence.new(0.2),
-		Speed = NumberRange.new(6.0, 11.0),
-		Lifetime = NumberRange.new(3.5, 5.5),
+		Speed = NumberRange.new(6.0, 12.0),
+		Lifetime = NumberRange.new(2.8, 3.8),
 		LightEmission = 0.75,
 		RotSpeed = NumberRange.new(-110, 110),
-		Spread = Vector2.new(20, 20),
-		Height = 14,
-		Downward = true,
+		DefaultRate = 500,
 	},
 	["Светлячки (Fireflies)"] = {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
 		Color = Color3.fromRGB(165, 255, 130),
 		Size = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(0.4, 0.55),
+			NumberSequenceKeypoint.new(0.4, 0.65),
 			NumberSequenceKeypoint.new(1, 0),
 		}),
 		Squash = NumberSequence.new(0),
-		Speed = NumberRange.new(1.5, 4.0),
-		Lifetime = NumberRange.new(3.5, 6.0),
+		Speed = NumberRange.new(4.0, 9.0),
+		Lifetime = NumberRange.new(2.8, 3.8),
 		LightEmission = 1.0,
 		RotSpeed = NumberRange.new(-25, 25),
-		Spread = Vector2.new(24, 24),
-		Height = 6,
-		Downward = false,
+		DefaultRate = 400,
 	},
 	["Звёздная пыль (Starlight)"] = {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
 		Color = Color3.fromRGB(165, 140, 255),
 		Size = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(0.5, 0.50),
+			NumberSequenceKeypoint.new(0.5, 0.60),
 			NumberSequenceKeypoint.new(1, 0),
 		}),
 		Squash = NumberSequence.new(0),
-		Speed = NumberRange.new(2.0, 5.5),
-		Lifetime = NumberRange.new(4.0, 6.5),
+		Speed = NumberRange.new(4.0, 10.0),
+		Lifetime = NumberRange.new(2.8, 3.8),
 		LightEmission = 1.0,
 		RotSpeed = NumberRange.new(-45, 45),
-		Spread = Vector2.new(20, 20),
-		Height = 8,
-		Downward = false,
+		DefaultRate = 400,
 	},
 	["Пепел / Искры (Embers)"] = {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
 		Color = Color3.fromRGB(255, 125, 45),
 		Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.48),
-			NumberSequenceKeypoint.new(0.8, 0.28),
+			NumberSequenceKeypoint.new(0, 0.58),
+			NumberSequenceKeypoint.new(0.8, 0.34),
 			NumberSequenceKeypoint.new(1, 0),
 		}),
 		Squash = NumberSequence.new(0),
-		Speed = NumberRange.new(5.0, 11.0),
-		Lifetime = NumberRange.new(3.0, 5.0),
+		Speed = NumberRange.new(6.0, 13.0),
+		Lifetime = NumberRange.new(2.6, 3.6),
 		LightEmission = 1.0,
 		RotSpeed = NumberRange.new(-90, 90),
-		Spread = Vector2.new(18, 18),
-		Height = -2,
-		Downward = false,
+		DefaultRate = 450,
 	},
 }
 
@@ -3014,7 +3001,13 @@ local function syncWeatherEngine()
 	end
 
 	local prof = WEATHER_PROFILES[State.WeatherType] or WEATHER_PROFILES["Снегопад (Snow)"]
-	local targetRate = math.max(1, math.floor((tonumber(State.WeatherRate) or 85) + 0.5))
+	local baseRate = State.WeatherRateManual and (tonumber(State.WeatherRate) or prof.DefaultRate or 500)
+		or (prof.DefaultRate or (prof.IsRain and 1000 or 500))
+	if not State.WeatherRateManual then
+		State.WeatherRate = baseRate
+	end
+	local qMult = WEATHER_QUALITY_SCALE[State.WeatherQuality] or 1.0
+	local finalRate = math.clamp(math.floor(baseRate * qMult + 0.5), 50, 1000)
 
 	if not WeatherBox or WeatherBox.Parent ~= Workspace or not WeatherEmitter or WeatherEmitter.Parent ~= WeatherBox then
 		if WeatherBox then
@@ -3029,13 +3022,13 @@ local function syncWeatherEngine()
 		part.Massless = true
 		part.CastShadow = false
 		part.Transparency = 1
-		part.Size = Vector3.new(60, 12, 60)
+		part.Size = Vector3.new(500, 10, 500)
 
-		local cam = Workspace.CurrentCamera
 		local char = LocalPlayer.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		local basePos = (cam and cam.CFrame.Position) or (hrp and hrp.Position) or Vector3.new(0, 20, 0)
-		part.CFrame = CFrame.new(basePos + Vector3.new(0, prof.Height, 0))
+		local cam = Workspace.CurrentCamera
+		local originPos = (hrp and hrp.Position) or (cam and cam.CFrame.Position) or Vector3.new(0, 20, 0)
+		part.CFrame = CFrame.new(originPos.X, originPos.Y + 80, originPos.Z)
 		part.Parent = Workspace
 
 		local pe = Instance.new("ParticleEmitter")
@@ -3043,13 +3036,16 @@ local function syncWeatherEngine()
 		pe.Texture = prof.Texture
 		pe.Enabled = true
 		pe.LightInfluence = 0
-		pe.LockedToPart = false
-		pe.Rate = targetRate
+		pe.LockedToPart = true
+		pe.EmissionDirection = Enum.NormalId.Bottom
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Rate = finalRate
 		pe.Parent = part
 
 		WeatherBox = trackInst(part)
 		WeatherEmitter = pe
-		print("[Tempo] Weather Emitter создан! Parent:", WeatherEmitter.Parent)
+	else
+		WeatherBox.Size = Vector3.new(500, 10, 500)
 	end
 
 	local col = State.WeatherAutoColor and prof.Color or State.WeatherColor
@@ -3057,6 +3053,9 @@ local function syncWeatherEngine()
 	WeatherEmitter.Texture = prof.Texture
 	WeatherEmitter.Enabled = true
 	WeatherEmitter.LightInfluence = 0
+	WeatherEmitter.LockedToPart = true
+	WeatherEmitter.EmissionDirection = Enum.NormalId.Bottom
+	WeatherEmitter.SpreadAngle = Vector2.new(180, 180)
 	WeatherEmitter.Color = ColorSequence.new(col)
 	WeatherEmitter.Size = prof.Size
 	WeatherEmitter.Squash = prof.Squash
@@ -3064,19 +3063,8 @@ local function syncWeatherEngine()
 	WeatherEmitter.Lifetime = prof.Lifetime
 	WeatherEmitter.LightEmission = prof.LightEmission
 	WeatherEmitter.RotSpeed = prof.RotSpeed
-	WeatherEmitter.Rate = State.WeatherRate
-	WeatherEmitter.SpreadAngle = prof.Spread or Vector2.new(14, 14)
-	WeatherEmitter.EmissionDirection = prof.Downward and Enum.NormalId.Bottom or Enum.NormalId.Top
-
-	if prof.IsRain then
-		local slantX = State.WindSlant * 3.8 + State.WeatherWind
-		WeatherEmitter.Acceleration = Vector3.new(slantX, -22, slantX * 0.35)
-	elseif prof.IsSnow then
-		local blizzardMult = (State.WeatherType == "Метель (Blizzard)") and 1.8 or 0.65
-		WeatherEmitter.Acceleration = Vector3.new(State.WeatherWind * blizzardMult, -2.0, State.WeatherWind * 0.35)
-	else
-		WeatherEmitter.Acceleration = Vector3.new(State.WeatherWind, prof.Downward and -5 or 2.5, State.WeatherWind * 0.4)
-	end
+	WeatherEmitter.Rate = finalRate
+	WeatherEmitter.Acceleration = Vector3.new(State.WeatherWind, -40, State.WeatherWind * 0.5)
 
 	WeatherEmitter.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.05),
@@ -7079,77 +7067,40 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 end
 end
 
--- Тестовый спавн руны перед камерой + инициализация IdleEmitter напрямую на HumanoidRootPart + основной цикл RunService.Heartbeat
+-- Инициализация IdleEmitter на Attachment внутри HumanoidRootPart + основной цикл RunService.Heartbeat
 do
-	local IdleEmitter = nil
-	local IdlePrintAccum = 0
-
-	local function TestSpawnIdleParticle()
-		local cam = Workspace.CurrentCamera
-		local char = LocalPlayer.Character
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		local spawnCF = (cam and (cam.CFrame * CFrame.new(0, 0, -6)))
-			or (hrp and (hrp.CFrame * CFrame.new(0, 1, -6)))
-			or CFrame.new(0, 10, 0)
-
-		if CosmeticObjects.IdleTestPart then
-			safeDestroy(CosmeticObjects.IdleTestPart)
-			CosmeticObjects.IdleTestPart = nil
-		end
-
-		local testPart = Instance.new("Part")
-		testPart.Name = "_Tempo_TestIdleRunePart"
-		testPart.Anchored = true
-		testPart.CanCollide = false
-		testPart.CanTouch = false
-		testPart.CanQuery = false
-		testPart.Massless = true
-		testPart.CastShadow = false
-		testPart.Transparency = 1
-		testPart.Size = Vector3.new(2, 2, 2)
-		testPart.CFrame = spawnCF
-		testPart.Parent = Workspace
-
-		local pe = Instance.new("ParticleEmitter")
-		pe.Name = "_Tempo_TestIdleRuneEmitter"
-		pe.Texture = "rbxassetid://5833323391"
-		pe.Enabled = true
-		pe.LockedToPart = false
-		pe.LightEmission = 1
-		pe.LightInfluence = 0
-		pe.Rate = 10
-		pe.Lifetime = NumberRange.new(1.5, 2.5)
-		pe.Speed = NumberRange.new(1, 3)
-		pe.SpreadAngle = Vector2.new(180, 180)
-		pe.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1.2),
-			NumberSequenceKeypoint.new(0.7, 1.0),
-			NumberSequenceKeypoint.new(1, 0),
-		})
-		pe.Color = ColorSequence.new(State.IdleParticleColor)
-		pe.Parent = testPart
-
-		CosmeticObjects.IdleTestPart = trackInst(testPart)
-		pcall(function()
-			pe:Emit(5)
-		end)
-		Debris:AddItem(testPart, 20)
-		print("[Tempo] TestSpawnIdleParticle создан перед камерой! Parent:", testPart.Parent, "Texture:", pe.Texture)
-		return testPart
+	-- Удаляем возможный тестовый парт от прошлых запусков в Workspace
+	local leftoverTestPart = Workspace:FindFirstChild("_Tempo_TestIdleRunePart")
+	if leftoverTestPart then
+		safeDestroy(leftoverTestPart)
 	end
 
-	CosmeticObjects.TestSpawnIdleParticle = TestSpawnIdleParticle
-	GlobalEnv.TestSpawnIdleParticle = TestSpawnIdleParticle
-	TestSpawnIdleParticle()
+	local IdleAttachment = nil
+	local IdleEmitter = nil
+	local IdleFadeTween = nil
+	local IsIdleFading = false
+	local IdleFadeTweenInfo = TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 	local function createIdleEmitterOnHRP(hrp)
 		if not hrp then
 			return nil
 		end
-		if IdleEmitter and IdleEmitter.Parent == hrp then
+		if IdleAttachment and IdleAttachment.Parent == hrp and IdleEmitter and IdleEmitter.Parent == IdleAttachment then
 			return IdleEmitter
 		end
 
+		if IdleFadeTween then
+			pcall(function()
+				IdleFadeTween:Cancel()
+			end)
+			IdleFadeTween = nil
+		end
+		IsIdleFading = false
+
+		if IdleAttachment then
+			safeDestroy(IdleAttachment)
+			IdleAttachment = nil
+		end
 		if IdleEmitter then
 			safeDestroy(IdleEmitter)
 			IdleEmitter = nil
@@ -7163,6 +7114,11 @@ do
 			safeDestroy(oldEm)
 		end
 
+		local att = Instance.new("Attachment")
+		att.Name = "_Tempo_IdleVFXAtt"
+		att.Position = Vector3.new(0, 0, 0)
+		att.Parent = hrp
+
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Name = "_Tempo_IdleVFXEmitter"
 		emitter.Texture = "rbxassetid://5833323391"
@@ -7175,19 +7131,25 @@ do
 		end)
 		emitter.Rate = 0
 		emitter.Lifetime = NumberRange.new(1.5, 2.5)
-		emitter.Speed = NumberRange.new(2, 5)
+		emitter.Speed = NumberRange.new(2, 4.5)
 		emitter.SpreadAngle = Vector2.new(180, 180)
 		emitter.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.9),
-			NumberSequenceKeypoint.new(0.7, 0.7),
+			NumberSequenceKeypoint.new(0, 0.85),
+			NumberSequenceKeypoint.new(0.65, 0.65),
 			NumberSequenceKeypoint.new(1, 0),
 		})
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.6, 0.2),
+			NumberSequenceKeypoint.new(1, 1),
+		})
 		emitter.Color = ColorSequence.new(State.IdleParticleColor)
-		emitter.Parent = hrp
+		emitter.Parent = att
 
-		IdleEmitter = trackInst(emitter)
+		IdleAttachment = trackInst(att)
+		IdleEmitter = emitter
+		CosmeticObjects.IdleAttachment = IdleAttachment
 		CosmeticObjects.IdleEmitter = IdleEmitter
-		print("[Tempo] Idle Emitter создан! Parent:", IdleEmitter.Parent)
 		return emitter
 	end
 
@@ -7201,9 +7163,8 @@ do
 
 	trackConn(LocalPlayer.CharacterAdded:Connect(function(newChar)
 		State.IdleTime = 0
-		IdlePrintAccum = 0
 		local newHrp = newChar:WaitForChild("HumanoidRootPart", 10)
-		if newHrp then
+		if newHrp and LocalPlayer.Character == newChar then
 			createIdleEmitterOnHRP(newHrp)
 		end
 	end))
@@ -7222,18 +7183,18 @@ do
 			pcall(ActiveGrabFX.StepWindSound, dt)
 		end
 
-		-- 0B.1) Удержание WeatherBox над камерой (в том числе при сидении/полете, не удаляя его из Workspace)
-		if State.WeatherEnabled and WeatherBox and WeatherBox.Parent == Workspace and Workspace.CurrentCamera then
-			local wProf = WEATHER_PROFILES[State.WeatherType] or WEATHER_PROFILES["Снегопад (Snow)"]
-			WeatherBox.CFrame = CFrame.new(Workspace.CurrentCamera.CFrame.Position + Vector3.new(0, wProf.Height, 0))
-		end
-
-		-- 0C) Проверка скорости и Idle-партиклы напрямую на HumanoidRootPart (ТОЧНО В HEARTBEAT)
 		local char = LocalPlayer.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChild("Humanoid")
 
-		if hrp and (not IdleEmitter or IdleEmitter.Parent ~= hrp) then
+		-- 0B.1) Единственное покадровое обновление позиции погоды: над HRP, а не камерой
+		if WeatherBox and WeatherBox.Parent and hrp then
+			WeatherBox.CFrame = CFrame.new(hrp.Position.X, hrp.Position.Y + 80, hrp.Position.Z)
+		end
+
+		-- 0C) Проверка скорости и Idle-партиклы на Attachment внутри HumanoidRootPart с плавным затуханием Tween
+
+		if hrp and (not IdleAttachment or IdleAttachment.Parent ~= hrp or not IdleEmitter or IdleEmitter.Parent ~= IdleAttachment) then
 			createIdleEmitterOnHRP(hrp)
 		end
 
@@ -7241,10 +7202,9 @@ do
 			local speed = (hrp.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude -- Игнорируем падение вниз (Y)
 			local isRagdolled = (hum:GetState() == Enum.HumanoidStateType.Physics or hum:GetState() == Enum.HumanoidStateType.FallingDown)
 
-			-- Если игрок сидит на паллете или в рагдолле - сбрасываем таймер
 			if hum.Sit or isRagdolled then
 				State.IdleTime = 0
-			elseif speed < 3 then -- Порог скорости 3 (чтобы не сбивалось при мелких анимациях)
+			elseif speed < 3 then
 				State.IdleTime = (State.IdleTime or 0) + dt
 			else
 				State.IdleTime = 0
@@ -7253,26 +7213,28 @@ do
 			State.IdleTime = 0
 		end
 
-		if State.IdleTime > 0 then
-			IdlePrintAccum = (IdlePrintAccum or 0) + dt
-			if IdlePrintAccum >= 1 then
-				IdlePrintAccum = 0
-				if State.IdleTime > 0 then
-					print("[Tempo] Таймер простоя:", State.IdleTime)
-				end
-			end
-		else
-			IdlePrintAccum = 0
-		end
-
-		if IdleEmitter and IdleEmitter.Parent == hrp then
+		if IdleEmitter and IdleEmitter.Parent == IdleAttachment then
 			IdleEmitter.Enabled = true
 			if State.IdleVFXEnabled ~= false and State.IdleTime >= 5 then
-				-- Включаем постоянный поток рун (Rate = 5), пока стоим
-				IdleEmitter.Rate = 5
-			else
-				-- Резко выключаем поток, когда пошли (живые частицы плавно доживут свой Lifetime)
-				IdleEmitter.Rate = 0
+				if IdleFadeTween then
+					pcall(function()
+						IdleFadeTween:Cancel()
+					end)
+					IdleFadeTween = nil
+				end
+				IsIdleFading = false
+				if IdleEmitter.Rate ~= 10 then
+					IdleEmitter.Rate = 10
+				end
+			elseif IdleEmitter.Rate > 0 then
+				if not IsIdleFading then
+					IsIdleFading = true
+					IdleFadeTween = TweenService:Create(IdleEmitter, IdleFadeTweenInfo, { Rate = 0 })
+					IdleFadeTween:Play()
+				end
+			elseif IsIdleFading then
+				IsIdleFading = false
+				IdleFadeTween = nil
 			end
 		end
 
@@ -7682,12 +7644,6 @@ local function updateCameraAndVisuals(dt)
 	if State.TimeCycle and not State.TimeCycleEnabled and not State.Fullbright then
 		State.ClockTime = (State.ClockTime + dt * State.TimeCycleSpeed) % 24
 		Lighting.ClockTime = State.ClockTime
-	end
-
-	-- Позиционирование 3D-погоды над камерой
-	if State.WeatherEnabled and WeatherBox and WeatherBox.Parent and cam then
-		local prof = WEATHER_PROFILES[State.WeatherType] or WEATHER_PROFILES["Снегопад (Snow)"]
-		WeatherBox.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, prof.Height, 0))
 	end
 
 	-- Живые 3D-Тучи: радуга, авто-цвет по времени суток и грозовые молнии
@@ -11762,17 +11718,23 @@ end)()
 				return
 			end
 			State.WeatherType = v
+			State.WeatherRateManual = false
 			syncWeatherEngine()
+			pushLiveUIValue("WeatherRate", State.WeatherRate)
 		end,
 	})
 
-	secWeatherTime:Slider({
+	LiveUIRefs.WeatherRate = secWeatherTime:Slider({
 		Flag = "WeatherRate",
 		Title = "Плотность осадков / частиц",
-		Step = 5,
-		Value = { Min = 15, Max = 250, Default = 85 },
+		Step = 25,
+		Value = { Min = 100, Max = 1000, Default = 500 },
 		Callback = function(v)
-			State.WeatherRate = tonumber(v) or 85
+			if IsSyncingLiveUI then
+				return
+			end
+			State.WeatherRateManual = true
+			State.WeatherRate = tonumber(v) or 500
 			syncWeatherEngine()
 		end,
 	})
