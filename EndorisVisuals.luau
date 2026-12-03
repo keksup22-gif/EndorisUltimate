@@ -441,7 +441,7 @@ local State = {
 	-- Idle VFX (бездействие) и Elemental Footsteps (следы от шагов)
 	IdleTime = 0,
 	IdleVFXEnabled = true,
-	IdleParticleColor = Color3.fromRGB(180, 100, 255),
+	IdleParticleColor = Color3.fromRGB(255, 100, 255),
 	ElementalFootstepsEnabled = true,
 
 	SelfChamsEnabled = false,
@@ -3106,7 +3106,7 @@ local function syncWeatherEngine()
 		part.Massless = true
 		part.CastShadow = false
 		part.Transparency = 1
-		part.Size = prof.BoxSize or Vector3.new(500, 10, 500)
+		part.Size = prof.BoxSize or Vector3.new(400, 10, 400)
 
 		local char = LocalPlayer.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -3114,6 +3114,8 @@ local function syncWeatherEngine()
 		local originPos = (hrp and hrp.Position) or (cam and cam.CFrame.Position) or Vector3.new(0, 20, 0)
 		part.CFrame = CFrame.new(originPos.X, originPos.Y + (prof.Height or 80), originPos.Z)
 		part.Parent = Workspace
+		-- Страховочная очистка; Heartbeat восстановит активную погоду после удаления.
+		Debris:AddItem(part, 300)
 
 		local pe = Instance.new("ParticleEmitter")
 		pe.Name = "_Tempo_WeatherEmitter"
@@ -3129,7 +3131,7 @@ local function syncWeatherEngine()
 		WeatherBox = trackInst(part)
 		WeatherEmitter = pe
 	else
-		WeatherBox.Size = prof.BoxSize or Vector3.new(500, 10, 500)
+		WeatherBox.Size = prof.BoxSize or Vector3.new(400, 10, 400)
 	end
 
 	WeatherBox:SetAttribute("FollowHeight", prof.Height or 80)
@@ -3937,7 +3939,7 @@ do
 		end)
 	end
 
-	-- Wind Sound: в Heartbeat проверяем скорость персонажа (> 30 -> Play + math.lerp Volume/Pitch 0.8..1.5, < 30 -> Stop)
+	-- Heartbeat: скорость только персонажа; доска не должна включать звук сама по себе.
 	ActiveGrabFX.StepWindSound = function(dt)
 		local snd = ActiveGrabFX.EnsureWindSound()
 		if not snd then
@@ -3948,68 +3950,34 @@ do
 			snd.Volume = 0
 			snd.PlaybackSpeed = 0.8
 			if snd.IsPlaying then
-				pcall(function()
-					snd:Stop()
-				end)
+				snd:Pause()
 			end
 			return
 		end
 
-		local flightSpeed = 0
 		local char = LocalPlayer.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		if hrp then
-			pcall(function()
-				local vel = hrp.AssemblyLinearVelocity or hrp.Velocity or Vector3.zero
-				flightSpeed = vel.Magnitude
-			end)
-		end
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local flightSpeed = (hrp and hum and hum.Health > 0) and hrp.AssemblyLinearVelocity.Magnitude or 0
+		local speedAlpha = math.clamp((flightSpeed - 30) / 90, 0, 1)
+		local maxVol = math.clamp(State.WindSoundVolume or 0.5, 0, 1)
+		local targetVol = math.lerp(0, maxVol, speedAlpha)
+		local targetPitch = math.lerp(0.8, 1.5, speedAlpha)
+		local alpha = math.clamp((dt or 0) * (flightSpeed > 30 and 6.5 or 10), 0, 1)
 
-		-- Учитываем также скорость удерживаемой доски, если игрок летит на ней
-		local boardPart = ActiveGrabFX.WindBoardPart
-		if boardPart and boardPart.Parent and hrp and (boardPart.Position - hrp.Position).Magnitude < 30 then
-			pcall(function()
-				local bv = boardPart.AssemblyLinearVelocity or boardPart.Velocity or Vector3.zero
-				if bv.Magnitude > flightSpeed then
-					flightSpeed = bv.Magnitude
-				end
-			end)
-		end
-
-		local stepDt = math.clamp(dt or 0.016, 0.001, 0.2)
-		local lerpIn = math.clamp(stepDt * 6.5, 0, 1)
-		local lerpOut = math.clamp(stepDt * 10.0, 0, 1)
+		snd.Volume = math.lerp(snd.Volume, targetVol, alpha)
+		snd.PlaybackSpeed = math.lerp(snd.PlaybackSpeed, targetPitch, alpha)
 
 		if flightSpeed > 30 then
-			-- Подхватываем актуальный SoundId из FreeFalling, если персонаж только заспавнился
-			if snd.SoundId == "" then
-				snd.SoundId = resolveWindSoundId()
-			end
 			if not snd.IsPlaying then
-				pcall(function()
-					snd:Play()
-				end)
+				snd:Play()
 			end
-
-			local speedAlpha = math.clamp((flightSpeed - 30) / 90, 0, 1)
-			local maxVol = math.clamp(State.WindSoundVolume or 0.5, 0, 1)
-			local targetVol = math.lerp(maxVol * 0.25, maxVol, speedAlpha)
-			local targetPitch = math.lerp(0.8, 1.5, speedAlpha)
-
-			snd.Volume = math.lerp(snd.Volume, targetVol, lerpIn)
-			snd.PlaybackSpeed = math.lerp(snd.PlaybackSpeed, targetPitch, lerpIn)
-		else
-			-- При скорости < 30 плавно гасим громкость через math.lerp и останавливаем Sound:Stop()
-			snd.Volume = math.lerp(snd.Volume, 0, lerpOut)
-			snd.PlaybackSpeed = math.lerp(snd.PlaybackSpeed, 0.8, lerpOut)
-			if snd.Volume <= 0.02 then
-				snd.Volume = 0
-				snd.PlaybackSpeed = 0.8
-				if snd.IsPlaying then
-					pcall(function()
-						snd:Stop()
-					end)
-				end
+		elseif snd.Volume <= 0.001 then
+			-- Плавно затихаем, затем ставим на паузу вместо Stop().
+			snd.Volume = 0
+			snd.PlaybackSpeed = 0.8
+			if snd.IsPlaying then
+				snd:Pause()
 			end
 		end
 	end
@@ -4675,16 +4643,6 @@ ActiveGrabFX.StepBoardAerodynamics = function(dt, now)
 	pcall(function()
 		vel = boardPart.AssemblyLinearVelocity or boardPart.Velocity or Vector3.zero
 	end)
-
-	local attParent = beam.Attachment1.Parent
-	if attParent and attParent:IsA("BasePart") and attParent ~= boardPart then
-		pcall(function()
-			local av = attParent.AssemblyLinearVelocity or attParent.Velocity or Vector3.zero
-			if av.Magnitude > vel.Magnitude then
-				vel = av
-			end
-		end)
-	end
 
 	local speed = vel.Magnitude
 	windEmitter.Enabled = true
@@ -7172,61 +7130,144 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 end
 end
 
--- Minimal Idle diagnostic: one pink spark emitter, direct Heartbeat Rate control.
+-- Idle: три слоя «Магического Шторма», без Part, света и GUI.
 do
 	local hostHRP
+	local IdlePE1, IdlePE2, IdlePE3
+	local idleEmitters = {}
+	local idleRandom = Random.new()
+	local lastIdleColor
+	local idleGeneration = 0
+	local IDLE_HALF_SIZE = Vector3.new(20, 10, 20)
+	local IDLE_LAYERS = {
+		{ Name = "TempoIdleCircles", Texture = "rbxassetid://127817121", MaxRate = 10,
+			Lifetime = NumberRange.new(3, 5), Speed = NumberRange.new(1, 2), Size = 5, RotSpeed = NumberRange.new(-15, 15) },
+		{ Name = "TempoIdleRunes", Texture = "rbxassetid://234376725", MaxRate = 25,
+			Lifetime = NumberRange.new(2, 4), Speed = NumberRange.new(2, 5), Size = 2.5, RotSpeed = NumberRange.new(-50, 50) },
+		{ Name = "TempoIdleSparks", Texture = "rbxasset://textures/particles/sparkles_main.dds", MaxRate = 100,
+			Lifetime = NumberRange.new(1, 2), Speed = NumberRange.new(4, 8), Size = 1, RotSpeed = NumberRange.new(0) },
+	}
 
 	local function clearIdleMagic()
+		idleGeneration += 1
 		safeDestroy(CosmeticObjects.IdleAttachment)
+		-- Удаляем и эмиттеры, которые могли быть перенесены за пределы Attachment.
+		for _, pe in ipairs(idleEmitters) do
+			safeDestroy(pe)
+		end
+		table.clear(idleEmitters)
 		hostHRP = nil
+		IdlePE1, IdlePE2, IdlePE3 = nil, nil, nil
+		lastIdleColor = nil
 		CosmeticObjects.IdleAttachment = nil
 		CosmeticObjects.IdleEmitter = nil
+		CosmeticObjects.IdleSparkEmitter = nil
 	end
 	CosmeticObjects.ClearIdleMagic = clearIdleMagic
-	-- Fixed pink diagnostic: no color/Bloom callbacks or transition controller.
-	CosmeticObjects.ApplyIdleMagicColor = nil
-	CosmeticObjects.SetIdleAuraActive = nil
-	CosmeticObjects.IdleEmitters = nil
-	CosmeticObjects.IdleSparkEmitter = nil
+	CosmeticObjects.IdleEmitters = idleEmitters
+
+	CosmeticObjects.ApplyIdleMagicColor = function()
+		local color = ColorSequence.new(State.IdleParticleColor)
+		for _, pe in ipairs(idleEmitters) do
+			if pe.Parent then
+				pe.Color = color
+			end
+		end
+		lastIdleColor = State.IdleParticleColor
+	end
+
+	local function stepIdleStorm(active)
+		if lastIdleColor ~= State.IdleParticleColor then
+			CosmeticObjects.ApplyIdleMagicColor()
+		end
+		local att = CosmeticObjects.IdleAttachment
+		if active and att and att.Parent then
+			-- Size у ParticleEmitter — NumberSequence, а НЕ размер области эмиссии.
+			-- Attachment не имеет объёма: распределяем точки рождения в боксе 40×20×40.
+			-- LockedToPart=false оставляет уже выпущенные частицы на прежних местах.
+			att.Position = Vector3.new(
+				idleRandom:NextNumber(-IDLE_HALF_SIZE.X, IDLE_HALF_SIZE.X),
+				idleRandom:NextNumber(-IDLE_HALF_SIZE.Y, IDLE_HALF_SIZE.Y),
+				idleRandom:NextNumber(-IDLE_HALF_SIZE.Z, IDLE_HALF_SIZE.Z)
+			)
+		end
+		for i, pe in ipairs(idleEmitters) do
+			if pe.Parent then
+				pe.Rate = active and IDLE_LAYERS[i].MaxRate or 0
+			end
+		end
+	end
+
+	CosmeticObjects.SetIdleAuraActive = function(active)
+		-- UI выключает поток сразу; включение разрешает только проверка Heartbeat.
+		if not active then
+			State.IdleTime = 0
+			stepIdleStorm(false)
+		end
+	end
 
 	local function idleMagicValid(hrp)
-		local att = hrp:FindFirstChild("TempoIdleAtt")
-		local pe = att and att:FindFirstChild("TempoIdlePE")
-		return hostHRP == hrp and pe ~= nil
+		local att = CosmeticObjects.IdleAttachment
+		return hostHRP == hrp and att ~= nil and att.Parent == hrp
+			and IdlePE1 ~= nil and IdlePE1.Parent == att
+			and IdlePE2 ~= nil and IdlePE2.Parent == att
+			and IdlePE3 ~= nil and IdlePE3.Parent == att
 	end
 
 	local function createIdleMagic(char)
-		local hrp = char:WaitForChild("HumanoidRootPart")
-		if LocalPlayer.Character ~= char or idleMagicValid(hrp) then return end
+		local generation = idleGeneration
+		local hrp = char:FindFirstChild("HumanoidRootPart") or char:WaitForChild("HumanoidRootPart", 10)
+		if not hrp or LocalPlayer.Character ~= char or generation ~= idleGeneration
+			or not State.IdleVFXEnabled or idleMagicValid(hrp) then
+			return
+		end
+
 		clearIdleMagic()
-		for _, name in ipairs({ "TempoIdleAtt", "_Tempo_IdleVFXAtt", "_Tempo_IdleVFXEmitter",
+		State.IdleTime = 0
+		for _, name in ipairs({ "TempoIdleAtt", "TempoIdlePE", "_Tempo_IdleVFXAtt", "_Tempo_IdleVFXEmitter",
 			"Tempo_IdleMagic", "Tempo_IdleMagicLight", "Tempo_IdleStorm_Circles",
 			"Tempo_IdleStorm_Runes", "Tempo_IdleStorm_Sparks" }) do
 			safeDestroy(hrp:FindFirstChild(name))
 		end
+
 		hostHRP = hrp
 		local att = Instance.new("Attachment")
 		att.Name = "TempoIdleAtt"
 		att.Parent = hrp
 		trackInst(att)
-
-		local pe = Instance.new("ParticleEmitter")
-		pe.Name = "TempoIdlePE"
-		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		pe.Enabled = true
-		pe.Rate = 0
-		pe.Lifetime = NumberRange.new(1.5, 3)
-		pe.Speed = NumberRange.new(2, 6)
-		pe.SpreadAngle = Vector2.new(180, 180)
-		pe.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1.5),
-			NumberSequenceKeypoint.new(1, 0),
-		})
-		pe.LightEmission = 1
-		pe.Color = ColorSequence.new(Color3.fromRGB(255, 100, 255))
-		pe.Parent = att
 		CosmeticObjects.IdleAttachment = att
-		CosmeticObjects.IdleEmitter = pe
+
+		for i, layer in ipairs(IDLE_LAYERS) do
+			local pe = Instance.new("ParticleEmitter")
+			pe.Name = layer.Name
+			pe.Shape = Enum.ParticleEmitterShape.Box
+			pe.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+			pe.Texture = layer.Texture
+			pe.Enabled = true
+			pe.Rate = 0 -- До пяти секунд простоя ничего не выпускаем.
+			pe.Lifetime = layer.Lifetime
+			pe.Speed = layer.Speed
+			pe.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, layer.Size),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			pe.RotSpeed = layer.RotSpeed
+			pe.Rotation = NumberRange.new(0, 360)
+			pe.SpreadAngle = Vector2.new(180, 180)
+			pe.LightEmission = 1
+			pe.LightInfluence = 0
+			pe.LockedToPart = false
+			pe.VelocityInheritance = 0
+			pe.Color = ColorSequence.new(State.IdleParticleColor)
+			pe.Parent = att
+			idleEmitters[i] = pe
+		end
+
+		IdlePE1, IdlePE2, IdlePE3 = idleEmitters[1], idleEmitters[2], idleEmitters[3]
+		-- Совместимость со старой очисткой; рабочий набор — IdleEmitters.
+		CosmeticObjects.IdleEmitter = IdlePE1
+		CosmeticObjects.IdleSparkEmitter = IdlePE3
+		lastIdleColor = State.IdleParticleColor
 	end
 
 	trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
@@ -7259,56 +7300,49 @@ do
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChild("Humanoid")
 
-		-- Rain/snow stay at +80; petals fall nearby, summer pollen rises from ground.
+		local isSeatedOrFlying = (hum ~= nil and hum.Sit == true)
+			or (hrp ~= nil and hrp.AssemblyLinearVelocity.Magnitude > 30)
+
+		-- Восстанавливаем только удалённый контейнер, не пересоздаём погоду каждый кадр.
+		if State.WeatherEnabled and (not WeatherBox or not WeatherBox.Parent
+			or not WeatherEmitter or WeatherEmitter.Parent ~= WeatherBox) then
+			syncWeatherEngine()
+		end
 		if WeatherBox and WeatherBox.Parent and hrp then
 			local height = WeatherBox:GetAttribute("FollowHeight") or 80
-			WeatherBox.CFrame = CFrame.new(hrp.Position.X, hrp.Position.Y + height, hrp.Position.Z)
+			WeatherBox.CFrame = CFrame.new(hrp.Position + Vector3.new(0, height, 0))
 		end
 
-		-- Rebuild only on spawn or external destruction, never for an Idle transition.
-		if hrp and not idleMagicValid(hrp) then
+		-- Пересоздаём Idle только после респавна/удаления, не при каждом переходе.
+		if State.IdleVFXEnabled and hrp and hum and hum.Health > 0 and not idleMagicValid(hrp) then
 			createIdleMagic(char)
 		end
 
+		local canIdle = false
 		if hrp and hum and hum.Health > 0 then
-			local speed = (hrp.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude -- Игнорируем падение вниз (Y)
-			local isRagdolled = (hum:GetState() == Enum.HumanoidStateType.Physics or hum:GetState() == Enum.HumanoidStateType.FallingDown)
+			local humanoidState = hum:GetState()
+			local isRagdolled = humanoidState == Enum.HumanoidStateType.Physics
+				or humanoidState == Enum.HumanoidStateType.FallingDown
+				or humanoidState == Enum.HumanoidStateType.Ragdoll
+			local horizontalSpeed = (hrp.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
+			canIdle = not hum.Sit and not isRagdolled and horizontalSpeed < 3 and hum.MoveDirection.Magnitude < 0.05
+		end
 
-			if hum.Sit or isRagdolled then
-				State.IdleTime = 0
-			elseif speed < 3 then
-				State.IdleTime = (State.IdleTime or 0) + dt
-			else
-				State.IdleTime = 0
-			end
+		if canIdle and State.IdleVFXEnabled then
+			State.IdleTime += dt
 		else
 			State.IdleTime = 0
 		end
 
-		local char = LocalPlayer.Character
-		local pe = char and char:FindFirstChild("TempoIdlePE", true)
-		if pe then
-			if State.IdleTime >= 5 then
-				pe.Rate = 50
-			else
-				pe.Rate = 0
-			end
-		end
+		-- Останавливаем только Rate: существующие частицы доживают Lifetime.
+		stepIdleStorm(canIdle and State.IdleVFXEnabled and State.IdleTime >= 5)
 
 		-- 0D) Следы от шагов (Elemental Footsteps)
 		if CosmeticObjects.StepIdleAndFootstepVFX then
 			pcall(CosmeticObjects.StepIdleAndFootstepVFX, dt)
 		end
 
-		if char then
-			if hum and hum.Sit == true then
-				return
-			end
-			if hrp and (hrp.AssemblyLinearVelocity or hrp.Velocity).Magnitude > 30 then
-				return
-			end
-		end
-
+		-- Окружение и время обновляются даже при полёте/сидении.
 		-- 1) Следование LowCloudBox за камерой
 		if LowCloudBox and LowCloudBox.Parent and Workspace.CurrentCamera then
 			local camPos = Workspace.CurrentCamera.CFrame.Position
@@ -7323,7 +7357,7 @@ do
 		-- 1B) Следование бокса парящих частиц (Ambient Particles) за камерой / игроком
 		if State.AmbientParticlesEnabled then
 			local ambBox = CosmeticObjects and CosmeticObjects.AmbientBox
-			if not ambBox or not ambBox.Parent then
+			if (not ambBox or not ambBox.Parent) and not isSeatedOrFlying then
 				ambBox = SpawnAmbientParticles(true)
 			end
 			if ambBox and ambBox.Parent then
@@ -7402,9 +7436,12 @@ do
 		end
 
 		-- 5) Шлейф призраков (Ghost Trail), Теги игроков (Nametags) и Подсветка Паллетов
-		stepGhostTrail(dt, now)
-		stepPlayerAndPCLDVisuals(now)
-		stepPalletGlowVisuals(dt, now)
+		-- Сохраняем ограничение тяжёлых эффектов, но не останавливаем весь Heartbeat.
+		if not isSeatedOrFlying then
+			stepGhostTrail(dt, now)
+			stepPlayerAndPCLDVisuals(now)
+			stepPalletGlowVisuals(dt, now)
+		end
 	end))
 end
 
@@ -7563,57 +7600,33 @@ local function isZoomKeyHeld()
 	return IsOptifineZooming
 end
 
-local WasOptifineZoomActive = false
-
-local function stepOptifineAndCameraFOV(cam, dt, isSeatedOrFlying, currentSpeed)
+-- Один обработчик FOV: Optifine всегда приоритетнее прибавки от скорости.
+local function stepOptifineAndCameraFOV(cam, dt, currentSpeed)
 	if not cam then
 		return
 	end
 
 	local zoomingNow = isZoomKeyHeld()
 	local baseFOV = State.CustomFOV and State.FOVValue or OriginalCamera.FieldOfView
+	local desiredFOV = baseFOV
 
 	if zoomingNow then
-		WasOptifineZoomActive = true
-		local targetZoomFOV = math.clamp(State.OptifineZoomFOV or 30, 10, 60)
-		local alpha = State.FOVSmoothness and math.clamp(dt * 12, 0, 1) or 1
-		cam.FieldOfView = math.lerp(cam.FieldOfView, targetZoomFOV, alpha)
-		CurrentSmoothFOV = cam.FieldOfView
-		return
-	end
-
-	if SavedZoomMinDist ~= nil then
-		restoreLockedCameraZoomDist()
-	end
-
-	-- При сидении на паллете / быстром полете плавно завершаем выход из зума и больше не трогаем FOV
-	if isSeatedOrFlying then
-		if WasOptifineZoomActive then
-			if math.abs(cam.FieldOfView - baseFOV) > 0.05 then
-				cam.FieldOfView = math.lerp(cam.FieldOfView, baseFOV, math.clamp(dt * 10, 0, 1))
-			else
-				cam.FieldOfView = baseFOV
-				WasOptifineZoomActive = false
-			end
-			CurrentSmoothFOV = cam.FieldOfView
+		desiredFOV = math.clamp(State.OptifineZoomFOV or 30, 10, 60)
+	else
+		if SavedZoomMinDist ~= nil then
+			restoreLockedCameraZoomDist()
 		end
-		return
-	end
-
-	WasOptifineZoomActive = false
-	local desiredFOV = baseFOV
-	if State.SpeedLinesActive and State.SpeedFOVEnabled and (currentSpeed or 0) > State.SpeedThreshold then
-		desiredFOV = OriginalCamera.FieldOfView + 12
-	end
-
-	if math.abs(cam.FieldOfView - desiredFOV) > 0.05 then
-		local alpha = State.FOVSmoothness and math.clamp(dt * 10, 0, 1) or 1
-		cam.FieldOfView = math.lerp(cam.FieldOfView, desiredFOV, alpha)
-		if math.abs(cam.FieldOfView - desiredFOV) <= 0.05 then
-			cam.FieldOfView = desiredFOV
+		if State.SpeedLinesActive and State.SpeedFOVEnabled and (currentSpeed or 0) > State.SpeedThreshold then
+			desiredFOV = baseFOV + 12
 		end
-		CurrentSmoothFOV = cam.FieldOfView
 	end
+
+	local alpha = State.FOVSmoothness and math.clamp(dt * (zoomingNow and 12 or 10), 0, 1) or 1
+	cam.FieldOfView = math.lerp(cam.FieldOfView, desiredFOV, alpha)
+	if math.abs(cam.FieldOfView - desiredFOV) <= 0.05 then
+		cam.FieldOfView = desiredFOV
+	end
+	CurrentSmoothFOV = cam.FieldOfView
 end
 
 local function updateCameraAndVisuals(dt)
@@ -7634,19 +7647,14 @@ local function updateCameraAndVisuals(dt)
 
 	-- Плавный Optifine Zoom (C + MouseWheel 10..60) и безопасное возвращение FOV
 	if cam then
-		stepOptifineAndCameraFOV(cam, dt, isSeatedOrFlying, currentSpeed)
+		stepOptifineAndCameraFOV(cam, dt, currentSpeed)
 	end
 
 	-- Анимация кастомного луча и потоков ветра Wind Streams (реагирует на полет > 40 без спавна новых частей)
 	stepGrabVisuals(now)
 
-	-- При полете на паллете (Seated / скорость > 30) полностью отключаем тяжелые эффекты и Instance.new
-	if isSeatedOrFlying then
-		if SpeedLinesUI and SpeedLinesUI.ImageTransparency < 1 then
-			SpeedLinesUI.ImageTransparency = 1
-		end
-		return
-	end
+	-- HUD, Speed Lines, камера и рагдолл-блюр должны работать и при полёте.
+	-- Ниже ограничиваем только создание тяжёлых эффектов.
 
 	-- 1) Следование LowCloudBox за камерой (резервный плавный апдейт на каждый кадр)
 	if LowCloudBox and LowCloudBox.Parent and cam then
@@ -7719,14 +7727,14 @@ local function updateCameraAndVisuals(dt)
 		end
 	end
 
-	if State.StormLightningEnabled and cam and now >= NextLightningAt then
+	if not isSeatedOrFlying and State.StormLightningEnabled and cam and now >= NextLightningAt then
 		local interval = math.max(1.2, 14 - State.StormLightningRate * 1.15) + math.random() * 2.5
 		NextLightningAt = now + interval
 		spawnSkyLightningBolt(cam.CFrame.Position)
 	end
 
 	-- Неоновые 3D-круги при ходьбе (Footstep Ripples на объемном меше rbxassetid://3270017)
-	if State.FootstepRipples and now - LastFootstepAt >= 0.28 and LocalPlayer.Character then
+	if not isSeatedOrFlying and State.FootstepRipples and now - LastFootstepAt >= 0.28 and LocalPlayer.Character then
 		local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 		local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 		local isRag = CosmeticObjects.IsCharacterRagdolled and CosmeticObjects.IsCharacterRagdolled(LocalPlayer.Character, hum)
@@ -7769,7 +7777,7 @@ local function updateCameraAndVisuals(dt)
 	end
 
 	-- Радужный океан
-	if State.OceanCustom and State.OceanRainbow then
+	if not isSeatedOrFlying and State.OceanCustom and State.OceanRainbow then
 		updateOceanVisuals(Color3.fromHSV((now * 0.14) % 1, 0.78, 1))
 	end
 
@@ -7821,7 +7829,9 @@ local function updateCameraAndVisuals(dt)
 		end
 	end
 
-	stepCosmetics(now)
+	if not isSeatedOrFlying then
+		stepCosmetics(now)
+	end
 	stepCrosshair(now, dt)
 end
 
@@ -10933,6 +10943,7 @@ local function resetAllVisuals()
 	restoreRagdollBlurs()
 	State.OptifineZoomEnabled = false
 	IsOptifineZooming = false
+	restoreLockedCameraZoomDist()
 	State.SpeedLinesActive = false
 	if SpeedLinesUI then
 		SpeedLinesUI.ImageTransparency = 1
@@ -13824,10 +13835,7 @@ end)()
 		Value = false,
 		Callback = function(v)
 			State.CustomFOV = v
-			if not v and not IsOptifineZooming and Workspace.CurrentCamera and not State.FOVSmoothness then
-				CurrentSmoothFOV = OriginalCamera.FieldOfView
-				Workspace.CurrentCamera.FieldOfView = OriginalCamera.FieldOfView
-			end
+			-- FOV применит общий обработчик на следующем кадре с учётом зума и скорости.
 		end,
 	})
 
@@ -13949,7 +13957,7 @@ end)()
 		Value = false,
 		Callback = function(v)
 			State.UnlockZoom = v
-			if not v then
+			if not v and SavedZoomMinDist == nil then
 				LocalPlayer.CameraMaxZoomDistance = OriginalCamera.MaxZoom
 			end
 		end,
@@ -14165,6 +14173,7 @@ end)()
 	local CONFIG_FOLDER = "TempoConfigs"
 	local TRANSIENT_KEYS = {
 		PalletAnim = true,
+		IdleTime = true,
 	}
 
 	local function isColor3Val(v)
@@ -14385,10 +14394,10 @@ end)()
 		if not State.SpeedLinesActive and SpeedLinesUI then
 			SpeedLinesUI.ImageTransparency = 1
 		end
-		if Workspace.CurrentCamera then
-			Workspace.CurrentCamera.FieldOfView = State.CustomFOV and State.FOVValue or OriginalCamera.FieldOfView
+		-- Не перебиваем зажатый Optifine: FOV принадлежит кадровому обработчику.
+		if SavedZoomMinDist == nil then
+			LocalPlayer.CameraMaxZoomDistance = State.UnlockZoom and State.MaxZoom or OriginalCamera.MaxZoom
 		end
-		LocalPlayer.CameraMaxZoomDistance = State.UnlockZoom and State.MaxZoom or OriginalCamera.MaxZoom
 		updateCinemaBars()
 		updateScreenSpaceShaders()
 		updateHUDPosition()
@@ -14508,7 +14517,7 @@ end)()
 		end
 
 		for k, defaultVal in pairs(DefaultStateSnapshot) do
-			if decoded[k] ~= nil then
+			if decoded[k] ~= nil and not TRANSIENT_KEYS[k] then
 				State[k] = deserializeStateValue(decoded[k], defaultVal)
 			else
 				State[k] = cloneStateValue(defaultVal)
