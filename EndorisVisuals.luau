@@ -7215,11 +7215,11 @@ do
 		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		pe.Enabled = true
 		pe.Rate = 0
-		pe.Lifetime = NumberRange.new(2, 4)
-		pe.Speed = NumberRange.new(2, 5)
+		pe.Lifetime = NumberRange.new(1.5, 3)
+		pe.Speed = NumberRange.new(2, 6)
 		pe.SpreadAngle = Vector2.new(180, 180)
 		pe.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 2),
+			NumberSequenceKeypoint.new(0, 1.5),
 			NumberSequenceKeypoint.new(1, 0),
 		})
 		pe.LightEmission = 1
@@ -7285,7 +7285,8 @@ do
 			State.IdleTime = 0
 		end
 
-		local pe = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("TempoIdlePE", true)
+		local char = LocalPlayer.Character
+		local pe = char and char:FindFirstChild("TempoIdlePE", true)
 		if pe then
 			if State.IdleTime >= 5 then
 				pe.Rate = 50
