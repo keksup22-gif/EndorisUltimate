@@ -21,28 +21,43 @@ const wind = between('\tActiveGrabFX.StepWindSound = function(dt)', '\n\t-- Ин
 const heartbeat = between('\t\tlocal now = tick()\n\n\t\t-- 0A)', '\n\t\t-- 0D) Следы от шагов');
 const fov = between('local function stepOptifineAndCameraFOV(', '\nlocal function updateCameraAndVisuals(dt)');
 const idleUpdate = between('\tCosmeticObjects.ApplyIdleMagicColor = function()', '\n\tlocal function idleMagicValid(hrp)');
+// Cheap tween mocks here isolate Heartbeat/FOV/weather integration. The dedicated
+// lifecycle test below executes real production Idle code with time-stepped tweens.
 const idleMockSetup = `
-local idleEmitters = {CosmeticObjects.IdleEmitter,
- {Parent=true,Rate=0,Color=ColorSequence.new(State.IdleParticleColor)},
- {Parent=true,Rate=0,Color=ColorSequence.new(State.IdleParticleColor)}}
-CosmeticObjects.IdleEmitters=idleEmitters
-CosmeticObjects.IdleAttachment={Parent=true}
+local IdlePE = CosmeticObjects.IdleEmitter
+IdlePE.Emit=function() end
+local IdleCloud, IdleBloom, hostHRP
+local IdleBlend={Value=0}
+local idleGeometry,idleTweens,idleParts,idleFrames,idleLinks={},{},{},{},{}
+local idleActive,idleVisible=false,false
+local idleOrigin
+local idleClock,idleStepAccum=0,0
+local forceIdleRender=true
+local IDLE_RATE,IDLE_POOL_SIZE,IDLE_STEP=200,96,1/30
 local lastIdleColor
 local idleRandom={NextNumber=function(_,lo,hi) return (lo+hi)/2 end}
-local IDLE_HALF_SIZE=Vector3.new(20,10,20)
-local IDLE_LAYERS={{MaxRate=10},{MaxRate=25},{MaxRate=100}}
+local function cancelIdleTweens() table.clear(idleTweens) end
+local NumberSequence={new=function(v) return v end}
+local TweenInfo={new=function() return {} end}
+local TweenService={Create=function(_,obj,info,goals)
+ return {Play=function() for k,v in pairs(goals) do obj[k]=v end end,Cancel=function() end}
+end}
+Enum.EasingStyle={Linear='Linear'} Enum.EasingDirection={Out='Out'}
+Enum.BulkMoveMode={FireCFrameChanged='FireCFrameChanged'}
 `;
 const harness = `
 local math = setmetatable({lerp = function(a,b,t) return a + (b-a)*t end}, {__index = math})
 local Vector3 = {}
 local mt = {}
 function Vector3.new(x,y,z) return setmetatable({X=x,Y=y,Z=z}, mt) end
+Vector3.zero=Vector3.new(0,0,0)
 mt.__add = function(a,b) return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
 mt.__mul = function(a,b) return Vector3.new(a.X*b.X,a.Y*b.Y,a.Z*b.Z) end
 mt.__index = function(a,k) if k == 'Magnitude' then return math.sqrt(a.X*a.X+a.Y*a.Y+a.Z*a.Z) end end
 local CFrame = {new = function(v) return v end}
+local Workspace={BulkMoveTo=function() end}
 local ColorSequence = {new = function(v) return {Keypoints={{Value=v}}} end}
-local Enum = {HumanoidStateType={Physics='Physics',FallingDown='FallingDown',Ragdoll='Ragdoll'}}
+local Enum = {Material={Air='Air'},HumanoidStateType={Physics='Physics',FallingDown='FallingDown',Ragdoll='Ragdoll'}}
 local tick = function() return 0 end
 local State = {WindSoundEnabled=true, WindSoundVolume=0.5, IdleTime=0, IdleVFXEnabled=true, IdleParticleColor='pink'}
 local hum = {Health=100, Sit=false, MoveDirection=Vector3.new(0,0,0), CurrentState='Running'}
@@ -69,9 +84,7 @@ local function eq(a,b,label) assert(a==b, label .. ': ' .. tostring(a) .. ' ~= '
 stepHeartbeat(4.99)
 eq(CosmeticObjects.IdleEmitter.Rate,0,'before five seconds')
 stepHeartbeat(0.02)
-eq(CosmeticObjects.IdleEmitter.Rate,10,'after five seconds')
-eq(CosmeticObjects.IdleEmitters[2].Rate,25,'rune rate')
-eq(CosmeticObjects.IdleEmitters[3].Rate,100,'spark rate')
+eq(CosmeticObjects.IdleEmitter.Rate,200,'dense cloud after five seconds')
 eq(CosmeticObjects.IdleEmitter.Color.Keypoints[1].Value,'pink','idle color')
 eq(WeatherBox.Size.X,400,'weather width')
 eq(WeatherBox.Size.Y,10,'weather thickness')
@@ -130,7 +143,7 @@ console.log(...await state.loadstring(harness,'tempo-loop-regression',true)());
 
 const profiles = between('local WEATHER_PROFILES = {', '\nlocal function syncSnowHaze');
 const weather = between('local function syncWeatherEngine()', '\nTempoEffects.SyncWeatherEngine =');
-const fullHeartbeat = between('\t\tlocal now = tick()\n\n\t\t-- 0A)', '\n\tend))\nend\n\n-- Эффект приближения');
+const fullHeartbeat = between('\t\tlocal now = tick()\n\n\t\t-- 0A)', '\n\tend))\nend)()\n\n-- Эффект приближения');
 const render = between('local function updateCameraAndVisuals(dt)', '\n\ttrackConn(RunService.RenderStepped:Connect(updateCameraAndVisuals))');
 const board = between('ActiveGrabFX.StepBoardAerodynamics = function(dt, now)', '\nlocal function pushServerLineGradient');
 const configApply = between('local function applyLoadedStateToVisuals()', '\n\tlocal function sanitizeConfigName');
@@ -165,7 +178,7 @@ local NumberSequenceKeypoint={new=function(t,v) return {Time=t,Value=v} end}
 local NumberRange={new=function(a,b) return {Min=a,Max=b or a} end}
 local Vector2={new=function(x,y) return {X=x,Y=y} end}
 local CFrame={new=function(v,y,z) return y and Vector3.new(v,y,z) or v end,lookAt=function() return {} end}
-local Enum={NormalId={Bottom='Bottom',Top='Top'},HumanoidStateType={Physics='Physics',FallingDown='FallingDown',Ragdoll='Ragdoll'}}
+local Enum={Material={Air='Air'},NormalId={Bottom='Bottom',Top='Top'},HumanoidStateType={Physics='Physics',FallingDown='FallingDown',Ragdoll='Ragdoll'}}
 local now=10
 local tick=function() return now end
 local calls={weatherCreated=0,weatherCleanups=0,heavy=0,ragdoll=0,void=0,crosshair=0,season=0}
@@ -188,7 +201,7 @@ local char={}
 function char:FindFirstChild(k) if k=='HumanoidRootPart' then return hrp elseif k=='Humanoid' then return hum end end
 local cam={FieldOfView=70,CFrame={Position=Vector3.new(0,20,0)}}
 local LocalPlayer={Character=char,CameraMaxZoomDistance=400}
-local Workspace={CurrentCamera=cam,FindFirstChildOfClass=function() return nil end}
+local Workspace={CurrentCamera=cam,FindFirstChildOfClass=function() return nil end,BulkMoveTo=function() end}
 local State={WeatherEnabled=true,WeatherType='Дождь (Rain)',WeatherQuality='Balanced',WeatherWind=0,WeatherAutoColor=true,
  IdleVFXEnabled=true,IdleTime=0,IdleParticleColor=color,TimeCycleEnabled=true,TimeCycleLength=10,ClockTime=12,ActivePreset='24h Live Cycle',RainDarkness=0.2,
  AutoSeasonCycle=true,CurrentSeason='Spring',AmbientParticlesEnabled=true,LowCloudsHeight=50,HUDEnabled=true,HUDColor=color,
@@ -300,8 +313,8 @@ eq(cam.FieldOfView,30,'config does not replace held zoom FOV')
 eq(LocalPlayer.CameraMaxZoomDistance,400,'config does not replace locked camera distance')
 State.IdleParticleColor='updated-color' CosmeticObjects.ApplyIdleMagicColor()
 eq(CosmeticObjects.IdleEmitter.Color.Keypoints[1].Value,'updated-color','UI applies Idle color immediately')
-State.IdleTime=8 CosmeticObjects.IdleEmitter.Rate=50 CosmeticObjects.SetIdleAuraActive(false)
-eq(State.IdleTime,0,'Idle off resets timer immediately') eq(CosmeticObjects.IdleEmitter.Rate,0,'Idle off sets zero rate immediately')
+State.IdleTime=8 stepIdleStorm(true,0) CosmeticObjects.SetIdleAuraActive(false)
+eq(State.IdleTime,0,'Idle off resets timer immediately') stepIdleStorm(false,1/60) eq(CosmeticObjects.IdleEmitter.Rate,0,'idle fade updates rate on Heartbeat')
 local DefaultStateSnapshot={IdleTime=0,WindSoundEnabled=true}
 local decoded={IdleTime=99,WindSoundEnabled=false}
 local deserializeStateValue=function(v) return v end
@@ -313,28 +326,46 @@ return 'PASS: profile/Heartbeat integration, weather recovery and Debris, board 
 `;
 console.log(...await state.loadstring(integration, 'tempo-integration', true)());
 
-const idleController = between('\tlocal hostHRP\n\tlocal IdlePE1, IdlePE2, IdlePE3', '\n\t-- Основной цикл RunService.Heartbeat');
-if (/Instance\.new\("(?:Part|PointLight|BillboardGui)"\)/.test(idleController)) {
-  throw new Error('Idle must create only Attachment and ParticleEmitter');
+
+
+const idleController = between('\tlocal hostHRP, hostCharacter', '\n\t-- Основной цикл RunService.Heartbeat');
+if (/Instance\.new\("(?:PointLight|BillboardGui|SpecialMesh)"\)/.test(idleController)) {
+  throw new Error('Rune glyphs must be actual neon strokes, not rune sprites, lights or wedge meshes');
 }
 const lifecycle = `
-local function eq(a,b,label) assert(a==b,label .. ': '..tostring(a)..' ~= '..tostring(b)) end
-local Vector3={new=function(x,y,z) return {X=x,Y=y,Z=z,Kind='Vector3'} end}
+local function eq(a,b,label) assert(a==b,label..': '..tostring(a)..' ~= '..tostring(b)) end
+local function near(a,b,label) assert(math.abs(a-b)<0.00001,label..': '..tostring(a)..' ~= '..tostring(b)) end
+local Vector3,vecmt={},{}
+function Vector3.new(x,y,z) return setmetatable({X=x,Y=y,Z=z,Kind='Vector3'},vecmt) end
+vecmt.__add=function(a,b) return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+vecmt.__mul=function(a,b)
+ if type(b)=='number' then return Vector3.new(a.X*b,a.Y*b,a.Z*b) end
+ return Vector3.new(a.X*b.X,a.Y*b.Y,a.Z*b.Z)
+end
+vecmt.__index=function(a,k) if k=='Magnitude' then return math.sqrt(a.X*a.X+a.Y*a.Y+a.Z*a.Z) end end
+Vector3.zero=Vector3.new(0,0,0)
 local Vector2={new=function(x,y) return {X=x,Y=y} end}
+-- CFrame mocks only validate dispatch/placement; they cannot verify the renderer.
+local CFrame,cfmt={},{}
+function CFrame.new(v,y,z)
+ return setmetatable({Position=y and Vector3.new(v,y,z) or v,Angles=Vector3.zero,LookVector=Vector3.new(0,0,-1)},cfmt)
+end
+function CFrame.Angles(x,y,z) return setmetatable({Position=Vector3.zero,Angles=Vector3.new(x,y,z)},cfmt) end
+cfmt.__mul=function(a,b) return setmetatable({Position=a.Position+b.Position,Angles=a.Angles+b.Angles},cfmt) end
 local NumberRange={new=function(a,b) return {Min=a,Max=b or a} end}
 local NumberSequenceKeypoint={new=function(t,v) return {Time=t,Value=v} end}
-local NumberSequence={new=function(v) return {Kind='NumberSequence',Keypoints=v} end}
+local NumberSequence={new=function(v) return {Kind='NumberSequence',Keypoints=type(v)=='table' and v or {{Value=v}}} end}
 local ColorSequence={new=function(v) return {Keypoints={{Value=v}}} end}
-local Enum={ParticleEmitterShape={Box='Box'},ParticleEmitterShapeStyle={Volume='Volume'}}
+local Enum={ParticleEmitterShape={Box='Box'},ParticleEmitterShapeStyle={Volume='Volume'},
+ EasingStyle={Linear='Linear'},EasingDirection={Out='Out'},Material={Neon='Neon',Air='Air'},
+ BulkMoveMode={FireCFrameChanged='FireCFrameChanged'},HumanoidStateType={Physics='Physics',FallingDown='FallingDown',Ragdoll='Ragdoll'}}
 local Random={new=function()
  local n=0
  return {NextNumber=function(_,lo,hi) n=(n+0.137)%1 return lo+(hi-lo)*n end}
 end}
-local instances={}
-local methods={}
+local instances,methods={},{}
 local Instance={}
 function Instance.new(class)
- assert(class=='Attachment' or class=='ParticleEmitter','unexpected Idle instance: '..class)
  local props={ClassName=class}
  local obj=setmetatable({}, {
   __index=function(_,k) return methods[k] or props[k] end,
@@ -349,76 +380,164 @@ end
 function methods:FindFirstChild(name)
  for _,o in ipairs(instances) do if o.Parent==self and o.Name==name then return o end end
 end
+function methods:GetChildren()
+ local children={}
+ for _,o in ipairs(instances) do if o.Parent==self then table.insert(children,o) end end
+ return children
+end
+function methods:GetDescendants()
+ local descendants={}
+ for _,o in ipairs(instances) do
+  local p=o.Parent
+  while p do if p==self then table.insert(descendants,o) break end p=p.Parent end
+ end
+ return descendants
+end
 function methods:Destroy()
- for _,o in ipairs(instances) do if o.Parent==self then o:Destroy() end end
+ for _,o in ipairs(self:GetChildren()) do o:Destroy() end
  self.Parent=nil self.Destroyed=true
+end
+function methods:Emit(n) self.BurstCount=(self.BurstCount or 0)+n end
+local clock=0
+local tweens,debris={},{}
+local TweenInfo={new=function(time,style,direction) return {Time=time,Style=style,Direction=direction} end}
+local TweenService={Create=function(_,obj,info,goals)
+ assert(info.Time==0.8 or (info.Time>=8 and info.Time<=30),'bounded slow rune fade')
+ local tween={Object=obj,Info=info,Goals=goals}
+ function tween:Play()
+  self.Started=clock self.Start={}
+  for k in pairs(self.Goals) do self.Start[k]=self.Object[k] end
+ end
+ function tween:Cancel() self.Cancelled=true end
+ table.insert(tweens,tween)
+ return tween
+end}
+local Debris={AddItem=function(_,obj,time)
+ eq(obj.ClassName,'Part','Debris applies to every VFX Part') eq(time,300,'bounded VFX lifetime')
+ table.insert(debris,{Object=obj,Expires=clock+time})
+end}
+local function advance(dt)
+ clock+=dt
+ for _,t in ipairs(tweens) do
+  if t.Started and not t.Cancelled then
+   local alpha=math.clamp((clock-t.Started)/t.Info.Time,0,1)
+   for k,v in pairs(t.Goals) do t.Object[k]=t.Start[k]+(v-t.Start[k])*alpha end
+  end
+ end
+ for _,d in ipairs(debris) do if clock>=d.Expires and not d.Object.Destroyed then d.Object:Destroy() end end
 end
 local safeDestroy=function(o) if o then o:Destroy() end end
 local trackInst=function(o) return o end
-local function signal()
- return {Connect=function(self,callback) self.callback=callback return {Disconnect=function() end} end}
-end
+local function signal() return {Connect=function(self,callback) self.callback=callback return {} end} end
 local trackConn=function(c) return c end
 local task={spawn=function(fn,...) fn(...) end}
+local hum={Health=100,Sit=false,MoveDirection=Vector3.zero,FloorMaterial='Ground',State='Running'}
+function hum:GetState() return self.State end
 local function character()
- local char={}
- local hrp={Parent=char,FindFirstChild=methods.FindFirstChild}
- function char:FindFirstChild(k) if k=='HumanoidRootPart' then return hrp end end
+ local char={GetDescendants=methods.GetDescendants}
+ local hrp={Parent=char,Position=Vector3.new(3,7,11),CFrame=CFrame.new(Vector3.zero),
+  FindFirstChild=methods.FindFirstChild,AssemblyLinearVelocity=Vector3.zero}
+ function char:FindFirstChild(k) if k=='HumanoidRootPart' then return hrp elseif k=='Humanoid' then return hum end end
  function char:WaitForChild() return hrp end
  return char,hrp
 end
-local State={IdleVFXEnabled=true,IdleParticleColor='pink',IdleTime=0}
+local bulkCalls=0
+local Workspace={GetChildren=methods.GetChildren}
+function Workspace:BulkMoveTo(parts,frames,mode)
+ eq(mode,'FireCFrameChanged','bulk mode') eq(#parts,#frames,'equal bulk arrays')
+ for i,p in ipairs(parts) do assert(not p.Destroyed,'cannot move destroyed stroke') p.CFrame=frames[i] end
+ bulkCalls+=1
+end
+local Lighting={}
+local State={IdleVFXEnabled=true,IdleParticleColor='gold',IdleTime=0,IdleRuneFadeTime=12}
 local CosmeticObjects={}
 local LocalPlayer={CharacterAdded=signal(),CharacterRemoving=signal()}
 ${idleController}
+local tick=function() return clock end
+local ActiveGrabFX={}
+local WeatherBox,WeatherEmitter
+local function heartbeat(dt)
+${heartbeat}
+end
 local char,hrp=character()
+local oldRune=Instance.new('BillboardGui') oldRune.Name='TempoIdleRuneBillboard' oldRune.Parent=hrp
+local nametag=Instance.new('BillboardGui') nametag.Name='_Tempo_Nametag' nametag.Parent=hrp
 LocalPlayer.Character=char LocalPlayer.CharacterAdded.callback(char)
-eq(#idleEmitters,3,'three Idle layers') eq(CosmeticObjects.IdleAttachment.Name,'TempoIdleAtt','attachment name')
-eq(CosmeticObjects.IdleAttachment.Parent,hrp,'attachment belongs to root')
-local expectedRates={10,25,100}
-local expectedSizes={5,2.5,1}
-local lifetimes={{3,5},{2,4},{1,2}}
-local speeds={{1,2},{2,5},{4,8}}
-local textures={'rbxassetid://127817121','rbxassetid://234376725','rbxasset://textures/particles/sparkles_main.dds'}
-for i,pe in ipairs(idleEmitters) do
- eq(pe.Parent,CosmeticObjects.IdleAttachment,'emitter parent') eq(pe.Shape,'Box','shape') eq(pe.ShapeStyle,'Volume','shape style')
- eq(pe.Rate,0,'starts inactive') eq(pe.Texture,textures[i],'texture') eq(pe.LightEmission,1,'emissive layer')
- eq(pe.LockedToPart,false,'released particles do not teleport') eq(pe.Size.Keypoints[1].Value,expectedSizes[i],'particle start size')
- eq(pe.Size.Keypoints[2].Value,0,'particles shrink to zero')
- eq(pe.Lifetime.Min,lifetimes[i][1],'lifetime min') eq(pe.Lifetime.Max,lifetimes[i][2],'lifetime max')
- eq(pe.Speed.Min,speeds[i][1],'speed min') eq(pe.Speed.Max,speeds[i][2],'speed max')
+eq(oldRune.Destroyed,true,'legacy rune billboard removed') eq(nametag.Destroyed,nil,'nametag not removed')
+eq(#IDLE_GLYPHS,12,'twelve different stroke glyphs') eq(#idleGeometry,96,'ninety-six runes')
+eq(#idleParts,320,'bounded reusable stroke pool') eq(#debris,321,'every stroke and cloud gets Debris')
+eq(#idleLinks,18,'thin constellation links') eq(IdlePE.Rate,0,'starts inactive')
+eq(IdleCloud.Size.X,52,'large cloud') eq(IdleCloud.Transparency,1,'invisible emission volume')
+eq(IdlePE.ShapeStyle,'Volume','real volumetric particles') eq(IdleBloom.Intensity,0,'no idle glow before activation')
+local xplus,xminus,zplus,zminus,top=false,false,false,false,false
+for _,node in ipairs(idleGeometry) do
+ xplus=xplus or node.Offset.X>0 xminus=xminus or node.Offset.X<0
+ zplus=zplus or node.Offset.Z>0 zminus=zminus or node.Offset.Z<0 top=top or node.Offset.Y>10
+ assert(node.Offset.Y>=-1.2,'runes not buried under the floor')
+ for _,stroke in ipairs(node.Strokes) do
+  eq(stroke.Part.Material,'Neon','stroke material') eq(stroke.Part.Anchored,true,'anchored stroke')
+  eq(stroke.Part.CanCollide,false,'no collisions') eq(stroke.Part.CanQuery,false,'no raycast interception')
+  eq(stroke.Part.Transparency,1,'hidden until afk')
+  assert(stroke.Part.Size.Y>stroke.Part.Size.X,'long thin rune strokes, not filled wedges')
+ end
 end
-local firstAtt=CosmeticObjects.IdleAttachment
-createIdleMagic(char) eq(CosmeticObjects.IdleAttachment,firstAtt,'creation is idempotent')
-local visited={}
-for n=1,120 do
- stepIdleStorm(true)
- local p=firstAtt.Position
- assert(math.abs(p.X)<=20 and math.abs(p.Y)<=10 and math.abs(p.Z)<=20,'spawn position inside 40x20x40 volume')
- visited[math.floor(p.X)]=true
+assert(xplus and xminus and zplus and zminus and top,'surrounds player and fills overhead')
+local firstFolder=IdleFolder createIdleMagic(char) eq(IdleFolder,firstFolder,'creation idempotent')
+heartbeat(4.99) eq(idleActive,false,'not active before five seconds')
+heartbeat(0.02) eq(idleActive,true,'activates after five seconds') eq(#tweens,1,'one shared fade-in tween')
+advance(0.8) heartbeat(1/30) eq(IdlePE.Rate,200,'full spark density')
+for _,node in ipairs(idleGeometry) do
+ for _,stroke in ipairs(node.Strokes) do assert(stroke.Part.Transparency<0.2,'visible outline runes') end
 end
-local positions=0 for _ in pairs(visited) do positions+=1 end assert(positions>10,'spawn position actually varies')
-for i,pe in ipairs(idleEmitters) do eq(pe.Rate,expectedRates[i],'per-layer active rate') end
-State.IdleParticleColor='cyan' stepIdleStorm(true)
-for _,pe in ipairs(idleEmitters) do eq(pe.Color.Keypoints[1].Value,'cyan','all layers recolored') end
-State.IdleTime=9 CosmeticObjects.SetIdleAuraActive(false) eq(State.IdleTime,0,'immediate idle timer reset')
-for _,pe in ipairs(idleEmitters) do eq(pe.Rate,0,'all layers stop without Destroy') eq(pe.Destroyed,nil,'particles allowed to expire') end
-local old1,old2,old3=IdlePE1,IdlePE2,IdlePE3
-old2:Destroy() eq(idleMagicValid(hrp),false,'missing layer invalidates storm')
-createIdleMagic(char) eq(#idleEmitters,3,'missing layer rebuilt') eq(firstAtt.Destroyed,true,'old attachment cleaned')
-eq(old1.Destroyed,true,'old circles cleaned') eq(old3.Destroyed,true,'old sparks cleaned')
-local att=CosmeticObjects.IdleAttachment
-LocalPlayer.CharacterRemoving.callback(char)
-eq(att.Destroyed,true,'despawn cleans attachment') eq(#idleEmitters,0,'despawn clears layer references')
-eq(IdlePE1,nil,'local circle ref cleared') eq(IdlePE2,nil,'local rune ref cleared') eq(IdlePE3,nil,'local spark ref cleared')
-local nextChar,nextRoot=character() LocalPlayer.Character=nextChar LocalPlayer.CharacterAdded.callback(nextChar)
-eq(CosmeticObjects.IdleAttachment.Parent,nextRoot,'respawn attaches to new root') eq(#idleEmitters,3,'respawn creates exactly three layers')
-clearIdleMagic() State.IdleVFXEnabled=false createIdleMagic(nextChar) eq(#idleEmitters,0,'disabled effect not recreated')
--- Simulate cleanup while a CharacterAdded task is waiting for its root.
+assert(IdleBloom.Intensity>0,'scoped glow activates') eq(IdlePE.BurstCount,150,'initial spark burst')
+local created=#instances local angle=idleGeometry[1].Angles.Y local callsBefore=bulkCalls
+for i=1,120 do heartbeat(1/60) end
+eq(#instances,created,'no allocations during steady-state animation') eq(#tweens,1,'no per-frame tween creation')
+assert(bulkCalls-callsBefore<=61,'geometry updates at most thirty times per second')
+assert(idleGeometry[1].Angles.Y~=angle,'runes rotate slowly')
+local origin=idleOrigin hrp.Position=Vector3.new(50,7,60) hum.MoveDirection=Vector3.new(1,0,0)
+heartbeat(1/30) eq(idleActive,false,'moving cancels afk') eq(#tweens,2,'one shared fade-out tween')
+eq(tweens[2].Info.Time,12,'twelve-second fade by default') eq(idleOrigin,origin,'cloud stays behind when player leaves')
+advance(6) heartbeat(1/30) near(IdlePE.Rate,100,'half-density at six seconds')
+for _,node in ipairs(idleGeometry) do
+ for _,stroke in ipairs(node.Strokes) do near(stroke.Part.Transparency,1-0.5*node.Brightness,'half-opacity at six seconds') end
+end
+State.IdleParticleColor='cyan' CosmeticObjects.ApplyIdleMagicColor()
+eq(IdlePE.Color.Keypoints[1].Value,'cyan','immediate particle recolor')
+for _,part in ipairs(idleParts) do eq(part.Color,'cyan','immediate stroke recolor') end
+for _,beam in ipairs(idleLinks) do eq(beam.Color.Keypoints[1].Value,'cyan','immediate link recolor') end
+-- Reactivate during fade and ensure old fade cannot hide the new cloud.
+hum.MoveDirection=Vector3.zero State.IdleTime=5 heartbeat(1/30)
+eq(tweens[2].Cancelled,true,'reactivation cancels old fade') eq(idleOrigin,hrp.Position,'new activation uses new location')
+advance(12) heartbeat(1/30) eq(IdlePE.Rate,200,'cancelled fade cannot stop reactivated aura')
+hum.State='Physics' heartbeat(1/30) eq(State.IdleTime,0,'ragdoll resets timer')
+eq(tweens[#tweens].Info.Time,12,'ragdoll uses slow fade')
+advance(12) heartbeat(1/30) eq(IdlePE.Rate,0,'all emission ends after fade')
+for _,part in ipairs(idleParts) do eq(part.Transparency,1,'all strokes hidden on final fade frame') end
+for _,beam in ipairs(idleLinks) do eq(beam.Enabled,false,'links hidden after fade') end
+eq(IdleBloom.Intensity,0,'aura glow fades away')
+hum.State='Running' hum.FloorMaterial='Air' State.IdleTime=9 heartbeat(1/30)
+eq(State.IdleTime,0,'falling or jumping is not standing afk') hum.FloorMaterial='Ground'
+-- Configurable long fade remains bounded and does not create per-stroke tweens.
+State.IdleRuneFadeTime=25 State.IdleTime=5 heartbeat(1/30) advance(0.8) heartbeat(1/30)
+CosmeticObjects.SetIdleAuraActive(false) eq(tweens[#tweens].Info.Time,25,'configurable twenty-five second fade')
+advance(25) stepIdleStorm(false,1/30)
+local removed=idleParts[3] removed:Destroy() eq(idleMagicValid(hrp),false,'missing stroke invalidates effect')
+State.IdleTime=9 createIdleMagic(char) eq(idleMagicValid(hrp),true,'missing stroke restored')
+eq(firstFolder.Destroyed,true,'old rune pool cleaned') eq(State.IdleTime,9,'repair preserves timer')
+advance(301) eq(idleMagicValid(hrp),false,'Debris expiry detected') createIdleMagic(char)
+eq(idleMagicValid(hrp),true,'Debris-expired pool recoverable')
+local bloom=IdleBloom local folder=IdleFolder
+hrp.Parent=nil LocalPlayer.CharacterRemoving.callback(char)
+eq(folder.Destroyed,true,'despawn cleans folder even after root detaches') eq(bloom.Destroyed,true,'despawn cleans scoped bloom')
+eq(#idleParts,0,'stroke references cleared') eq(#idleLinks,0,'beam references cleared')
+local nextChar=character() LocalPlayer.Character=nextChar LocalPlayer.CharacterAdded.callback(nextChar)
+eq(#idleGeometry,96,'new character gets one pool') clearIdleMagic()
+State.IdleVFXEnabled=false createIdleMagic(nextChar) eq(#idleGeometry,0,'disabled effect not recreated')
 State.IdleVFXEnabled=true
-local waiting={FindFirstChild=function() return nil end,WaitForChild=function() clearIdleMagic() return nextRoot end}
-LocalPlayer.Character=waiting createIdleMagic(waiting) eq(#idleEmitters,0,'cleanup cancels pending creation')
-return 'PASS: three-layer Idle creation, settings, volume sampling, rates/color, recovery, respawn, pending-task cleanup'
+local waiting={FindFirstChild=function() return nil end,WaitForChild=function() clearIdleMagic() return hrp end}
+LocalPlayer.Character=waiting createIdleMagic(waiting) eq(#idleGeometry,0,'cleanup cancels pending creation')
+return 'PASS: 96 stroke runes, geometry coverage, five-second AFK, slow fades/reversal, color, batching, Debris, respawn and cleanup'
 `;
-console.log(...await state.loadstring(lifecycle, 'tempo-idle-lifecycle', true)());
+console.log(...await state.loadstring(lifecycle, 'tempo-rune-lifecycle', true)());
 state.destroy();
