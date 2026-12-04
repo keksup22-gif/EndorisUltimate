@@ -509,7 +509,7 @@ eq(oldRune.Destroyed,true,'legacy rune billboard removed') eq(nametag.Destroyed,
 eq(#IDLE_GLYPHS,12,'twelve different stroke glyphs') eq(#idleGeometry,96,'ninety-six runes')
 eq(#idleParts,485,'461 rune rods plus 24 constellation nodes') eq(#debris,486,'every rod, constellation node and cloud gets Debris')
 eq(#idleLinks,48,'twelve rune links and thirty-six overhead constellation edges') eq(IdlePE.Rate,0,'starts inactive')
-eq(IdleCloud.Size.X,60,'larger atmospheric volume') eq(IdleCloud.Transparency,1,'invisible emission volume')
+eq(IdleCloud.Size.X,84,'more spacious atmospheric volume') eq(IdleCloud.Transparency,1,'invisible emission volume')
 eq(IdlePE.ShapeStyle,'Volume','real volumetric particles') eq(IdleBloom.Intensity,0,'no idle glow before activation')
 eq(#idleLinkNodes,48,'every link tracks both rune endpoints') eq(#idleLinkProfiles,33,'small reusable gradient cache')
 local profileCache=idleLinkProfiles[33]
@@ -525,9 +525,9 @@ eq(IdleGlints.Transparency.Keypoints[4].Value,1,'stars end invisible')
 local canopySet,degrees,neighbors={},{},{}
 for i,node in ipairs(idleCanopy) do
  canopySet[node]=i degrees[i]=0 neighbors[i]={}
- assert(node.Offset.Y>=13 and node.Offset.Y<=24,'constellation stays overhead, not across the player')
+ assert(node.Offset.Y>=15.4 and node.Offset.Y<=17.6,'level overhead constellation with restrained height variation')
  local radius=math.sqrt(node.Offset.X^2+node.Offset.Z^2)
- assert(radius>=14 and radius<=28,'canopy retains comfortable clearance')
+ assert(radius>=26 and radius<=40,'canopy moved away from the player')
  local part=node.Strokes[1].Part
  eq(part.Shape,'Ball','luminous 3D constellation point') eq(part.CanQuery,false,'canopy cannot intercept raycasts')
  eq(part.Transparency,1,'canopy hidden until AFK')
@@ -564,12 +564,12 @@ local xplus,xminus,zplus,zminus,top=false,false,false,false,false
 for i,node in ipairs(idleGeometry) do
  xplus=xplus or node.Offset.X>0 xminus=xminus or node.Offset.X<0
  zplus=zplus or node.Offset.Z>0 zminus=zminus or node.Offset.Z<0 top=top or node.Offset.Y>10
- assert(node.Offset.Y>=-0.8,'runes not buried under the floor')
+ assert(node.Offset.Y>=3 and node.Offset.Y<=12,'restrained rune heights without extreme high/low sides')
  local radial=math.sqrt(node.Offset.X*node.Offset.X+node.Offset.Z*node.Offset.Z)
- assert(radial>=11.999 and radial<=28.001,'comfortable twelve-to-twenty-eight stud clearance')
+ assert(radial>=21.999 and radial<=40.001,'comfortable twenty-two-to-forty stud clearance')
  assert(node.RevealDelay>=0 and node.RevealDelay<0.4,'bounded layered appearance delay')
  local band=i<=12 and 1 or (i<=48 and 2 or 3) bands[band]+=1
- local minRadius=({12,17,22})[band] local maxRadius=({16,22,28})[band]
+ local minRadius=({22,28,35})[band] local maxRadius=({26,33,40})[band]
  assert(radial>=minRadius and radial<=maxRadius,'size tiers occupy intentional depth layers')
  local minBrightness=({0.92,0.82,0.7})[band] local maxBrightness=i==1 and 1 or ({1,0.94,0.84})[band]
  assert(node.Brightness>=minBrightness and node.Brightness<=maxBrightness,'hierarchical brightness, not uniformly bright clutter')
@@ -583,6 +583,28 @@ for i,node in ipairs(idleGeometry) do
  end
 end
 assert(xplus and xminus and zplus and zminus and top,'surrounds player and fills overhead')
+local function checkBalancedPair(a,b,rendered)
+ local p,q=rendered and a.RenderPosition or a.Offset,rendered and b.RenderPosition or b.Offset
+ local centre=rendered and idleOrigin or Vector3.zero
+ near(p.X+q.X,centre.X*2,'opposite pair balances horizontal X centre')
+ near(p.Z+q.Z,centre.Z*2,'opposite pair balances horizontal Z centre')
+ near(p.Y,q.Y,'opposite sides have matching height')
+ near(a.MotionPhase,b.MotionPhase,'opposite sides share a motion phase')
+ near(a.RevealDelay,b.RevealDelay,'opposite sides appear together')
+end
+local function checkBalancedField(rendered)
+ for i=1,96,2 do checkBalancedPair(idleGeometry[i],idleGeometry[i+1],rendered) end
+ for ring=0,1 do
+  for i=1,6 do checkBalancedPair(idleCanopy[ring*12+i],idleCanopy[ring*12+i+6],rendered) end
+ end
+ if rendered then
+  for i,node in ipairs(idleRenderNodes) do
+   local delta=node.RenderPosition-idleOrigin
+   assert(math.sqrt(delta.X^2+delta.Z^2)>(i<=96 and 21 or 25),'drift and breathing preserve distant clearance')
+  end
+ end
+end
+checkBalancedField(false)
 eq(bands[1],12,'twelve foreground accents') eq(bands[2],36,'thirty-six middle signs') eq(bands[3],48,'forty-eight quiet background signs')
 local firstFolder=IdleFolder createIdleMagic(char) eq(IdleFolder,firstFolder,'creation idempotent')
 heartbeat(4.99) eq(idleActive,false,'not active before five seconds')
@@ -593,6 +615,8 @@ assert(revealing>0 and revealing<96,'runes reveal in layers instead of all at on
 advance(1.8) heartbeat(1/30) eq(IdlePE.Rate,200,'full spark density')
 eq(IdleGlints.Rate,24,'sparse large glints at full appearance')
 for _,node in ipairs(idleCanopy) do near(node.RenderAlpha,1,'constellation reveals with rune field') end
+checkBalancedField(true)
+for sample=1,6 do heartbeat(10) checkBalancedField(true) end
 for _,node in ipairs(idleGeometry) do
  for _,stroke in ipairs(node.Strokes) do
   local opacity=1-stroke.Part.Transparency
@@ -613,6 +637,7 @@ eq(#instances,created,'no Instance allocations during steady-state animation')
 eq(sequenceCount,sequencesBefore,'no NumberSequence allocations during steady-state animation') eq(#tweens,1,'no per-frame tween creation')
 eq(bulkCalls-callsBefore,120,'one smooth bulk pose per frame at sixty FPS')
 assert(idleGeometry[1].Angles.Y~=angle,'runes rotate slowly')
+checkBalancedField(true)
 -- Motion is analytic rather than frame-count dependent; cadence retains fractional time.
 local baseClock=idleClock local baseOrigin=idleOrigin
 idleStepAccum=0 local startCalls=bulkCalls
@@ -755,12 +780,12 @@ eq(#idleGeometry,96,'new character gets one pool') clearIdleMagic()
 -- Accent placement follows horizontal character orientation, never pitch or a degenerate heading.
 local tiltedChar,tiltedRoot=character() tiltedRoot.CFrame.LookVector=Vector3.new(0,1,0)
 LocalPlayer.Character=tiltedChar createIdleMagic(tiltedChar)
-near(idleGeometry[1].Offset.X,4,'vertical look uses stable horizontal fallback')
-near(idleGeometry[1].Offset.Z,-14,'vertical look keeps accent forward') clearIdleMagic()
+near(idleGeometry[1].Offset.X,5,'vertical look uses stable horizontal fallback')
+near(idleGeometry[1].Offset.Z,-22,'vertical look keeps accent forward') checkBalancedField(false) clearIdleMagic()
 local rotatedChar,rotatedRoot=character() rotatedRoot.CFrame.LookVector=Vector3.new(1,0,0)
 LocalPlayer.Character=rotatedChar createIdleMagic(rotatedChar)
-near(idleGeometry[1].Offset.X,14,'accent follows rotated horizontal heading')
-near(idleGeometry[1].Offset.Z,4,'side offset rotates with heading') clearIdleMagic()
+near(idleGeometry[1].Offset.X,22,'accent follows rotated horizontal heading')
+near(idleGeometry[1].Offset.Z,5,'side offset rotates with heading') checkBalancedField(false) clearIdleMagic()
 State.IdleVFXEnabled=false createIdleMagic(nextChar) eq(#idleGeometry,0,'disabled effect not recreated')
 State.IdleVFXEnabled=true
 local waiting={FindFirstChild=function() return nil end,WaitForChild=function() clearIdleMagic() return hrp end}

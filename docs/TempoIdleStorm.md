@@ -11,14 +11,15 @@
 
 ## Композиция и анимация
 
-- Три пояса расположены на радиусах **12–16, 17–22 и 22–28 стадов** от центра поля. Крупная H-руна отодвинута на 14 стадов вперёд и на 4 в сторону относительно горизонтального направления персонажа; она не стоит прямо на центральной оси.
+- Три пояса расположены на радиусах **22–26, 28–33 и 35–40 стадов** от центра поля. Крупная H-руна отодвинута на 22 стада вперёд и на 5 в сторону относительно горизонтального направления персонажа; она не стоит прямо на центральной оси.
 - Размер и яркость связаны с глубиной: **12 крупных передних акцентов, 36 средних знаков и 48 более тихих дальних**. Главный знак имеет яркость 1, остальные крупные — 0,92–1, средние — 0,82–0,94, дальние — 0,70–0,84. Главный знак увеличен до масштаба 4,6, остальные крупные — до 2–3,2; штрихи усилены без добавления новых рёбер. Цвет остаётся единым для шейдерного пресета.
+- Высоты центров рун ограничены диапазоном 3–12 стадов над центром поля. Руны расставлены противоположными парами с одинаковой высотой, радиусом, фазой движения и задержкой появления: нет случайного наклона всей композиции на одну сторону. Горизонтальный дрейф пар зеркальный. Крупный акцент и противоположный ему знак находятся на высоте 5 стадов.
 - Появление занимает **2,4 секунды**: общий Sine InOut и индивидуальные smoothstep-задержки дают мягкую волну от ближнего пояса к дальнему. Резкого выброса искр при включении больше нет.
 - Вместо постоянного вращения — ограниченное покачивание, медленный дрейф, радиальное «дыхание» на 1,2% и едва заметное изменение яркости. Крупные акценты двигаются сдержаннее фоновых знаков. Фазы рассчитываются по времени, а не числу кадров.
 - Защитная зона камеры учитывает размер знака: для мелких растворение происходит примерно на 4–8 стадах, для главного — на 7,2–11,2. Ближе внутренней границы знак невидим. Это локальное затухание геометрии, а не отключение всей ауры.
-- 12 тонких связей соединяют ближайшие руны. Над ними построено отдельное созвездие: 24 светящиеся 3D-точки и 36 прямых рёбер. Два неровных пояса находятся на высоте 13–24 стада над центром поля и радиусах 14–28. Сеть связная, каждую точку соединяют три линии; случайных диагоналей через центр поля нет. У связей прозрачные концы; верхняя сеть заметнее связей между рунами. Связь гаснет, если любой конец скрыт камерой или ещё не появился. 33 готовых градиента переиспользуются: в покадровом цикле не создаются NumberSequence. Композиция и связи сохраняются до пересоздания пула, чтобы при повторном появлении ничего не перемешивалось.
+- 12 тонких связей соединяют ближайшие руны. Над ними построено отдельное созвездие: 24 светящиеся 3D-точки и 36 прямых рёбер. Два сбалансированных пояса находятся на высотах 16 и 17 стадов над центром поля с мягкой волной ±0,6 стада. Радиусы — 26–29 и 37–40 стадов. Противоположные точки имеют одинаковую высоту и согласованное движение. Сеть связная, каждую точку соединяют три линии; случайных диагоналей через центр поля нет. У связей прозрачные концы; верхняя сеть заметнее связей между рунами. Связь гаснет, если любой конец скрыт камерой или ещё не появился. 33 готовых градиента переиспользуются: в покадровом цикле не создаются NumberSequence. Композиция и связи сохраняются до пересоздания пула, чтобы при повторном появлении ничего не перемешивалось.
 - При близком повторном простое центр мягко догоняет новую позицию. При смещении более шести стадов видимое старое поле сначала растворяется за 1,6 секунды, затем новое появляется на новом месте. Движение отменяет ожидающее появление.
-- Отдельный Bloom настроен на интенсивность 0,48, размер 40 и порог 1,1. Два объёмных эмиттера делят контейнер 60×26×60: 200 мелких искр/сек и 24 более крупных звёздных блика/сек при полной видимости. Все частицы плавно загораются и гаснут, мелкие слегка поднимаются. Используется встроенная текстура sparkles, а не картинки рун. Новые Instance и Tween в покадровом цикле не создаются.
+- Отдельный Bloom настроен на интенсивность 0,48, размер 40 и порог 1,1. Два объёмных эмиттера делят контейнер 84×26×84; при прежней частоте появления локальная плотность искр около игрока ниже. Эмиттеры создают 200 мелких искр/сек и 24 более крупных звёздных блика/сек при полной видимости. Все частицы плавно загораются и гаснут, мелкие слегка поднимаются. Используется встроенная текстура sparkles, а не картинки рун. Новые Instance и Tween в покадровом цикле не создаются.
 
 ## Цвет и слишком светлые шейдеры
 
@@ -200,31 +201,45 @@ TempoEffects.SyncIdleRuneStyle = CosmeticObjects.ApplyIdleMagicColor
 
 local function layoutIdleGeometry()
 	local phase = idleRandom:NextNumber(0, math.pi * 2)
-	local goldenAngle = math.pi * (3 - math.sqrt(5))
 	for i, node in ipairs(idleGeometry) do
-		-- Небольшой передний ансамбль, средний слой и более тихая дальняя россыпь.
 		local band = i <= 12 and 0 or (i <= 48 and 1 or 2)
-		local radius = idleRandom:NextNumber(12 + band * 5, 16 + band * 6)
-		local angle = i * goldenAngle + phase
-		-- Большая часть знаков над землёй, а не в невидимой нижней полусфере.
-		local height = -0.8 + (((i * 37) % IDLE_POOL_SIZE) + 0.5) / IDLE_POOL_SIZE * 16
-		node.Offset = Vector3.new(math.sin(angle) * radius, height, math.cos(angle) * radius)
-		-- Плоскость знака обращена к центру облака, но остаётся настоящей 3D-геометрией.
-		node.BaseAngles = Vector3.new(idleRandom:NextNumber(-0.16, 0.16), angle,
-			idleRandom:NextNumber(-0.2, 0.2))
+		local startIndex = band == 0 and 1 or (band == 1 and 13 or 49)
+		local pairCount = band == 0 and 6 or (band == 1 and 18 or 24)
+		local pairIndex = math.floor((i - startIndex) / 2)
+		local paired = (i - startIndex) % 2 == 1
+		local angle = pairIndex * math.pi / pairCount + phase + band * 0.31
+		if paired then
+			-- Противоположные стороны имеют одинаковые высоту, радиус и фазу движения.
+			local partner = idleGeometry[i - 1]
+			node.Offset = Vector3.new(-partner.Offset.X, partner.Offset.Y, -partner.Offset.Z)
+			node.MotionPhase, node.RevealDelay = partner.MotionPhase, partner.RevealDelay
+			angle = partner.BaseAngles.Y + math.pi
+		else
+			local minRadius = band == 0 and 22 or (band == 1 and 28 or 35)
+			local maxRadius = band == 0 and 26 or (band == 1 and 33 or 40)
+			local radius = idleRandom:NextNumber(minRadius, maxRadius)
+			angle += idleRandom:NextNumber(-0.035, 0.035)
+			local height = 3 + (((pairIndex * 5) % pairCount) + 0.5) / pairCount * 9
+			node.Offset = Vector3.new(math.sin(angle) * radius, height, math.cos(angle) * radius)
+			node.RevealDelay = band * 0.14 + idleRandom:NextNumber(0, 0.1)
+		end
+		node.MotionSign = paired and -1 or 1
+		node.BaseAngles = Vector3.new(idleRandom:NextNumber(-0.12, 0.12), angle,
+			idleRandom:NextNumber(-0.14, 0.14))
 		node.Angles = node.BaseAngles
-		node.RevealDelay = band * 0.14 + idleRandom:NextNumber(0, 0.1)
 	end
 	if idleGeometry[1] and hostHRP then
-		-- Асимметричный акцент: крупный знак не занимает центр взгляда.
 		local look = hostHRP.CFrame.LookVector
 		local flat = Vector3.new(look.X, 0, look.Z)
 		local forward = flat.Magnitude > 0.001 and flat * (1 / flat.Magnitude) or Vector3.new(0, 0, -1)
 		local right = Vector3.new(-forward.Z, 0, forward.X)
-		idleGeometry[1].Offset = forward * 14 + right * 4 + Vector3.new(0, 3, 0)
-		idleGeometry[1].BaseAngles = Vector3.new(0, math.atan2(forward.X, forward.Z), 0.06)
-		idleGeometry[1].Angles = idleGeometry[1].BaseAngles
-		idleGeometry[1].RevealDelay = 0
+		local hero, partner = idleGeometry[1], idleGeometry[2]
+		hero.Offset = forward * 22 + right * 5 + Vector3.new(0, 5, 0)
+		hero.BaseAngles = Vector3.new(0, math.atan2(forward.X, forward.Z), 0.06)
+		hero.Angles, hero.RevealDelay = hero.BaseAngles, 0
+		partner.Offset = Vector3.new(-hero.Offset.X, hero.Offset.Y, -hero.Offset.Z)
+		partner.BaseAngles = Vector3.new(0, hero.BaseAngles.Y + math.pi, -0.06)
+		partner.Angles, partner.RevealDelay = partner.BaseAngles, 0
 	end
 end
 
@@ -317,9 +332,9 @@ local function stepIdleStorm(active, dt)
 		local wave = math.clamp((alpha - node.RevealDelay) / (1 - node.RevealDelay), 0, 1)
 		local visibility = wave * wave * (3 - 2 * wave)
 		local breath = math.sin(idleClock * 0.24 + phase)
-		local drift = Vector3.new(math.sin(idleClock * 0.16 + phase) * 0.3 * node.MotionWeight,
+		local drift = Vector3.new(math.sin(idleClock * 0.16 + phase) * 0.3 * node.MotionWeight * node.MotionSign,
 			math.sin(idleClock * 0.3 + phase) * 0.55 * node.MotionWeight - (1 - visibility) * 0.7,
-			math.cos(idleClock * 0.13 + phase) * 0.3 * node.MotionWeight)
+			math.cos(idleClock * 0.13 + phase) * 0.3 * node.MotionWeight * node.MotionSign)
 		local position = idleOrigin + node.Offset * (1 + breath * 0.012) + drift
 		node.Angles = node.BaseAngles + Vector3.new(math.sin(idleClock * 0.21 + phase) * 0.06,
 			math.sin(idleClock * 0.12 + phase) * 0.14, math.cos(idleClock * 0.17 + phase) * 0.045) * node.MotionWeight
@@ -328,7 +343,7 @@ local function stepIdleStorm(active, dt)
 			local clearance = math.clamp(((position - cameraPosition).Magnitude - (3.5 + node.CameraRadius)) / 4, 0, 1)
 			visibility *= clearance * clearance * (3 - 2 * clearance)
 		end
-		node.RenderAlpha = visibility
+		node.RenderPosition, node.RenderAlpha = position, visibility
 		local glow = 0.97 + 0.03 * math.sin(idleClock * 0.6 + phase)
 		local runeCF = CFrame.new(position) * CFrame.Angles(node.Angles.X, node.Angles.Y, node.Angles.Z)
 		for _, stroke in ipairs(node.Strokes) do
@@ -420,7 +435,7 @@ local function createIdleMagic(char)
 	IdleBloom.Intensity, IdleBloom.Size, IdleBloom.Threshold = 0, 40, 1.1
 	IdleBloom.Parent = Lighting -- Только Bloom; ни PointLight, ни изменение Ambient.
 	trackInst(IdleBloom)
-	IdleCloud = makeIdlePart("TempoIdleCloud", Vector3.new(60, 26, 60))
+	IdleCloud = makeIdlePart("TempoIdleCloud", Vector3.new(84, 26, 84))
 	CosmeticObjects.IdleCloud = IdleCloud
 	local pe = Instance.new("ParticleEmitter")
 	pe.Name = "TempoIdleSparks"
@@ -520,18 +535,20 @@ local function createIdleMagic(char)
 		idleRenderNodes[i] = node
 	end
 	layoutIdleGeometry()
-	-- Отдельная верхняя сеть: два неровных пояса, а не случайные линии через лицо.
+	-- Ровная верхняя сеть: небольшая симметричная волна без перекоса на одну сторону.
 	local canopyPhase = idleRandom:NextNumber(0, math.pi * 2)
 	for i = 1, 24 do
 		local inner = i > 12
 		local angle = ((i - 1) % 12) * math.pi / 6 + canopyPhase + (inner and 0.17 or 0)
-		local radius = inner and idleRandom:NextNumber(14, 19) or idleRandom:NextNumber(24, 28)
-		local height = inner and idleRandom:NextNumber(19, 24) or idleRandom:NextNumber(13, 19)
+		local radius = (inner and 27.5 or 38.5) + math.sin(angle * 2 + 0.2) * 1.5
+		local height = (inner and 17 or 16) + math.cos(angle * 2 + canopyPhase) * 0.6
+		local pairPhase = ((i - 1) % 6) * math.pi / 6 + canopyPhase + (inner and 0.17 or 0)
 		local part = makeIdlePart("TempoIdleConstellation" .. i, Vector3.new(0.16, 0.16, 0.16))
 		part.Shape = Enum.PartType.Ball
 		local node = { Offset = Vector3.new(math.sin(angle) * radius, height, math.cos(angle) * radius),
-			BaseAngles = Vector3.zero, MotionPhase = angle, MotionWeight = 0.5,
-			RevealDelay = 0.22 + (i % 4) * 0.035, CameraRadius = 0.15, Brightness = 1,
+			BaseAngles = Vector3.zero, MotionPhase = pairPhase, MotionWeight = 0.5,
+			MotionSign = ((i - 1) % 12) < 6 and 1 or -1,
+			RevealDelay = 0.22 + (((i - 1) % 6) % 3) * 0.035, CameraRadius = 0.15, Brightness = 1,
 			Strokes = { { Part = part, LocalCFrame = CFrame.new(Vector3.zero) } } }
 		idleCanopy[i] = node
 		table.insert(idleRenderNodes, node)
@@ -627,6 +644,6 @@ stepIdleStorm(canIdle and State.IdleVFXEnabled and State.IdleTime >= 5, dt)
 
 ## Проверки
 
-Полный файл компилируется как Luau. Регрессионные тесты с имитацией Roblox проверяют настоящую глубину знаков, количество рёбер/Part/Debris, пять секунд простоя, затухание и его отмену, перекрашивание, пакетное перемещение, восстановление, респавн и очистку. Отдельно проверены палитры всех 40 пресетов, девять светлых исключений, ручные overrides, исчезновение старых искр при смене шейдера и автоматическое возвращение на тёмной сцене. Дополнительно проверяются поэтапное появление, радиусы, затухание у камеры, одинаковая фаза движения при 60 и 75 FPS, близкое и далёкое повторное включение и отмена отложенного появления. Проверяются распределение по слоям, диапазоны яркости, смещение акцента при повороте персонажа, градиенты связей и их исчезновение у скрытого конца, огибающая искр, отсутствие новых NumberSequence в устойчивой анимации и повторное использование кеша после восстановления пула. Дополнительно проверяются высота и радиус верхней сети, связность графа из 24 узлов, ровно 36 уникальных рёбер и степень каждой вершины, достаточное число сегментов Beam для отображения градиента, два слоя частиц, их совместное затухание/перекрашивание/подавление, восстановление удалённых звёздного эмиттера и узла. Также проходят прежние тесты погоды, ветра, FOV и конфигов.
+Полный файл компилируется как Luau. Регрессионные тесты с имитацией Roblox проверяют настоящую глубину знаков, количество рёбер/Part/Debris, пять секунд простоя, затухание и его отмену, перекрашивание, пакетное перемещение, восстановление, респавн и очистку. Отдельно проверены палитры всех 40 пресетов, девять светлых исключений, ручные overrides, исчезновение старых искр при смене шейдера и автоматическое возвращение на тёмной сцене. Дополнительно проверяются поэтапное появление, радиусы, затухание у камеры, одинаковая фаза движения при 60 и 75 FPS, близкое и далёкое повторное включение и отмена отложенного появления. Проверяются распределение по слоям, диапазоны яркости, смещение акцента при повороте персонажа, градиенты связей и их исчезновение у скрытого конца, огибающая искр, отсутствие новых NumberSequence в устойчивой анимации и повторное использование кеша после восстановления пула. Дополнительно проверяются высота и радиус верхней сети, симметрия высот и положений противоположных пар до и после анимации, связность графа из 24 узлов, ровно 36 уникальных рёбер и степень каждой вершины, достаточное число сегментов Beam для отображения градиента, два слоя частиц, их совместное затухание/перекрашивание/подавление, восстановление удалённых звёздного эмиттера и узла. Также проходят прежние тесты погоды, ветра, FOV и конфигов.
 
 Моки не заменяют рендер и замер FPS в Roblox; визуальное совпадение со скриншотом не заявляется как проверенное.
