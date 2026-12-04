@@ -29,6 +29,7 @@ IdlePE.Emit=function() end
 local IdleCloud, IdleBloom, hostHRP
 local IdleBlend={Value=0}
 local idleGeometry,idleTweens,idleParts,idleFrames,idleLinks={},{},{},{},{}
+local idleLinkNodes,idleLinkProfiles={},{}
 local idleActive,idleVisible=false,false
 local idleOrigin,idleTargetOrigin,idlePendingOrigin
 local idleClock,idleStepAccum=0,0
@@ -386,7 +387,8 @@ end
 cfmt.__mul=function(a,b) return setmetatable({Position=a.Position+b.Position,Angles=a.Angles+b.Angles},cfmt) end
 local NumberRange={new=function(a,b) return {Min=a,Max=b or a} end}
 local NumberSequenceKeypoint={new=function(t,v) return {Time=t,Value=v} end}
-local NumberSequence={new=function(v) return {Kind='NumberSequence',Keypoints=type(v)=='table' and v or {{Value=v}}} end}
+local sequenceCount=0
+local NumberSequence={new=function(v) sequenceCount+=1 return {Kind='NumberSequence',Keypoints=type(v)=='table' and v or {{Value=v}}} end}
 local ColorSequence={new=function(v) return {Keypoints={{Value=v}}} end}
 local Enum={ParticleEmitterShape={Box='Box'},ParticleEmitterShapeStyle={Volume='Volume'},
  EasingStyle={Linear='Linear',Sine='Sine'},EasingDirection={Out='Out',InOut='InOut'},Material={Neon='Neon',Air='Air'},
@@ -508,14 +510,29 @@ eq(#idleParts,461,'bounded spatial stroke pool') eq(#debris,462,'every spatial s
 eq(#idleLinks,18,'thin constellation links') eq(IdlePE.Rate,0,'starts inactive')
 eq(IdleCloud.Size.X,60,'larger atmospheric volume') eq(IdleCloud.Transparency,1,'invisible emission volume')
 eq(IdlePE.ShapeStyle,'Volume','real volumetric particles') eq(IdleBloom.Intensity,0,'no idle glow before activation')
+eq(#idleLinkNodes,18,'every link tracks both rune endpoints') eq(#idleLinkProfiles,33,'small reusable gradient cache')
+local profileCache=idleLinkProfiles[33]
+eq(IdlePE.Transparency.Keypoints[1].Value,1,'sparks start invisible')
+eq(IdlePE.Transparency.Keypoints[4].Value,1,'sparks end invisible')
+assert(IdlePE.Transparency.Keypoints[2].Value<1,'sparks gently become visible')
+assert(IdlePE.Acceleration.Y>0 and IdlePE.Acceleration.Y<0.2,'gentle upward spark drift')
+assert(idleGeometry[1].Offset.X>3.99,'main accent shifted off central viewing axis')
+local bands={0,0,0}
 local xplus,xminus,zplus,zminus,top=false,false,false,false,false
-for _,node in ipairs(idleGeometry) do
+for i,node in ipairs(idleGeometry) do
  xplus=xplus or node.Offset.X>0 xminus=xminus or node.Offset.X<0
  zplus=zplus or node.Offset.Z>0 zminus=zminus or node.Offset.Z<0 top=top or node.Offset.Y>10
  assert(node.Offset.Y>=-0.8,'runes not buried under the floor')
  local radial=math.sqrt(node.Offset.X*node.Offset.X+node.Offset.Z*node.Offset.Z)
  assert(radial>=11.999 and radial<=28.001,'comfortable twelve-to-twenty-eight stud clearance')
  assert(node.RevealDelay>=0 and node.RevealDelay<0.4,'bounded layered appearance delay')
+ local band=i<=12 and 1 or (i<=48 and 2 or 3) bands[band]+=1
+ local minRadius=({12,17,22})[band] local maxRadius=({16,22,28})[band]
+ assert(radial>=minRadius and radial<=maxRadius,'size tiers occupy intentional depth layers')
+ local minBrightness=({0.84,0.7,0.5})[band] local maxBrightness=i==1 and 0.98 or ({0.94,0.82,0.64})[band]
+ assert(node.Brightness>=minBrightness and node.Brightness<=maxBrightness,'hierarchical brightness, not uniformly bright clutter')
+ assert(node.MotionWeight>=0.65 and node.MotionWeight<=1,'bounded motion scale')
+ assert(node.CameraRadius>0,'camera clearance includes glyph size')
  for _,stroke in ipairs(node.Strokes) do
   eq(stroke.Part.Material,'Neon','stroke material') eq(stroke.Part.Anchored,true,'anchored stroke')
   eq(stroke.Part.CanCollide,false,'no collisions') eq(stroke.Part.CanQuery,false,'no raycast interception')
@@ -524,6 +541,7 @@ for _,node in ipairs(idleGeometry) do
  end
 end
 assert(xplus and xminus and zplus and zminus and top,'surrounds player and fills overhead')
+eq(bands[1],12,'twelve foreground accents') eq(bands[2],36,'thirty-six middle signs') eq(bands[3],48,'forty-eight quiet background signs')
 local firstFolder=IdleFolder createIdleMagic(char) eq(IdleFolder,firstFolder,'creation idempotent')
 heartbeat(4.99) eq(idleActive,false,'not active before five seconds')
 heartbeat(0.02) eq(idleActive,true,'activates after five seconds') eq(#tweens,1,'one shared fade-in tween')
@@ -532,12 +550,23 @@ local revealing=0 for _,node in ipairs(idleGeometry) do if (node.RenderAlpha or 
 assert(revealing>0 and revealing<96,'runes reveal in layers instead of all at once')
 advance(1.8) heartbeat(1/30) eq(IdlePE.Rate,200,'full spark density')
 for _,node in ipairs(idleGeometry) do
- for _,stroke in ipairs(node.Strokes) do assert(stroke.Part.Transparency<0.21,'visible outline runes') end
+ for _,stroke in ipairs(node.Strokes) do
+  local opacity=1-stroke.Part.Transparency
+  assert(opacity>=node.Brightness*0.93999 and opacity<=node.Brightness+0.00001,'readable runes preserve authored brightness tier')
+ end
 end
 assert(IdleBloom.Intensity>0,'scoped glow activates') eq(IdlePE.BurstCount,nil,'no abrupt spark burst')
+for _,beam in ipairs(idleLinks) do
+ eq(beam.Enabled,true,'links appear with both endpoints')
+ local keys=beam.Transparency.Keypoints
+ eq(#keys,4,'tapered gradient link') eq(keys[1].Value,1,'link fades at source') eq(keys[4].Value,1,'link fades at target')
+ assert(keys[2].Value>=0.86 and keys[2].Value<1,'delicate link centre')
+end
+local sequencesBefore=sequenceCount
 local created=#instances local angle=idleGeometry[1].Angles.Y local callsBefore=bulkCalls
 for i=1,120 do heartbeat(1/60) end
-eq(#instances,created,'no allocations during steady-state animation') eq(#tweens,1,'no per-frame tween creation')
+eq(#instances,created,'no Instance allocations during steady-state animation')
+eq(sequenceCount,sequencesBefore,'no NumberSequence allocations during steady-state animation') eq(#tweens,1,'no per-frame tween creation')
 eq(bulkCalls-callsBefore,120,'one smooth bulk pose per frame at sixty FPS')
 assert(idleGeometry[1].Angles.Y~=angle,'runes rotate slowly')
 -- Motion is analytic rather than frame-count dependent; cadence retains fractional time.
@@ -556,6 +585,19 @@ Workspace.CurrentCamera={CFrame={Position=idleGeometry[1].Strokes[1].Part.CFrame
 heartbeat(1/30) eq(idleGeometry[1].RenderAlpha,0,'camera bubble hides a near glyph')
 Workspace.CurrentCamera.CFrame.Position=Vector3.new(1000,1000,1000)
 heartbeat(1/30) near(idleGeometry[1].RenderAlpha,1,'glyph returns when camera has clearance')
+-- Large glyphs dissolve before their edges can surround the camera.
+local hero=idleGeometry[1]
+Workspace.CurrentCamera.CFrame.Position=idleOrigin+hero.Offset+Vector3.new(0,0,8)
+heartbeat(1/30) assert(hero.RenderAlpha>0 and hero.RenderAlpha<1,'size-aware camera fade has a soft transition')
+-- A hidden endpoint must not leave a floating line; cached profiles restore it afterward.
+local firstLink=idleLinkNodes[1]
+Workspace.CurrentCamera.CFrame.Position=idleOrigin+firstLink.Source.Offset
+heartbeat(1/30) eq(firstLink.Source.RenderAlpha,0,'near-camera link source hidden')
+eq(idleLinks[1].Enabled,false,'link hides along with its endpoint') eq(firstLink.Level,0,'hidden endpoint selects invisible profile')
+Workspace.CurrentCamera.CFrame.Position=Vector3.new(1000,1000,1000)
+heartbeat(1/30) eq(idleLinks[1].Enabled,true,'link returns with its endpoint')
+assert(firstLink.Level>0,'visible endpoint restores cached gradient')
+eq(sequenceCount,sequencesBefore,'camera fades reuse gradients without allocation')
 Workspace.CurrentCamera=nil
 local stableOffset=idleGeometry[2].Offset
 local origin=idleOrigin hrp.Position=Vector3.new(50,7,60) hum.MoveDirection=Vector3.new(1,0,0)
@@ -641,19 +683,30 @@ advance(2) stepIdleStorm(false,1/30) eq(idleOrigin,oldOrigin,'cancelled pending 
 local removed=idleParts[3] removed:Destroy() eq(idleMagicValid(hrp),false,'missing stroke invalidates effect')
 State.IdleTime=9 createIdleMagic(char) eq(idleMagicValid(hrp),true,'missing stroke restored')
 eq(firstFolder.Destroyed,true,'old rune pool cleaned') eq(State.IdleTime,9,'repair preserves timer')
+eq(#idleLinkNodes,18,'repair replaces endpoint references without accumulation')
+eq(idleLinkProfiles[33],profileCache,'immutable gradient profiles survive pool repair')
 advance(301) eq(idleMagicValid(hrp),false,'Debris expiry detected') createIdleMagic(char)
 eq(idleMagicValid(hrp),true,'Debris-expired pool recoverable')
 local bloom=IdleBloom local folder=IdleFolder
 hrp.Parent=nil LocalPlayer.CharacterRemoving.callback(char)
 eq(folder.Destroyed,true,'despawn cleans folder even after root detaches') eq(bloom.Destroyed,true,'despawn cleans scoped bloom')
-eq(#idleParts,0,'stroke references cleared') eq(#idleLinks,0,'beam references cleared')
+eq(#idleParts,0,'stroke references cleared') eq(#idleLinks,0,'beam references cleared') eq(#idleLinkNodes,0,'endpoint references cleared')
 local nextChar=character() LocalPlayer.Character=nextChar LocalPlayer.CharacterAdded.callback(nextChar)
 eq(#idleGeometry,96,'new character gets one pool') clearIdleMagic()
+-- Accent placement follows horizontal character orientation, never pitch or a degenerate heading.
+local tiltedChar,tiltedRoot=character() tiltedRoot.CFrame.LookVector=Vector3.new(0,1,0)
+LocalPlayer.Character=tiltedChar createIdleMagic(tiltedChar)
+near(idleGeometry[1].Offset.X,4,'vertical look uses stable horizontal fallback')
+near(idleGeometry[1].Offset.Z,-14,'vertical look keeps accent forward') clearIdleMagic()
+local rotatedChar,rotatedRoot=character() rotatedRoot.CFrame.LookVector=Vector3.new(1,0,0)
+LocalPlayer.Character=rotatedChar createIdleMagic(rotatedChar)
+near(idleGeometry[1].Offset.X,14,'accent follows rotated horizontal heading')
+near(idleGeometry[1].Offset.Z,4,'side offset rotates with heading') clearIdleMagic()
 State.IdleVFXEnabled=false createIdleMagic(nextChar) eq(#idleGeometry,0,'disabled effect not recreated')
 State.IdleVFXEnabled=true
 local waiting={FindFirstChild=function() return nil end,WaitForChild=function() clearIdleMagic() return hrp end}
 LocalPlayer.Character=waiting createIdleMagic(waiting) eq(#idleGeometry,0,'cleanup cancels pending creation')
-return 'PASS: smooth layered runes, distance/camera clearance, frame-rate independence, near/far reactivation, shaders, fade, Debris and cleanup'
+return 'PASS: depth/brightness hierarchy, tapered allocation-free links, spark envelopes, camera clearance, smooth reactivation, shaders, Debris and cleanup'
 `;
 console.log(...await state.loadstring(lifecycle, 'tempo-rune-lifecycle', true)());
 

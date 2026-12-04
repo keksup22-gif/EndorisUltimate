@@ -11,13 +11,14 @@
 
 ## Композиция и анимация
 
-- Три пояса расположены на радиусах **12–16, 17–22 и 22–28 стадов** от центра поля. Крупная H-руна отодвинута на 14 стадов вперёд.
+- Три пояса расположены на радиусах **12–16, 17–22 и 22–28 стадов** от центра поля. Крупная H-руна отодвинута на 14 стадов вперёд и на 4 в сторону относительно горизонтального направления персонажа; она не стоит прямо на центральной оси.
+- Размер и яркость связаны с глубиной: **12 крупных передних акцентов, 36 средних знаков и 48 более тихих дальних**. Главный знак имеет яркость 0,98, остальные крупные — 0,84–0,94, средние — 0,70–0,82, дальние — 0,50–0,64. Цвет остаётся единым для шейдерного пресета.
 - Появление занимает **2,4 секунды**: общий Sine InOut и индивидуальные smoothstep-задержки дают мягкую волну от ближнего пояса к дальнему. Резкого выброса искр при включении больше нет.
-- Вместо постоянного вращения — ограниченное покачивание, медленный дрейф, радиальное «дыхание» на 1,2% и едва заметное изменение яркости. Фазы рассчитываются по времени, а не числу кадров.
-- На расстоянии 4–8 стадов от камеры знаки плавно растворяются; ближе четырёх — невидимы. Это локальное затухание геометрии, а не отключение всей ауры.
-- 18 тонких связей соединяют ближайшие знаки. Композиция и связи сохраняются до пересоздания пула, чтобы при повторном появлении ничего не перемешивалось.
+- Вместо постоянного вращения — ограниченное покачивание, медленный дрейф, радиальное «дыхание» на 1,2% и едва заметное изменение яркости. Крупные акценты двигаются сдержаннее фоновых знаков. Фазы рассчитываются по времени, а не числу кадров.
+- Защитная зона камеры учитывает размер знака: для мелких растворение происходит примерно на 4–8 стадах, для главного — на 6,5–10,5. Ближе внутренней границы знак невидим. Это локальное затухание геометрии, а не отключение всей ауры.
+- 18 тонких связей соединяют ближайшие знаки. У них прозрачные концы; яркость ограничена более тихим из двух знаков. Связь гаснет, если любой конец скрыт камерой или ещё не появился. 33 готовых градиента переиспользуются: в покадровом цикле не создаются NumberSequence. Композиция и связи сохраняются до пересоздания пула, чтобы при повторном появлении ничего не перемешивалось.
 - При близком повторном простое центр мягко догоняет новую позицию. При смещении более шести стадов видимое старое поле сначала растворяется за 1,6 секунды, затем новое появляется на новом месте. Движение отменяет ожидающее появление.
-- Bloom ослаблен, искры мельче; объём эмиттера расширен до 60×26×60. Новые Instance и Tween в покадровом цикле не создаются.
+- Bloom ослаблен, искры мельче, мягко загораются и гаснут в течение жизни и слегка поднимаются; объём эмиттера расширен до 60×26×60. Новые Instance и Tween в покадровом цикле не создаются.
 
 ## Цвет и слишком светлые шейдеры
 
@@ -86,6 +87,7 @@ end
 local hostHRP, hostCharacter
 local IdleFolder, IdleCloud, IdlePE, IdleBlend, IdleBloom
 local idleGeometry, idleLinks = {}, {}
+local idleLinkNodes, idleLinkProfiles = {}, {}
 local idleParts, idleFrames = {}, {}
 local idleTweens = {}
 local idleRandom = Random.new()
@@ -136,6 +138,7 @@ local function clearIdleMagic()
 	for _, beam in ipairs(idleLinks) do safeDestroy(beam) end
 	table.clear(idleGeometry)
 	table.clear(idleLinks)
+	table.clear(idleLinkNodes)
 	table.clear(idleParts)
 	table.clear(idleFrames)
 	hostHRP, hostCharacter = nil, nil
@@ -193,7 +196,8 @@ local function layoutIdleGeometry()
 	local phase = idleRandom:NextNumber(0, math.pi * 2)
 	local goldenAngle = math.pi * (3 - math.sqrt(5))
 	for i, node in ipairs(idleGeometry) do
-		local band = (i - 1) % 3
+		-- Небольшой передний ансамбль, средний слой и более тихая дальняя россыпь.
+		local band = i <= 12 and 0 or (i <= 48 and 1 or 2)
 		local radius = idleRandom:NextNumber(12 + band * 5, 16 + band * 6)
 		local angle = i * goldenAngle + phase
 		-- Большая часть знаков над землёй, а не в невидимой нижней полусфере.
@@ -206,9 +210,12 @@ local function layoutIdleGeometry()
 		node.RevealDelay = band * 0.14 + idleRandom:NextNumber(0, 0.1)
 	end
 	if idleGeometry[1] and hostHRP then
-		-- Крупная H-руна на переднем плане, как на референсе.
-		local forward = hostHRP.CFrame.LookVector
-		idleGeometry[1].Offset = forward * 14 + Vector3.new(0, 3, 0)
+		-- Асимметричный акцент: крупный знак не занимает центр взгляда.
+		local look = hostHRP.CFrame.LookVector
+		local flat = Vector3.new(look.X, 0, look.Z)
+		local forward = flat.Magnitude > 0.001 and flat * (1 / flat.Magnitude) or Vector3.new(0, 0, -1)
+		local right = Vector3.new(-forward.Z, 0, forward.X)
+		idleGeometry[1].Offset = forward * 14 + right * 4 + Vector3.new(0, 3, 0)
 		idleGeometry[1].BaseAngles = Vector3.new(0, math.atan2(forward.X, forward.Z), 0.06)
 		idleGeometry[1].Angles = idleGeometry[1].BaseAngles
 		idleGeometry[1].RevealDelay = 0
@@ -303,15 +310,15 @@ local function stepIdleStorm(active, dt)
 		local wave = math.clamp((alpha - node.RevealDelay) / (1 - node.RevealDelay), 0, 1)
 		local visibility = wave * wave * (3 - 2 * wave)
 		local breath = math.sin(idleClock * 0.24 + phase)
-		local drift = Vector3.new(math.sin(idleClock * 0.16 + phase) * 0.3,
-			math.sin(idleClock * 0.3 + phase) * 0.55 - (1 - visibility) * 0.7,
-			math.cos(idleClock * 0.13 + phase) * 0.3)
+		local drift = Vector3.new(math.sin(idleClock * 0.16 + phase) * 0.3 * node.MotionWeight,
+			math.sin(idleClock * 0.3 + phase) * 0.55 * node.MotionWeight - (1 - visibility) * 0.7,
+			math.cos(idleClock * 0.13 + phase) * 0.3 * node.MotionWeight)
 		local position = idleOrigin + node.Offset * (1 + breath * 0.012) + drift
 		node.Angles = node.BaseAngles + Vector3.new(math.sin(idleClock * 0.21 + phase) * 0.06,
-			math.sin(idleClock * 0.12 + phase) * 0.14, math.cos(idleClock * 0.17 + phase) * 0.045)
+			math.sin(idleClock * 0.12 + phase) * 0.14, math.cos(idleClock * 0.17 + phase) * 0.045) * node.MotionWeight
 		if cameraPosition then
 			-- Знаки у самой камеры мягко растворяются, а не закрывают экран.
-			local clearance = math.clamp(((position - cameraPosition).Magnitude - 4) / 4, 0, 1)
+			local clearance = math.clamp(((position - cameraPosition).Magnitude - (3.5 + node.CameraRadius)) / 4, 0, 1)
 			visibility *= clearance * clearance * (3 - 2 * clearance)
 		end
 		node.RenderAlpha = visibility
@@ -328,9 +335,18 @@ local function stepIdleStorm(active, dt)
 	end
 	-- Один пакет вместо сотен отдельных сигналов CFrame на каждом кадре.
 	Workspace:BulkMoveTo(idleParts, idleFrames, Enum.BulkMoveMode.FireCFrameChanged)
-	local linkTransparency = NumberSequence.new(1 - alpha * alpha * 0.18)
-	for _, beam in ipairs(idleLinks) do
-		if beam.Parent then beam.Enabled = true beam.Transparency = linkTransparency end
+	for i, beam in ipairs(idleLinks) do
+		local link = idleLinkNodes[i]
+		if beam.Parent then
+			-- Связь не остаётся в воздухе, если один из знаков ещё скрыт или близок к камере.
+			local visibility = math.min(link.Source.RenderAlpha or 0, link.Target.RenderAlpha or 0)
+			local level = math.floor(visibility * visibility * link.Weight * 32 + 0.5)
+			beam.Enabled = level > 0
+			if link.Level ~= level then
+				beam.Transparency = idleLinkProfiles[level + 1]
+				link.Level = level
+			end
+		end
 	end
 end
 
@@ -406,6 +422,11 @@ local function createIdleMagic(char)
 	pe.SpreadAngle = Vector2.new(180, 180)
 	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1),
 		NumberSequenceKeypoint.new(0.2, 0.3), NumberSequenceKeypoint.new(1, 0) })
+	-- Искры мягко загораются и гаснут в течение жизни, без внезапных точек.
+	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.2, 0.35), NumberSequenceKeypoint.new(0.65, 0.55),
+		NumberSequenceKeypoint.new(1, 1) })
+	pe.Acceleration = Vector3.new(0, 0.12, 0)
 	pe.LightEmission, pe.LightInfluence = 1, 0
 	pe.LockedToPart, pe.VelocityInheritance = false, 0
 	pe.Color, pe.Parent = ColorSequence.new(State.IdleParticleColor), IdleCloud
@@ -415,11 +436,14 @@ local function createIdleMagic(char)
 		local glyphIndex = (i - 1) % #IDLE_GLYPHS + 1
 		local glyph = IDLE_GLYPHS[glyphIndex]
 		local scale = i == 1 and 3.8 or (i <= 12 and idleRandom:NextNumber(1.8, 2.8)
-			or idleRandom:NextNumber(0.55, 1.6))
+			or (i <= 48 and idleRandom:NextNumber(1.05, 1.65) or idleRandom:NextNumber(0.7, 1.2)))
+		local brightness = i == 1 and 0.98 or (i <= 12 and idleRandom:NextNumber(0.84, 0.94)
+			or (i <= 48 and idleRandom:NextNumber(0.7, 0.82) or idleRandom:NextNumber(0.5, 0.64)))
 		local thickness = math.clamp(scale * 0.095, 0.065, 0.24)
 		local node = { Strokes = {}, Offset = Vector3.zero, Angles = Vector3.zero,
 			MotionPhase = idleRandom:NextNumber(0, math.pi * 2),
-			Brightness = idleRandom:NextNumber(0.85, 1) }
+			Brightness = brightness, CameraRadius = scale * 0.8,
+			MotionWeight = i <= 12 and 0.65 or (i <= 48 and 0.85 or 1) }
 		local function addStroke(a, b)
 			local direction = b - a
 			local length = direction.Magnitude
@@ -468,6 +492,15 @@ local function createIdleMagic(char)
 		idleGeometry[i] = node
 	end
 	layoutIdleGeometry()
+	-- 33 готовых градиента: никаких новых NumberSequence в цикле анимации связей.
+	if #idleLinkProfiles == 0 then
+		for level = 0, 32 do
+			local transparency = 1 - level / 32 * 0.14
+			idleLinkProfiles[level + 1] = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.2, transparency), NumberSequenceKeypoint.new(0.8, transparency),
+				NumberSequenceKeypoint.new(1, 1) })
+		end
+	end
 	for i = 1, 18 do
 		local sourceIndex = (i * 5) % IDLE_POOL_SIZE + 1
 		local sourceNode = idleGeometry[sourceIndex]
@@ -486,9 +519,11 @@ local function createIdleMagic(char)
 		beam.Attachment0, beam.Attachment1 = att0, att1
 		beam.Width0, beam.Width1 = 0.012, 0.012
 		beam.LightEmission, beam.LightInfluence, beam.FaceCamera = 1, 0, true
-		beam.Color, beam.Transparency = ColorSequence.new(State.IdleParticleColor), NumberSequence.new(1)
+		beam.Color, beam.Transparency = ColorSequence.new(State.IdleParticleColor), idleLinkProfiles[1]
 		beam.Enabled, beam.Parent = false, folder
 		table.insert(idleLinks, beam)
+		idleLinkNodes[i] = { Source = sourceNode, Target = targetNode,
+			Weight = math.min(sourceNode.Brightness, targetNode.Brightness) }
 	end
 	CosmeticObjects.ApplyIdleMagicColor()
 end
@@ -536,6 +571,6 @@ stepIdleStorm(canIdle and State.IdleVFXEnabled and State.IdleTime >= 5, dt)
 
 ## Проверки
 
-Полный файл компилируется как Luau. Регрессионные тесты с имитацией Roblox проверяют настоящую глубину знаков, количество рёбер/Part/Debris, пять секунд простоя, затухание и его отмену, перекрашивание, пакетное перемещение, восстановление, респавн и очистку. Отдельно проверены палитры всех 40 пресетов, девять светлых исключений, ручные overrides, исчезновение старых искр при смене шейдера и автоматическое возвращение на тёмной сцене. Дополнительно проверяются поэтапное появление, радиусы, затухание у камеры, одинаковая фаза движения при 60 и 75 FPS, близкое и далёкое повторное включение и отмена отложенного появления. Также проходят прежние тесты погоды, ветра, FOV и конфигов.
+Полный файл компилируется как Luau. Регрессионные тесты с имитацией Roblox проверяют настоящую глубину знаков, количество рёбер/Part/Debris, пять секунд простоя, затухание и его отмену, перекрашивание, пакетное перемещение, восстановление, респавн и очистку. Отдельно проверены палитры всех 40 пресетов, девять светлых исключений, ручные overrides, исчезновение старых искр при смене шейдера и автоматическое возвращение на тёмной сцене. Дополнительно проверяются поэтапное появление, радиусы, затухание у камеры, одинаковая фаза движения при 60 и 75 FPS, близкое и далёкое повторное включение и отмена отложенного появления. Проверяются распределение по слоям, диапазоны яркости, смещение акцента при повороте персонажа, градиенты связей и их исчезновение у скрытого конца, огибающая искр, отсутствие новых NumberSequence в устойчивой анимации и повторное использование кеша после восстановления пула. Также проходят прежние тесты погоды, ветра, FOV и конфигов.
 
 Моки не заменяют рендер и замер FPS в Roblox; визуальное совпадение со скриншотом не заявляется как проверенное.

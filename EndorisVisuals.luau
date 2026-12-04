@@ -7177,6 +7177,7 @@ end
 	local hostHRP, hostCharacter
 	local IdleFolder, IdleCloud, IdlePE, IdleBlend, IdleBloom
 	local idleGeometry, idleLinks = {}, {}
+	local idleLinkNodes, idleLinkProfiles = {}, {}
 	local idleParts, idleFrames = {}, {}
 	local idleTweens = {}
 	local idleRandom = Random.new()
@@ -7227,6 +7228,7 @@ end
 		for _, beam in ipairs(idleLinks) do safeDestroy(beam) end
 		table.clear(idleGeometry)
 		table.clear(idleLinks)
+		table.clear(idleLinkNodes)
 		table.clear(idleParts)
 		table.clear(idleFrames)
 		hostHRP, hostCharacter = nil, nil
@@ -7284,7 +7286,8 @@ end
 		local phase = idleRandom:NextNumber(0, math.pi * 2)
 		local goldenAngle = math.pi * (3 - math.sqrt(5))
 		for i, node in ipairs(idleGeometry) do
-			local band = (i - 1) % 3
+			-- Небольшой передний ансамбль, средний слой и более тихая дальняя россыпь.
+			local band = i <= 12 and 0 or (i <= 48 and 1 or 2)
 			local radius = idleRandom:NextNumber(12 + band * 5, 16 + band * 6)
 			local angle = i * goldenAngle + phase
 			-- Большая часть знаков над землёй, а не в невидимой нижней полусфере.
@@ -7297,9 +7300,12 @@ end
 			node.RevealDelay = band * 0.14 + idleRandom:NextNumber(0, 0.1)
 		end
 		if idleGeometry[1] and hostHRP then
-			-- Крупная H-руна на переднем плане, как на референсе.
-			local forward = hostHRP.CFrame.LookVector
-			idleGeometry[1].Offset = forward * 14 + Vector3.new(0, 3, 0)
+			-- Асимметричный акцент: крупный знак не занимает центр взгляда.
+			local look = hostHRP.CFrame.LookVector
+			local flat = Vector3.new(look.X, 0, look.Z)
+			local forward = flat.Magnitude > 0.001 and flat * (1 / flat.Magnitude) or Vector3.new(0, 0, -1)
+			local right = Vector3.new(-forward.Z, 0, forward.X)
+			idleGeometry[1].Offset = forward * 14 + right * 4 + Vector3.new(0, 3, 0)
 			idleGeometry[1].BaseAngles = Vector3.new(0, math.atan2(forward.X, forward.Z), 0.06)
 			idleGeometry[1].Angles = idleGeometry[1].BaseAngles
 			idleGeometry[1].RevealDelay = 0
@@ -7394,15 +7400,15 @@ end
 			local wave = math.clamp((alpha - node.RevealDelay) / (1 - node.RevealDelay), 0, 1)
 			local visibility = wave * wave * (3 - 2 * wave)
 			local breath = math.sin(idleClock * 0.24 + phase)
-			local drift = Vector3.new(math.sin(idleClock * 0.16 + phase) * 0.3,
-				math.sin(idleClock * 0.3 + phase) * 0.55 - (1 - visibility) * 0.7,
-				math.cos(idleClock * 0.13 + phase) * 0.3)
+			local drift = Vector3.new(math.sin(idleClock * 0.16 + phase) * 0.3 * node.MotionWeight,
+				math.sin(idleClock * 0.3 + phase) * 0.55 * node.MotionWeight - (1 - visibility) * 0.7,
+				math.cos(idleClock * 0.13 + phase) * 0.3 * node.MotionWeight)
 			local position = idleOrigin + node.Offset * (1 + breath * 0.012) + drift
 			node.Angles = node.BaseAngles + Vector3.new(math.sin(idleClock * 0.21 + phase) * 0.06,
-				math.sin(idleClock * 0.12 + phase) * 0.14, math.cos(idleClock * 0.17 + phase) * 0.045)
+				math.sin(idleClock * 0.12 + phase) * 0.14, math.cos(idleClock * 0.17 + phase) * 0.045) * node.MotionWeight
 			if cameraPosition then
 				-- Знаки у самой камеры мягко растворяются, а не закрывают экран.
-				local clearance = math.clamp(((position - cameraPosition).Magnitude - 4) / 4, 0, 1)
+				local clearance = math.clamp(((position - cameraPosition).Magnitude - (3.5 + node.CameraRadius)) / 4, 0, 1)
 				visibility *= clearance * clearance * (3 - 2 * clearance)
 			end
 			node.RenderAlpha = visibility
@@ -7419,9 +7425,18 @@ end
 		end
 		-- Один пакет вместо сотен отдельных сигналов CFrame на каждом кадре.
 		Workspace:BulkMoveTo(idleParts, idleFrames, Enum.BulkMoveMode.FireCFrameChanged)
-		local linkTransparency = NumberSequence.new(1 - alpha * alpha * 0.18)
-		for _, beam in ipairs(idleLinks) do
-			if beam.Parent then beam.Enabled = true beam.Transparency = linkTransparency end
+		for i, beam in ipairs(idleLinks) do
+			local link = idleLinkNodes[i]
+			if beam.Parent then
+				-- Связь не остаётся в воздухе, если один из знаков ещё скрыт или близок к камере.
+				local visibility = math.min(link.Source.RenderAlpha or 0, link.Target.RenderAlpha or 0)
+				local level = math.floor(visibility * visibility * link.Weight * 32 + 0.5)
+				beam.Enabled = level > 0
+				if link.Level ~= level then
+					beam.Transparency = idleLinkProfiles[level + 1]
+					link.Level = level
+				end
+			end
 		end
 	end
 
@@ -7497,6 +7512,11 @@ end
 		pe.SpreadAngle = Vector2.new(180, 180)
 		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1),
 			NumberSequenceKeypoint.new(0.2, 0.3), NumberSequenceKeypoint.new(1, 0) })
+		-- Искры мягко загораются и гаснут в течение жизни, без внезапных точек.
+		pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.2, 0.35), NumberSequenceKeypoint.new(0.65, 0.55),
+			NumberSequenceKeypoint.new(1, 1) })
+		pe.Acceleration = Vector3.new(0, 0.12, 0)
 		pe.LightEmission, pe.LightInfluence = 1, 0
 		pe.LockedToPart, pe.VelocityInheritance = false, 0
 		pe.Color, pe.Parent = ColorSequence.new(State.IdleParticleColor), IdleCloud
@@ -7506,11 +7526,14 @@ end
 			local glyphIndex = (i - 1) % #IDLE_GLYPHS + 1
 			local glyph = IDLE_GLYPHS[glyphIndex]
 			local scale = i == 1 and 3.8 or (i <= 12 and idleRandom:NextNumber(1.8, 2.8)
-				or idleRandom:NextNumber(0.55, 1.6))
+				or (i <= 48 and idleRandom:NextNumber(1.05, 1.65) or idleRandom:NextNumber(0.7, 1.2)))
+			local brightness = i == 1 and 0.98 or (i <= 12 and idleRandom:NextNumber(0.84, 0.94)
+				or (i <= 48 and idleRandom:NextNumber(0.7, 0.82) or idleRandom:NextNumber(0.5, 0.64)))
 			local thickness = math.clamp(scale * 0.095, 0.065, 0.24)
 			local node = { Strokes = {}, Offset = Vector3.zero, Angles = Vector3.zero,
 				MotionPhase = idleRandom:NextNumber(0, math.pi * 2),
-				Brightness = idleRandom:NextNumber(0.85, 1) }
+				Brightness = brightness, CameraRadius = scale * 0.8,
+				MotionWeight = i <= 12 and 0.65 or (i <= 48 and 0.85 or 1) }
 			local function addStroke(a, b)
 				local direction = b - a
 				local length = direction.Magnitude
@@ -7559,6 +7582,15 @@ end
 			idleGeometry[i] = node
 		end
 		layoutIdleGeometry()
+		-- 33 готовых градиента: никаких новых NumberSequence в цикле анимации связей.
+		if #idleLinkProfiles == 0 then
+			for level = 0, 32 do
+				local transparency = 1 - level / 32 * 0.14
+				idleLinkProfiles[level + 1] = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
+					NumberSequenceKeypoint.new(0.2, transparency), NumberSequenceKeypoint.new(0.8, transparency),
+					NumberSequenceKeypoint.new(1, 1) })
+			end
+		end
 		for i = 1, 18 do
 			local sourceIndex = (i * 5) % IDLE_POOL_SIZE + 1
 			local sourceNode = idleGeometry[sourceIndex]
@@ -7577,9 +7609,11 @@ end
 			beam.Attachment0, beam.Attachment1 = att0, att1
 			beam.Width0, beam.Width1 = 0.012, 0.012
 			beam.LightEmission, beam.LightInfluence, beam.FaceCamera = 1, 0, true
-			beam.Color, beam.Transparency = ColorSequence.new(State.IdleParticleColor), NumberSequence.new(1)
+			beam.Color, beam.Transparency = ColorSequence.new(State.IdleParticleColor), idleLinkProfiles[1]
 			beam.Enabled, beam.Parent = false, folder
 			table.insert(idleLinks, beam)
+			idleLinkNodes[i] = { Source = sourceNode, Target = targetNode,
+				Weight = math.min(sourceNode.Brightness, targetNode.Brightness) }
 		end
 		CosmeticObjects.ApplyIdleMagicColor()
 	end
