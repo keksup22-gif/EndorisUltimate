@@ -7186,13 +7186,13 @@ end
 	local idleGeneration = 0
 	local idleActive = false
 	local idleVisible = false
-	local idleOrigin
+	local idleOrigin, idleTargetOrigin, idlePendingOrigin
 	local idleClock, idleStepAccum = 0, 0
 	local forceIdleRender = true
 	local IDLE_RATE = 200
 	local IDLE_POOL_SIZE = 96
 	local IDLE_VFX_TTL = 300
-	local IDLE_STEP = 1 / 30
+	local IDLE_STEP = 1 / 60
 	-- Каждый знак — набор отдельных 3D-штрихов в локальной плоскости XY.
 	-- Нет текстур рун, шрифтов, BillboardGui, MeshId или зависимости от ассетов.
 	local IDLE_GLYPHS = {
@@ -7232,6 +7232,7 @@ end
 		hostHRP, hostCharacter = nil, nil
 		IdleFolder, IdleCloud, IdlePE, IdleBlend, IdleBloom = nil, nil, nil, nil, nil
 		idleActive, idleOrigin, idleVisible = false, nil, false
+		idleTargetOrigin, idlePendingOrigin = nil, nil
 		idleClock, idleStepAccum = 0, 0
 		forceIdleRender, lastIdleColor, lastInputColor = true, nil, nil
 		lastIdlePreset, lastAutoMode, lastHideMode = nil, nil, nil
@@ -7264,6 +7265,7 @@ end
 			-- На светлом пресете убираем и старые искры сразу, без яркого 12-секундного следа.
 			cancelIdleTweens()
 			idleActive, idleVisible = false, false
+			idlePendingOrigin, idleTargetOrigin = nil, nil
 			if IdleBlend then IdleBlend.Value = 0 end
 			if IdlePE and IdlePE.Parent then IdlePE.Rate = 0 IdlePE:Clear() end
 			if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0 end
@@ -7283,39 +7285,70 @@ end
 		local goldenAngle = math.pi * (3 - math.sqrt(5))
 		for i, node in ipairs(idleGeometry) do
 			local band = (i - 1) % 3
-			local radius = idleRandom:NextNumber(6 + band * 6, 11 + band * 7)
+			local radius = idleRandom:NextNumber(12 + band * 5, 16 + band * 6)
 			local angle = i * goldenAngle + phase
 			-- Большая часть знаков над землёй, а не в невидимой нижней полусфере.
-			local height = -1.2 + (((i * 37) % IDLE_POOL_SIZE) + 0.5) / IDLE_POOL_SIZE * 15
+			local height = -0.8 + (((i * 37) % IDLE_POOL_SIZE) + 0.5) / IDLE_POOL_SIZE * 16
 			node.Offset = Vector3.new(math.sin(angle) * radius, height, math.cos(angle) * radius)
 			-- Плоскость знака обращена к центру облака, но остаётся настоящей 3D-геометрией.
-			node.Angles = Vector3.new(idleRandom:NextNumber(-0.22, 0.22), angle,
-				idleRandom:NextNumber(-0.28, 0.28))
+			node.BaseAngles = Vector3.new(idleRandom:NextNumber(-0.16, 0.16), angle,
+				idleRandom:NextNumber(-0.2, 0.2))
+			node.Angles = node.BaseAngles
+			node.RevealDelay = band * 0.14 + idleRandom:NextNumber(0, 0.1)
 		end
 		if idleGeometry[1] and hostHRP then
 			-- Крупная H-руна на переднем плане, как на референсе.
 			local forward = hostHRP.CFrame.LookVector
-			idleGeometry[1].Offset = forward * 8 + Vector3.new(0, 2.5, 0)
-			idleGeometry[1].Angles = Vector3.new(0, math.atan2(forward.X, forward.Z), 0.08)
+			idleGeometry[1].Offset = forward * 14 + Vector3.new(0, 3, 0)
+			idleGeometry[1].BaseAngles = Vector3.new(0, math.atan2(forward.X, forward.Z), 0.06)
+			idleGeometry[1].Angles = idleGeometry[1].BaseAngles
+			idleGeometry[1].RevealDelay = 0
 		end
+	end
+
+	local function tweenIdleBlend(target, seconds)
+		cancelIdleTweens()
+		local info = TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		local tween = TweenService:Create(IdleBlend, info, { Value = target })
+		table.insert(idleTweens, tween)
+		tween:Play()
+	end
+
+	local function beginIdleReveal(origin)
+		idleOrigin, idleTargetOrigin, idlePendingOrigin = origin, origin, nil
+		-- Стабильная раскладка сохраняет короткие связи и не перемешивает знаки.
+		if IdleCloud and IdleCloud.Parent then
+			IdleCloud.CFrame = CFrame.new(origin + Vector3.new(0, 7, 0))
+		end
+		-- Без резкого Emit: искры набирают плотность вместе с плавным появлением рун.
+		forceIdleRender = true
+		tweenIdleBlend(1, 2.4)
 	end
 
 	local function setIdleStormActive(active)
 		if idleActive == active or not IdleBlend then return end
-		cancelIdleTweens()
 		idleActive = active
 		forceIdleRender = true
 		if active then
-			idleOrigin = hostHRP and hostHRP.Position or Vector3.zero
-			layoutIdleGeometry()
-			if IdleCloud and IdleCloud.Parent then IdleCloud.CFrame = CFrame.new(idleOrigin + Vector3.new(0, 7, 0)) end
-			if IdlePE and IdlePE.Parent then IdlePE:Emit(150) end
+			local origin = hostHRP and hostHRP.Position or Vector3.zero
+			if idleOrigin and IdleBlend.Value > 0.015 then
+				if (origin - idleOrigin).Magnitude > 6 then
+					-- Не телепортируем видимые знаки к новому месту простоя.
+					idlePendingOrigin, idleTargetOrigin = origin, nil
+					tweenIdleBlend(0, 1.6)
+				else
+					-- При близком повторном простое сохраняем раскладку и фазу движения.
+					idleTargetOrigin, idlePendingOrigin = origin, nil
+					tweenIdleBlend(1, 2.4)
+				end
+			else
+				beginIdleReveal(origin)
+			end
+		else
+			idlePendingOrigin, idleTargetOrigin = nil, nil
+			local seconds = math.clamp(tonumber(State.IdleRuneFadeTime) or 12, 8, 30)
+			tweenIdleBlend(0, seconds)
 		end
-		local fadeSeconds = math.clamp(tonumber(State.IdleRuneFadeTime) or 12, 8, 30)
-		local info = TweenInfo.new(active and 0.8 or fadeSeconds, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
-		local tween = TweenService:Create(IdleBlend, info, { Value = active and 1 or 0 })
-		table.insert(idleTweens, tween)
-		tween:Play()
 	end
 
 	local function stepIdleStorm(active, dt)
@@ -7326,9 +7359,18 @@ end
 			CosmeticObjects.ApplyIdleMagicColor()
 		end
 		setIdleStormActive(active and not idleShaderSuppressed)
+		if idlePendingOrigin and idleActive and IdleBlend and IdleBlend.Value <= 0.001 then
+			beginIdleReveal(idlePendingOrigin)
+		end
+		if idleActive and idleTargetOrigin and idleOrigin then
+			idleOrigin += (idleTargetOrigin - idleOrigin) * (1 - math.exp(-(dt or 0) * 1.6))
+			if IdleCloud and IdleCloud.Parent then
+				IdleCloud.CFrame = CFrame.new(idleOrigin + Vector3.new(0, 7, 0))
+			end
+		end
 		local alpha = IdleBlend and IdleBlend.Value or 0
 		if IdlePE and IdlePE.Parent then IdlePE.Rate = IDLE_RATE * alpha end
-		if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0.45 * alpha end
+		if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0.32 * alpha end
 		if not idleOrigin or alpha <= 0 then
 			-- Финальный кадр обязательно скрывает геометрию, даже при низком FPS.
 			if idleVisible then
@@ -7341,27 +7383,43 @@ end
 		idleVisible = true
 		idleClock += dt or 0
 		idleStepAccum += dt or 0
-		if idleStepAccum < IDLE_STEP and not forceIdleRender then return end
-		local stepDt = idleStepAccum
-		idleStepAccum, forceIdleRender = 0, false
+		if idleStepAccum + 0.000001 < IDLE_STEP and not forceIdleRender then return end
+		idleStepAccum, forceIdleRender = idleStepAccum % IDLE_STEP, false
+		if idleStepAccum > IDLE_STEP - 0.000001 then idleStepAccum = 0 end
+		local camera = Workspace.CurrentCamera
+		local cameraPosition = camera and camera.CFrame.Position
 		local index = 0
 		for i, node in ipairs(idleGeometry) do
-			node.Angles += node.AngularSpeed * stepDt
-			local bob = Vector3.new(0, math.sin(idleClock * 0.3 + i) * 0.25, 0)
-			local runeCF = CFrame.new(idleOrigin + node.Offset + bob)
-				* CFrame.Angles(node.Angles.X, node.Angles.Y, node.Angles.Z)
+			local phase = node.MotionPhase
+			local wave = math.clamp((alpha - node.RevealDelay) / (1 - node.RevealDelay), 0, 1)
+			local visibility = wave * wave * (3 - 2 * wave)
+			local breath = math.sin(idleClock * 0.24 + phase)
+			local drift = Vector3.new(math.sin(idleClock * 0.16 + phase) * 0.3,
+				math.sin(idleClock * 0.3 + phase) * 0.55 - (1 - visibility) * 0.7,
+				math.cos(idleClock * 0.13 + phase) * 0.3)
+			local position = idleOrigin + node.Offset * (1 + breath * 0.012) + drift
+			node.Angles = node.BaseAngles + Vector3.new(math.sin(idleClock * 0.21 + phase) * 0.06,
+				math.sin(idleClock * 0.12 + phase) * 0.14, math.cos(idleClock * 0.17 + phase) * 0.045)
+			if cameraPosition then
+				-- Знаки у самой камеры мягко растворяются, а не закрывают экран.
+				local clearance = math.clamp(((position - cameraPosition).Magnitude - 4) / 4, 0, 1)
+				visibility *= clearance * clearance * (3 - 2 * clearance)
+			end
+			node.RenderAlpha = visibility
+			local glow = 0.97 + 0.03 * math.sin(idleClock * 0.6 + phase)
+			local runeCF = CFrame.new(position) * CFrame.Angles(node.Angles.X, node.Angles.Y, node.Angles.Z)
 			for _, stroke in ipairs(node.Strokes) do
 				local part = stroke.Part
 				if part.Parent then
 					index += 1
 					idleFrames[index] = runeCF * stroke.LocalCFrame
-					part.Transparency = 1 - alpha * node.Brightness
+					part.Transparency = 1 - visibility * node.Brightness * glow
 				end
 			end
 		end
 		-- Один пакет вместо сотен отдельных сигналов CFrame на каждом кадре.
 		Workspace:BulkMoveTo(idleParts, idleFrames, Enum.BulkMoveMode.FireCFrameChanged)
-		local linkTransparency = NumberSequence.new(1 - alpha * 0.25)
+		local linkTransparency = NumberSequence.new(1 - alpha * alpha * 0.18)
 		for _, beam in ipairs(idleLinks) do
 			if beam.Parent then beam.Enabled = true beam.Transparency = linkTransparency end
 		end
@@ -7428,7 +7486,7 @@ end
 		IdleBloom.Intensity, IdleBloom.Size, IdleBloom.Threshold = 0, 32, 1
 		IdleBloom.Parent = Lighting -- Только Bloom; ни PointLight, ни изменение Ambient.
 		trackInst(IdleBloom)
-		IdleCloud = makeIdlePart("TempoIdleCloud", Vector3.new(52, 24, 52))
+		IdleCloud = makeIdlePart("TempoIdleCloud", Vector3.new(60, 26, 60))
 		CosmeticObjects.IdleCloud = IdleCloud
 		local pe = Instance.new("ParticleEmitter")
 		pe.Name = "TempoIdleSparks"
@@ -7437,8 +7495,8 @@ end
 		pe.Enabled, pe.Rate = true, 0
 		pe.Lifetime, pe.Speed = NumberRange.new(2, 5), NumberRange.new(0, 0.25)
 		pe.SpreadAngle = Vector2.new(180, 180)
-		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15),
-			NumberSequenceKeypoint.new(0.2, 0.45), NumberSequenceKeypoint.new(1, 0) })
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(0.2, 0.3), NumberSequenceKeypoint.new(1, 0) })
 		pe.LightEmission, pe.LightInfluence = 1, 0
 		pe.LockedToPart, pe.VelocityInheritance = false, 0
 		pe.Color, pe.Parent = ColorSequence.new(State.IdleParticleColor), IdleCloud
@@ -7451,9 +7509,8 @@ end
 				or idleRandom:NextNumber(0.55, 1.6))
 			local thickness = math.clamp(scale * 0.095, 0.065, 0.24)
 			local node = { Strokes = {}, Offset = Vector3.zero, Angles = Vector3.zero,
-				Brightness = idleRandom:NextNumber(0.85, 1),
-				AngularSpeed = Vector3.new(idleRandom:NextNumber(-0.02, 0.02),
-					idleRandom:NextNumber(-0.045, 0.045), idleRandom:NextNumber(-0.025, 0.025)) }
+				MotionPhase = idleRandom:NextNumber(0, math.pi * 2),
+				Brightness = idleRandom:NextNumber(0.85, 1) }
 			local function addStroke(a, b)
 				local direction = b - a
 				local length = direction.Magnitude
@@ -7501,21 +7558,29 @@ end
 			end
 			idleGeometry[i] = node
 		end
+		layoutIdleGeometry()
 		for i = 1, 18 do
-			local a = idleGeometry[(i * 5) % IDLE_POOL_SIZE + 1].Strokes[1].Part
-			local b = idleGeometry[(i * 5 + 13) % IDLE_POOL_SIZE + 1].Strokes[1].Part
+			local sourceIndex = (i * 5) % IDLE_POOL_SIZE + 1
+			local sourceNode = idleGeometry[sourceIndex]
+			local targetNode, bestDistance = nil, math.huge
+			for j, candidate in ipairs(idleGeometry) do
+				local distance = (sourceNode.Offset - candidate.Offset).Magnitude
+				if j ~= sourceIndex and distance < bestDistance then
+					targetNode, bestDistance = candidate, distance
+				end
+			end
+			local a, b = sourceNode.Strokes[1].Part, targetNode.Strokes[1].Part
 			local att0, att1 = Instance.new("Attachment"), Instance.new("Attachment")
 			att0.Parent, att1.Parent = a, b
 			local beam = Instance.new("Beam")
 			beam.Name = "TempoIdleRuneLink"
 			beam.Attachment0, beam.Attachment1 = att0, att1
-			beam.Width0, beam.Width1 = 0.018, 0.018
+			beam.Width0, beam.Width1 = 0.012, 0.012
 			beam.LightEmission, beam.LightInfluence, beam.FaceCamera = 1, 0, true
 			beam.Color, beam.Transparency = ColorSequence.new(State.IdleParticleColor), NumberSequence.new(1)
 			beam.Enabled, beam.Parent = false, folder
 			table.insert(idleLinks, beam)
 		end
-		layoutIdleGeometry()
 		CosmeticObjects.ApplyIdleMagicColor()
 	end
 

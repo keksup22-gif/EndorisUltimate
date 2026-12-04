@@ -30,10 +30,10 @@ local IdleCloud, IdleBloom, hostHRP
 local IdleBlend={Value=0}
 local idleGeometry,idleTweens,idleParts,idleFrames,idleLinks={},{},{},{},{}
 local idleActive,idleVisible=false,false
-local idleOrigin
+local idleOrigin,idleTargetOrigin,idlePendingOrigin
 local idleClock,idleStepAccum=0,0
 local forceIdleRender=true
-local IDLE_RATE,IDLE_POOL_SIZE,IDLE_STEP=200,96,1/30
+local IDLE_RATE,IDLE_POOL_SIZE,IDLE_STEP=200,96,1/60
 local lastIdleColor,lastInputColor,lastIdlePreset,lastAutoMode,lastHideMode
 local idleStyleAccum,idleShaderSuppressed=0,false
 local TempoEffects=TempoEffects or {}
@@ -45,7 +45,7 @@ local TweenInfo={new=function() return {} end}
 local TweenService={Create=function(_,obj,info,goals)
  return {Play=function() for k,v in pairs(goals) do obj[k]=v end end,Cancel=function() end}
 end}
-Enum.EasingStyle={Linear='Linear'} Enum.EasingDirection={Out='Out'}
+Enum.EasingStyle={Linear='Linear',Sine='Sine'} Enum.EasingDirection={Out='Out',InOut='InOut'}
 Enum.BulkMoveMode={FireCFrameChanged='FireCFrameChanged'}
 `;
 const harness = `
@@ -55,7 +55,8 @@ local mt = {}
 function Vector3.new(x,y,z) return setmetatable({X=x,Y=y,Z=z}, mt) end
 Vector3.zero=Vector3.new(0,0,0)
 mt.__add = function(a,b) return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
-mt.__mul = function(a,b) return Vector3.new(a.X*b.X,a.Y*b.Y,a.Z*b.Z) end
+mt.__sub = function(a,b) return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+mt.__mul = function(a,b) if type(b)=="number" then return Vector3.new(a.X*b,a.Y*b,a.Z*b) end return Vector3.new(a.X*b.X,a.Y*b.Y,a.Z*b.Z) end
 mt.__index = function(a,k) if k == 'Magnitude' then return math.sqrt(a.X*a.X+a.Y*a.Y+a.Z*a.Z) end end
 local CFrame = {new = function(v) return v end}
 local Workspace={BulkMoveTo=function() end}
@@ -363,6 +364,7 @@ local function eq(a,b,label) assert(a==b,label..': '..tostring(a)..' ~= '..tostr
 local function near(a,b,label) assert(math.abs(a-b)<0.00001,label..': '..tostring(a)..' ~= '..tostring(b)) end
 local Vector3,vecmt={},{}
 function Vector3.new(x,y,z) return setmetatable({X=x,Y=y,Z=z,Kind='Vector3'},vecmt) end
+vecmt.__eq=function(a,b) return a.X==b.X and a.Y==b.Y and a.Z==b.Z end
 vecmt.__add=function(a,b) return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
 vecmt.__sub=function(a,b) return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
 vecmt.__mul=function(a,b)
@@ -387,7 +389,7 @@ local NumberSequenceKeypoint={new=function(t,v) return {Time=t,Value=v} end}
 local NumberSequence={new=function(v) return {Kind='NumberSequence',Keypoints=type(v)=='table' and v or {{Value=v}}} end}
 local ColorSequence={new=function(v) return {Keypoints={{Value=v}}} end}
 local Enum={ParticleEmitterShape={Box='Box'},ParticleEmitterShapeStyle={Volume='Volume'},
- EasingStyle={Linear='Linear'},EasingDirection={Out='Out'},Material={Neon='Neon',Air='Air'},
+ EasingStyle={Linear='Linear',Sine='Sine'},EasingDirection={Out='Out',InOut='InOut'},Material={Neon='Neon',Air='Air'},
  BulkMoveMode={FireCFrameChanged='FireCFrameChanged'},HumanoidStateType={Physics='Physics',FallingDown='FallingDown',Ragdoll='Ragdoll'}}
 local Random={new=function()
  local n=0
@@ -433,7 +435,8 @@ local clock=0
 local tweens,debris={},{}
 local TweenInfo={new=function(time,style,direction) return {Time=time,Style=style,Direction=direction} end}
 local TweenService={Create=function(_,obj,info,goals)
- assert(info.Time==0.8 or (info.Time>=8 and info.Time<=30),'bounded slow rune fade')
+ assert(info.Time==2.4 or info.Time==1.6 or (info.Time>=8 and info.Time<=30),'bounded smooth rune fades')
+ eq(info.Style,'Sine','sinusoidal easing') eq(info.Direction,'InOut','gentle transition endpoints')
  local tween={Object=obj,Info=info,Goals=goals}
  function tween:Play()
   self.Started=clock self.Start={}
@@ -451,7 +454,8 @@ local function advance(dt)
  clock+=dt
  for _,t in ipairs(tweens) do
   if t.Started and not t.Cancelled then
-   local alpha=math.clamp((clock-t.Started)/t.Info.Time,0,1)
+   local progress=math.clamp((clock-t.Started)/t.Info.Time,0,1)
+   local alpha=0.5-0.5*math.cos(progress*math.pi)
    for k,v in pairs(t.Goals) do t.Object[k]=t.Start[k]+(v-t.Start[k])*alpha end
   end
  end
@@ -502,13 +506,16 @@ eq(oldRune.Destroyed,true,'legacy rune billboard removed') eq(nametag.Destroyed,
 eq(#IDLE_GLYPHS,12,'twelve different stroke glyphs') eq(#idleGeometry,96,'ninety-six runes')
 eq(#idleParts,461,'bounded spatial stroke pool') eq(#debris,462,'every spatial stroke and cloud gets Debris')
 eq(#idleLinks,18,'thin constellation links') eq(IdlePE.Rate,0,'starts inactive')
-eq(IdleCloud.Size.X,52,'large cloud') eq(IdleCloud.Transparency,1,'invisible emission volume')
+eq(IdleCloud.Size.X,60,'larger atmospheric volume') eq(IdleCloud.Transparency,1,'invisible emission volume')
 eq(IdlePE.ShapeStyle,'Volume','real volumetric particles') eq(IdleBloom.Intensity,0,'no idle glow before activation')
 local xplus,xminus,zplus,zminus,top=false,false,false,false,false
 for _,node in ipairs(idleGeometry) do
  xplus=xplus or node.Offset.X>0 xminus=xminus or node.Offset.X<0
  zplus=zplus or node.Offset.Z>0 zminus=zminus or node.Offset.Z<0 top=top or node.Offset.Y>10
- assert(node.Offset.Y>=-1.2,'runes not buried under the floor')
+ assert(node.Offset.Y>=-0.8,'runes not buried under the floor')
+ local radial=math.sqrt(node.Offset.X*node.Offset.X+node.Offset.Z*node.Offset.Z)
+ assert(radial>=11.999 and radial<=28.001,'comfortable twelve-to-twenty-eight stud clearance')
+ assert(node.RevealDelay>=0 and node.RevealDelay<0.4,'bounded layered appearance delay')
  for _,stroke in ipairs(node.Strokes) do
   eq(stroke.Part.Material,'Neon','stroke material') eq(stroke.Part.Anchored,true,'anchored stroke')
   eq(stroke.Part.CanCollide,false,'no collisions') eq(stroke.Part.CanQuery,false,'no raycast interception')
@@ -520,22 +527,44 @@ assert(xplus and xminus and zplus and zminus and top,'surrounds player and fills
 local firstFolder=IdleFolder createIdleMagic(char) eq(IdleFolder,firstFolder,'creation idempotent')
 heartbeat(4.99) eq(idleActive,false,'not active before five seconds')
 heartbeat(0.02) eq(idleActive,true,'activates after five seconds') eq(#tweens,1,'one shared fade-in tween')
-advance(0.8) heartbeat(1/30) eq(IdlePE.Rate,200,'full spark density')
+advance(0.6) heartbeat(1/30)
+local revealing=0 for _,node in ipairs(idleGeometry) do if (node.RenderAlpha or 0)>0 then revealing+=1 end end
+assert(revealing>0 and revealing<96,'runes reveal in layers instead of all at once')
+advance(1.8) heartbeat(1/30) eq(IdlePE.Rate,200,'full spark density')
 for _,node in ipairs(idleGeometry) do
- for _,stroke in ipairs(node.Strokes) do assert(stroke.Part.Transparency<0.2,'visible outline runes') end
+ for _,stroke in ipairs(node.Strokes) do assert(stroke.Part.Transparency<0.21,'visible outline runes') end
 end
-assert(IdleBloom.Intensity>0,'scoped glow activates') eq(IdlePE.BurstCount,150,'initial spark burst')
+assert(IdleBloom.Intensity>0,'scoped glow activates') eq(IdlePE.BurstCount,nil,'no abrupt spark burst')
 local created=#instances local angle=idleGeometry[1].Angles.Y local callsBefore=bulkCalls
 for i=1,120 do heartbeat(1/60) end
 eq(#instances,created,'no allocations during steady-state animation') eq(#tweens,1,'no per-frame tween creation')
-assert(bulkCalls-callsBefore<=61,'geometry updates at most thirty times per second')
+eq(bulkCalls-callsBefore,120,'one smooth bulk pose per frame at sixty FPS')
 assert(idleGeometry[1].Angles.Y~=angle,'runes rotate slowly')
+-- Motion is analytic rather than frame-count dependent; cadence retains fractional time.
+local baseClock=idleClock local baseOrigin=idleOrigin
+idleStepAccum=0 local startCalls=bulkCalls
+for i=1,75 do heartbeat(1/75) end
+assert(bulkCalls-startCalls>=59 and bulkCalls-startCalls<=61,'seventy-five FPS does not degrade animation to thirty-seven FPS')
+local pose75=idleGeometry[1].Strokes[1].Part.CFrame.Position
+idleClock=baseClock idleOrigin=baseOrigin idleStepAccum=0
+for i=1,60 do heartbeat(1/60) end
+local pose60=idleGeometry[1].Strokes[1].Part.CFrame.Position
+near(pose75.X,pose60.X,'frame-rate-independent X drift') near(pose75.Y,pose60.Y,'frame-rate-independent Y drift')
+near(pose75.Z,pose60.Z,'frame-rate-independent Z drift')
+-- Near-camera glyphs fade out instead of filling the user's screen.
+Workspace.CurrentCamera={CFrame={Position=idleGeometry[1].Strokes[1].Part.CFrame.Position}}
+heartbeat(1/30) eq(idleGeometry[1].RenderAlpha,0,'camera bubble hides a near glyph')
+Workspace.CurrentCamera.CFrame.Position=Vector3.new(1000,1000,1000)
+heartbeat(1/30) near(idleGeometry[1].RenderAlpha,1,'glyph returns when camera has clearance')
+Workspace.CurrentCamera=nil
+local stableOffset=idleGeometry[2].Offset
 local origin=idleOrigin hrp.Position=Vector3.new(50,7,60) hum.MoveDirection=Vector3.new(1,0,0)
 heartbeat(1/30) eq(idleActive,false,'moving cancels afk') eq(#tweens,2,'one shared fade-out tween')
 eq(tweens[2].Info.Time,12,'twelve-second fade by default') eq(idleOrigin,origin,'cloud stays behind when player leaves')
 advance(6) heartbeat(1/30) near(IdlePE.Rate,100,'half-density at six seconds')
 for _,node in ipairs(idleGeometry) do
- for _,stroke in ipairs(node.Strokes) do near(stroke.Part.Transparency,1-0.5*node.Brightness,'half-opacity at six seconds') end
+ assert(node.RenderAlpha>=0 and node.RenderAlpha<=0.5,'staggered soft opacity halfway through fade')
+ for _,stroke in ipairs(node.Strokes) do assert(stroke.Part.Transparency>0.49 and stroke.Part.Transparency<1,'soft fade remains visible at six seconds') end
 end
 State.IdleParticleColor='cyan' CosmeticObjects.ApplyIdleMagicColor()
 eq(IdlePE.Color.Keypoints[1].Value,'cyan','immediate particle recolor')
@@ -543,8 +572,11 @@ for _,part in ipairs(idleParts) do eq(part.Color,'cyan','immediate stroke recolo
 for _,beam in ipairs(idleLinks) do eq(beam.Color.Keypoints[1].Value,'cyan','immediate link recolor') end
 -- Reactivate during fade and ensure old fade cannot hide the new cloud.
 hum.MoveDirection=Vector3.zero State.IdleTime=5 heartbeat(1/30)
-eq(tweens[2].Cancelled,true,'reactivation cancels old fade') eq(idleOrigin,hrp.Position,'new activation uses new location')
-advance(12) heartbeat(1/30) eq(IdlePE.Rate,200,'cancelled fade cannot stop reactivated aura')
+eq(tweens[2].Cancelled,true,'reactivation cancels old fade') eq(idleOrigin,origin,'visible field does not teleport on distant reactivation')
+eq(idlePendingOrigin,hrp.Position,'distant activation is queued behind soft dissolve')
+advance(1.6) heartbeat(1/30) eq(idleOrigin,hrp.Position,'field moves only while fully transparent')
+eq(idlePendingOrigin,nil,'distant rebase completed') eq(idleGeometry[2].Offset,stableOffset,'rebase keeps stable rune composition')
+advance(2.4) heartbeat(1/30) eq(IdlePE.Rate,200,'cancelled fade cannot stop reactivated aura')
 hum.State='Physics' heartbeat(1/30) eq(State.IdleTime,0,'ragdoll resets timer')
 eq(tweens[#tweens].Info.Time,12,'ragdoll uses slow fade')
 advance(12) heartbeat(1/30) eq(IdlePE.Rate,0,'all emission ends after fade')
@@ -554,9 +586,20 @@ eq(IdleBloom.Intensity,0,'aura glow fades away')
 hum.State='Running' hum.FloorMaterial='Air' State.IdleTime=9 heartbeat(1/30)
 eq(State.IdleTime,0,'falling or jumping is not standing afk') hum.FloorMaterial='Ground'
 -- Configurable long fade remains bounded and does not create per-stroke tweens.
-State.IdleRuneFadeTime=25 State.IdleTime=5 heartbeat(1/30) advance(0.8) heartbeat(1/30)
+State.IdleRuneFadeTime=25 State.IdleTime=5 heartbeat(1/30) advance(2.4) heartbeat(1/30)
 CosmeticObjects.SetIdleAuraActive(false) eq(tweens[#tweens].Info.Time,25,'configurable twenty-five second fade')
 advance(25) stepIdleStorm(false,1/30)
+-- Nearby reactivation preserves the field and eases its centre without a visible reset.
+State.IdleTime=5 heartbeat(1/30) advance(2.4) heartbeat(1/30)
+local nearbyOrigin=idleOrigin local nearbyOffset=idleGeometry[2].Offset
+hrp.Position=nearbyOrigin+Vector3.new(2,0,0) hum.MoveDirection=Vector3.new(1,0,0)
+heartbeat(1/30) advance(0.6) heartbeat(1/30)
+hum.MoveDirection=Vector3.zero State.IdleTime=5 heartbeat(1/30)
+eq(idlePendingOrigin,nil,'nearby resume does not need a distant dissolve')
+eq(idleGeometry[2].Offset,nearbyOffset,'nearby resume does not reshuffle glyphs')
+assert(idleOrigin.X>nearbyOrigin.X and idleOrigin.X<hrp.Position.X,'nearby centre interpolates instead of snapping')
+for i=1,120 do advance(1/60) heartbeat(1/60) end
+assert((hrp.Position-idleOrigin).Magnitude<0.15,'nearby centre converges smoothly')
 -- True spatial glyphs have rods at multiple depths, not just thicker 2D line art.
 local spatialCount=0 for _,node in ipairs(idleGeometry) do if node.Spatial then spatialCount+=1 end end
 eq(spatialCount,26,'twenty-six glyphs have genuinely spatial edge arrangements')
@@ -571,7 +614,7 @@ assert(positive and negative,'featured rune genuinely spans front and back depth
 PRESETS.Night={Brightness=1.8,OutdoorAmbient=Color3.fromRGB(100,110,150),ColorShiftTop=Color3.fromRGB(100,140,255)}
 PRESETS.Bright={Brightness=2.3,OutdoorAmbient=Color3.fromRGB(180,180,200),ColorShiftTop=Color3.fromRGB(255,225,180)}
 State.ActivePreset='Night' State.IdleAutoShaderColor=true State.IdleHideOnBrightShaders=true
-TempoEffects.SyncIdleRuneStyle() State.IdleTime=5 heartbeat(1/30) advance(0.8) heartbeat(1/30)
+TempoEffects.SyncIdleRuneStyle() State.IdleTime=5 heartbeat(1/30) advance(2.4) heartbeat(1/30)
 local blue=IdlePE.Color.Keypoints[1].Value local hue=blue:ToHSV()
 assert(hue>0.5 and hue<0.75,'night shader makes runes blue')
 for _,part in ipairs(idleParts) do eq(part.Color,blue,'all spatial edges use shader palette') end
@@ -583,12 +626,18 @@ eq(IdlePE.Rate,0,'no spark emission on bright shader') eq(IdlePE.ClearCount,clea
 eq(IdleBloom.Intensity,0,'no extra bloom on bright shader')
 for _,part in ipairs(idleParts) do eq(part.Transparency,1,'no visible runes on bright shader') end
 for i=1,10 do heartbeat(1/30) end eq(IdlePE.ClearCount,clears+1,'no repeated particle clears')
-State.ActivePreset='Night' TempoEffects.SyncIdleRuneStyle() heartbeat(1/30) advance(0.8) heartbeat(1/30)
+State.ActivePreset='Night' TempoEffects.SyncIdleRuneStyle() heartbeat(1/30) advance(2.4) heartbeat(1/30)
 near(IdlePE.Rate,200,'return to dark shader restores afk aura')
 State.ActivePreset='Bright' State.IdleHideOnBrightShaders=false TempoEffects.SyncIdleRuneStyle() heartbeat(1/30)
 eq(CosmeticObjects.IdleShaderSuppressed,false,'user can override bright preset suppression')
 State.IdleAutoShaderColor=false State.IdleParticleColor='manual-cyan' CosmeticObjects.ApplyIdleMagicColor()
 eq(IdlePE.Color.Keypoints[1].Value,'manual-cyan','manual color override still works')
+local oldOrigin=idleOrigin
+stepIdleStorm(false,1/30) advance(0.6) stepIdleStorm(false,1/30)
+hrp.Position=oldOrigin+Vector3.new(40,0,0) stepIdleStorm(true,1/30)
+assert(idlePendingOrigin~=nil,'distant move queues reveal')
+stepIdleStorm(false,1/30) eq(idlePendingOrigin,nil,'movement cancels pending distant reveal')
+advance(2) stepIdleStorm(false,1/30) eq(idleOrigin,oldOrigin,'cancelled pending reveal never teleports field')
 local removed=idleParts[3] removed:Destroy() eq(idleMagicValid(hrp),false,'missing stroke invalidates effect')
 State.IdleTime=9 createIdleMagic(char) eq(idleMagicValid(hrp),true,'missing stroke restored')
 eq(firstFolder.Destroyed,true,'old rune pool cleaned') eq(State.IdleTime,9,'repair preserves timer')
@@ -604,7 +653,7 @@ State.IdleVFXEnabled=false createIdleMagic(nextChar) eq(#idleGeometry,0,'disable
 State.IdleVFXEnabled=true
 local waiting={FindFirstChild=function() return nil end,WaitForChild=function() clearIdleMagic() return hrp end}
 LocalPlayer.Character=waiting createIdleMagic(waiting) eq(#idleGeometry,0,'cleanup cancels pending creation')
-return 'PASS: 96 stroke runes, geometry coverage, five-second AFK, slow fades/reversal, color, batching, Debris, respawn and cleanup'
+return 'PASS: smooth layered runes, distance/camera clearance, frame-rate independence, near/far reactivation, shaders, fade, Debris and cleanup'
 `;
 console.log(...await state.loadstring(lifecycle, 'tempo-rune-lifecycle', true)());
 
