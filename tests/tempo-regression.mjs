@@ -34,7 +34,10 @@ local idleOrigin
 local idleClock,idleStepAccum=0,0
 local forceIdleRender=true
 local IDLE_RATE,IDLE_POOL_SIZE,IDLE_STEP=200,96,1/30
-local lastIdleColor
+local lastIdleColor,lastInputColor,lastIdlePreset,lastAutoMode,lastHideMode
+local idleStyleAccum,idleShaderSuppressed=0,false
+local TempoEffects=TempoEffects or {}
+TempoEffects.ResolveIdleRuneStyle=function() return State.IdleParticleColor,false end
 local idleRandom={NextNumber=function(_,lo,hi) return (lo+hi)/2 end}
 local function cancelIdleTweens() table.clear(idleTweens) end
 local NumberSequence={new=function(v) return v end}
@@ -332,12 +335,36 @@ const idleController = between('\tlocal hostHRP, hostCharacter', '\n\t-- Осн�
 if (/Instance\.new\("(?:PointLight|BillboardGui|SpecialMesh)"\)/.test(idleController)) {
   throw new Error('Rune glyphs must be actual neon strokes, not rune sprites, lights or wedge meshes');
 }
+const runeStyle = between('TempoEffects.ResolveIdleRuneStyle = function()', '\n-- Проверка технологии рендера');
+const catalog = between('local PRESETS = {', '\nlocal TempoEffects = {');
+const colorMock = `
+local Color3,colorMethods={},{}
+local colorMT={__index=colorMethods,__eq=function(a,b) return a.R==b.R and a.G==b.G and a.B==b.B end}
+function Color3.new(r,g,b) return setmetatable({R=r,G=g,B=b},colorMT) end
+function Color3.fromRGB(r,g,b) return Color3.new(r/255,g/255,b/255) end
+function colorMethods:ToHSV()
+ local hi,lo=math.max(self.R,self.G,self.B),math.min(self.R,self.G,self.B)
+ local d=hi-lo local h=0
+ if d>0 then
+  if hi==self.R then h=((self.G-self.B)/d)%6 elseif hi==self.G then h=(self.B-self.R)/d+2 else h=(self.R-self.G)/d+4 end
+  h/=6
+ end
+ return h,hi==0 and 0 or d/hi,hi
+end
+function Color3.fromHSV(h,s,v)
+ local c=v*s local x=c*(1-math.abs((h*6)%2-1)) local m=v-c local r,g,b
+ if h<1/6 then r,g,b=c,x,0 elseif h<2/6 then r,g,b=x,c,0 elseif h<3/6 then r,g,b=0,c,x
+ elseif h<4/6 then r,g,b=0,x,c elseif h<5/6 then r,g,b=x,0,c else r,g,b=c,0,x end
+ return Color3.new(r+m,g+m,b+m)
+end
+`;
 const lifecycle = `
 local function eq(a,b,label) assert(a==b,label..': '..tostring(a)..' ~= '..tostring(b)) end
 local function near(a,b,label) assert(math.abs(a-b)<0.00001,label..': '..tostring(a)..' ~= '..tostring(b)) end
 local Vector3,vecmt={},{}
 function Vector3.new(x,y,z) return setmetatable({X=x,Y=y,Z=z,Kind='Vector3'},vecmt) end
 vecmt.__add=function(a,b) return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+vecmt.__sub=function(a,b) return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
 vecmt.__mul=function(a,b)
  if type(b)=='number' then return Vector3.new(a.X*b,a.Y*b,a.Z*b) end
  return Vector3.new(a.X*b.X,a.Y*b.Y,a.Z*b.Z)
@@ -351,6 +378,9 @@ function CFrame.new(v,y,z)
  return setmetatable({Position=y and Vector3.new(v,y,z) or v,Angles=Vector3.zero,LookVector=Vector3.new(0,0,-1)},cfmt)
 end
 function CFrame.Angles(x,y,z) return setmetatable({Position=Vector3.zero,Angles=Vector3.new(x,y,z)},cfmt) end
+function CFrame.lookAt(position,target,up)
+ local frame=CFrame.new(position) frame.Target=target frame.Up=up return frame
+end
 cfmt.__mul=function(a,b) return setmetatable({Position=a.Position+b.Position,Angles=a.Angles+b.Angles},cfmt) end
 local NumberRange={new=function(a,b) return {Min=a,Max=b or a} end}
 local NumberSequenceKeypoint={new=function(t,v) return {Time=t,Value=v} end}
@@ -398,6 +428,7 @@ function methods:Destroy()
  self.Parent=nil self.Destroyed=true
 end
 function methods:Emit(n) self.BurstCount=(self.BurstCount or 0)+n end
+function methods:Clear() self.ClearCount=(self.ClearCount or 0)+1 end
 local clock=0
 local tweens,debris={},{}
 local TweenInfo={new=function(time,style,direction) return {Time=time,Style=style,Direction=direction} end}
@@ -449,9 +480,13 @@ function Workspace:BulkMoveTo(parts,frames,mode)
  bulkCalls+=1
 end
 local Lighting={}
+${colorMock}
+local PRESETS={}
+local TempoEffects={ResolvePresetName=function(name) return name end}
 local State={IdleVFXEnabled=true,IdleParticleColor='gold',IdleTime=0,IdleRuneFadeTime=12}
 local CosmeticObjects={}
 local LocalPlayer={CharacterAdded=signal(),CharacterRemoving=signal()}
+${runeStyle}
 ${idleController}
 local tick=function() return clock end
 local ActiveGrabFX={}
@@ -465,7 +500,7 @@ local nametag=Instance.new('BillboardGui') nametag.Name='_Tempo_Nametag' nametag
 LocalPlayer.Character=char LocalPlayer.CharacterAdded.callback(char)
 eq(oldRune.Destroyed,true,'legacy rune billboard removed') eq(nametag.Destroyed,nil,'nametag not removed')
 eq(#IDLE_GLYPHS,12,'twelve different stroke glyphs') eq(#idleGeometry,96,'ninety-six runes')
-eq(#idleParts,320,'bounded reusable stroke pool') eq(#debris,321,'every stroke and cloud gets Debris')
+eq(#idleParts,461,'bounded spatial stroke pool') eq(#debris,462,'every spatial stroke and cloud gets Debris')
 eq(#idleLinks,18,'thin constellation links') eq(IdlePE.Rate,0,'starts inactive')
 eq(IdleCloud.Size.X,52,'large cloud') eq(IdleCloud.Transparency,1,'invisible emission volume')
 eq(IdlePE.ShapeStyle,'Volume','real volumetric particles') eq(IdleBloom.Intensity,0,'no idle glow before activation')
@@ -478,7 +513,7 @@ for _,node in ipairs(idleGeometry) do
   eq(stroke.Part.Material,'Neon','stroke material') eq(stroke.Part.Anchored,true,'anchored stroke')
   eq(stroke.Part.CanCollide,false,'no collisions') eq(stroke.Part.CanQuery,false,'no raycast interception')
   eq(stroke.Part.Transparency,1,'hidden until afk')
-  assert(stroke.Part.Size.Y>stroke.Part.Size.X,'long thin rune strokes, not filled wedges')
+  assert(stroke.Part.Size.Z>stroke.Part.Size.X,'volumetric rods aligned to 3D edges')
  end
 end
 assert(xplus and xminus and zplus and zminus and top,'surrounds player and fills overhead')
@@ -522,6 +557,38 @@ eq(State.IdleTime,0,'falling or jumping is not standing afk') hum.FloorMaterial=
 State.IdleRuneFadeTime=25 State.IdleTime=5 heartbeat(1/30) advance(0.8) heartbeat(1/30)
 CosmeticObjects.SetIdleAuraActive(false) eq(tweens[#tweens].Info.Time,25,'configurable twenty-five second fade')
 advance(25) stepIdleStorm(false,1/30)
+-- True spatial glyphs have rods at multiple depths, not just thicker 2D line art.
+local spatialCount=0 for _,node in ipairs(idleGeometry) do if node.Spatial then spatialCount+=1 end end
+eq(spatialCount,26,'twenty-six glyphs have genuinely spatial edge arrangements')
+eq(#idleGeometry[2].Strokes,12,'diamond is a twelve-edge octahedron')
+eq(#idleGeometry[12].Strokes,6,'triangle is a six-edge tetrahedron')
+assert(#idleGeometry[1].Strokes==8 and idleGeometry[1].Spatial,'large H has front/back and connecting edges')
+local positive,negative=false,false
+for _,stroke in ipairs(idleGeometry[1].Strokes) do
+ positive=positive or stroke.LocalCFrame.Position.Z>0 negative=negative or stroke.LocalCFrame.Position.Z<0
+end
+assert(positive and negative,'featured rune genuinely spans front and back depths')
+PRESETS.Night={Brightness=1.8,OutdoorAmbient=Color3.fromRGB(100,110,150),ColorShiftTop=Color3.fromRGB(100,140,255)}
+PRESETS.Bright={Brightness=2.3,OutdoorAmbient=Color3.fromRGB(180,180,200),ColorShiftTop=Color3.fromRGB(255,225,180)}
+State.ActivePreset='Night' State.IdleAutoShaderColor=true State.IdleHideOnBrightShaders=true
+TempoEffects.SyncIdleRuneStyle() State.IdleTime=5 heartbeat(1/30) advance(0.8) heartbeat(1/30)
+local blue=IdlePE.Color.Keypoints[1].Value local hue=blue:ToHSV()
+assert(hue>0.5 and hue<0.75,'night shader makes runes blue')
+for _,part in ipairs(idleParts) do eq(part.Color,blue,'all spatial edges use shader palette') end
+local clears=IdlePE.ClearCount or 0
+State.ActivePreset='Bright' TempoEffects.SyncIdleRuneStyle()
+eq(CosmeticObjects.IdleShaderSuppressed,true,'bright shader auto-disables effect')
+eq(State.IdleVFXEnabled,true,'shader suppression preserves user toggle')
+eq(IdlePE.Rate,0,'no spark emission on bright shader') eq(IdlePE.ClearCount,clears+1,'old sparks cleared only on transition')
+eq(IdleBloom.Intensity,0,'no extra bloom on bright shader')
+for _,part in ipairs(idleParts) do eq(part.Transparency,1,'no visible runes on bright shader') end
+for i=1,10 do heartbeat(1/30) end eq(IdlePE.ClearCount,clears+1,'no repeated particle clears')
+State.ActivePreset='Night' TempoEffects.SyncIdleRuneStyle() heartbeat(1/30) advance(0.8) heartbeat(1/30)
+near(IdlePE.Rate,200,'return to dark shader restores afk aura')
+State.ActivePreset='Bright' State.IdleHideOnBrightShaders=false TempoEffects.SyncIdleRuneStyle() heartbeat(1/30)
+eq(CosmeticObjects.IdleShaderSuppressed,false,'user can override bright preset suppression')
+State.IdleAutoShaderColor=false State.IdleParticleColor='manual-cyan' CosmeticObjects.ApplyIdleMagicColor()
+eq(IdlePE.Color.Keypoints[1].Value,'manual-cyan','manual color override still works')
 local removed=idleParts[3] removed:Destroy() eq(idleMagicValid(hrp),false,'missing stroke invalidates effect')
 State.IdleTime=9 createIdleMagic(char) eq(idleMagicValid(hrp),true,'missing stroke restored')
 eq(firstFolder.Destroyed,true,'old rune pool cleaned') eq(State.IdleTime,9,'repair preserves timer')
@@ -540,4 +607,53 @@ LocalPlayer.Character=waiting createIdleMagic(waiting) eq(#idleGeometry,0,'clean
 return 'PASS: 96 stroke runes, geometry coverage, five-second AFK, slow fades/reversal, color, batching, Debris, respawn and cleanup'
 `;
 console.log(...await state.loadstring(lifecycle, 'tempo-rune-lifecycle', true)());
+
+
+const presetPolicy = `
+${colorMock}
+${catalog}
+local State={IdleParticleColor=Color3.fromRGB(255,160,24),IdleAutoShaderColor=true,IdleHideOnBrightShaders=true}
+local Lighting={Brightness=2,ExposureCompensation=0}
+local TempoEffects={ResolvePresetName=function(name) return name end}
+${runeStyle}
+local count,hidden=0,{}
+for name,preset in pairs(PRESETS) do
+ State.ActivePreset=name
+ local color,blocked=TempoEffects.ResolveIdleRuneStyle()
+ assert(type(blocked)=='boolean','visibility policy must be boolean for '..name)
+ local h,s,v=color:ToHSV()
+ assert(h>=0 and h<=1 and s>=0.5 and s<=0.900001 and v==1,'saturated, non-white shader palette for '..name)
+ assert(color.R>=0 and color.R<=1 and color.G>=0 and color.G<=1 and color.B>=0 and color.B<=1,'valid Color3 for '..name)
+ if blocked then table.insert(hidden,name) end
+ count+=1
+end
+assert(count==40,'all forty presets covered')
+assert(#hidden==9,'expected nine bright/default-disabled presets')
+State.ActivePreset='[Night] Deep Space'
+local night,blocked=TempoEffects.ResolveIdleRuneStyle() assert(not blocked,'night scene stays enabled')
+State.ActivePreset='[Nature] Toxic Wasteland'
+local green=TempoEffects.ResolveIdleRuneStyle() assert(green.G>green.R and green.G>green.B,'toxic shader uses green runes')
+State.ActivePreset='[Retro] Vibecode Pink'
+local pink=TempoEffects.ResolveIdleRuneStyle() assert(pink.R>pink.G and pink.B>pink.G,'pink shader uses pink/purple runes')
+State.ActivePreset='[Day] RTX Realistic Midday'
+local _,bright=TempoEffects.ResolveIdleRuneStyle() assert(bright,'bright midday hidden by default')
+State.IdleHideOnBrightShaders=false local _,forced=TempoEffects.ResolveIdleRuneStyle() assert(not forced,'bright override works')
+State.IdleAutoShaderColor=false local manual=TempoEffects.ResolveIdleRuneStyle()
+assert(manual==State.IdleParticleColor,'manual color not overwritten')
+State.IdleHideOnBrightShaders=true State.ActivePreset='Стандарт (Сброс)' State.Fullbright=true
+local _,fullbright=TempoEffects.ResolveIdleRuneStyle() assert(fullbright,'Fullbright guarded')
+State.Fullbright=false Lighting.ExposureCompensation=0.8
+local _,exposed=TempoEffects.ResolveIdleRuneStyle() assert(exposed,'manual overexposure guarded')
+Lighting.ExposureCompensation=0 Lighting.Brightness=3.5
+local _,overlit=TempoEffects.ResolveIdleRuneStyle() assert(overlit,'manual high brightness guarded')
+Lighting.Brightness=2 State.IdleAutoShaderColor=true State.ActivePreset='24h Live Cycle' State.TimeCycleEnabled=true
+State.ColorShiftTop=Color3.fromRGB(70,150,255)
+local dynamic,dynamicHidden=TempoEffects.ResolveIdleRuneStyle()
+assert(dynamic.B>dynamic.R and not dynamicHidden,'live time-cycle palette supported without preset entry')
+table.sort(hidden)
+return 'PASS: palette/visibility policy covers all 40 presets; bright defaults: '..table.concat(hidden,', ')
+`;
+console.log(...await state.loadstring(presetPolicy, 'tempo-rune-preset-policy', true)());
+const applyPresetSource = between('local function applyPreset(presetName)', '\n-- Парящие частицы вокруг камеры');
+if (!applyPresetSource.includes('TempoEffects.SyncIdleRuneStyle()')) throw new Error('Preset change must refresh runes immediately');
 state.destroy();

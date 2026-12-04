@@ -1,29 +1,76 @@
-# Tempo — золотое поле объёмных рун по референсу
+# Tempo — объёмные руны с автоматической палитрой шейдера
 
-Изменения установлены в `EndorisVisuals.luau`. Это руны из настоящих тонких Neon-Part, а не рисунки на плоскостях и не заполненные Wedge-треугольники.
+Реализация находится в `EndorisVisuals.luau`. Изменения в этой версии:
 
-## Результат в коде
+## Геометрия
 
-- **96 знаков, 12 форм:** H, ромб, угловатая R, Y, F, X, дагаз, B, стрела, молния, K и контурный треугольник. Всего **320 тонких объёмных штрихов** в переиспользуемом пуле.
-- Большая H-руна на переднем плане, несколько крупных знаков и много мелких символов на разных расстояниях. Знаки расположены вокруг игрока по X/Z и над ним, а не наполовину под землёй.
-- Цвет по умолчанию — `Color3.fromRGB(255, 160, 24)`, тёплый золотой. Цветовой контроллер по-прежнему мгновенно перекрашивает все штрихи, искры и связи. Сохранённый пользовательский цвет из конфига не перезаписывается.
-- Мелкие искры в реальном объёме `52×24×52`, до 200 частиц/секунду, встроенная текстура без риска недоступных изображений рун. 18 тонких Beam-связей между знаками напоминают линии на референсе.
-- Собственный Bloom добавляет ореол только во время ауры. Он не создаёт PointLight и не меняет Ambient, Fog, время суток или экспозицию. Как любой BloomEffect, он может усиливать и другие яркие объекты сцены, пока активен.
-- Активация начинается после **5 секунд неподвижного стояния**; появление занимает 0.8 секунды. Движение, прыжок/падение, сидение, рагдолл или отключение Idle сбрасывают таймер.
-- Затухание занимает **12 секунд**, настраивается ползунком `IdleRuneFadeTime` в диапазоне 8–30 секунд. После начала движения поле остаётся на месте и медленно исчезает, не перемещаясь вслед за игроком.
-- Один Tween общего коэффициента прозрачности вместо сотен отдельных Tween. Повторная активация отменяет прежнее затухание. Искры могут доживать свой Lifetime после того, как их выпуск прекратился.
-- Геометрия обновляется до 30 раз/секунду одним `Workspace:BulkMoveTo`. Новые Part и Tween не создаются каждый кадр.
-- Все **321 VFX-Part** (320 штрихов + контейнер частиц) зарегистрированы через `Debris:AddItem(part, 300)`. При удалении, истечении страховочного срока и респавне действуют восстановление и очистка. Bloom, Beam, Attachment и NumberValue также явно очищаются вместе с эффектом.
+- Сохранены **96 знаков и 12 форм**.
+- Все штрихи стали толще и получили усиленное прямоугольное сечение. Вместо прежних плоских ромбов теперь используются **12-рёберные октаэдры**, вместо контурных треугольников — **6-рёберные тетраэдры**.
+- У крупных букв есть передний и задний контуры с настоящими перемычками по глубине. Всего 26 знаков имеют пространственную раскладку рёбер; остальные тоже состоят из объёмных, а не рисованных штрихов.
+- Пул ограничен **461 штрихом + 1 невидимым контейнером**. Все 462 Part зарегистрированы через `Debris:AddItem(part, 300)`. Геометрия обновляется одним пакетом `BulkMoveTo` до 30 раз в секунду, без создания деталей каждый кадр.
 
-## Ограничения и проверка внешнего вида
+## Цвет и слишком светлые шейдеры
 
-Скриншот использован как визуальный ориентир. Полное совпадение с видеошейдерами и ореолами нельзя подтвердить без рендера в Roblox. Руны здесь — настоящая геометрия, но их штрихи лежат в локальной плоскости знака, как у обычной буквы, и имеют ненулевую толщину. Никаких камерно-ориентированных GUI с изображениями нет.
+В **Player → эффекты движения** доступны два новых переключателя, оба включены по умолчанию:
 
-Код уже вставлен в основной файл. Не добавляйте второй Heartbeat или вторые подписки персонажа.
+1. **«Цвет рун под шейдерный пресет»** (`IdleAutoShaderColor`) — палитра вычисляется из ColorShift/Fog/Atmosphere/CC выбранного пресета. Насыщенность усиливается, чтобы Neon не становился белым. Искры, все рёбра и связи перекрашиваются вместе, без пересоздания пула. Обработаны все 40 пресетов и текущая палитра Live Cycle. Без шейдера используется ручной золотой цвет.
+2. **«Скрывать руны на слишком светлых шейдерах»** (`IdleHideOnBrightShaders`) — автоматически скрывает ауру на девяти светлых пресетах: Bright Morning, Crisp Alpine, Mediterranean Sun, Pacific Coast, RTX Realistic Midday, Desert Mirage, Arctic Blizzard, Pale Frost и Winter Frost. Также учитываются Fullbright, ручная Brightness ≥ 3.2 и ExposureCompensation ≥ 0.65.
 
-## Контроллер создания и обновления
+Список светлых сцен — политика по числовым параметрам пресетов и двум белым снежным сценам, а не измерение картинки на экране. В конкретном клиенте внешний вид ещё нужно проверить.
 
-Ниже — тело изолированного Idle-модуля. В основном скрипте он обёрнут в `;(function() ... end)()`, чтобы большой основной чанк не упёрся в лимит регистров/локальных переменных Luau. В той же обёртке после контроллера расположен существующий главный Heartbeat. Код использует уже определённые сервисы, `State`, `CosmeticObjects`, `trackInst`, `trackConn`, `safeDestroy`.
+При переходе на светлую сцену скрываются геометрия, связи и Bloom, старые искры очищаются сразу, чтобы не оставлять пересвеченный след. Основной переключатель `IdleVFXEnabled` **не изменяется**. При возвращении на тёмную сцену руны снова могут появиться автоматически, если персонаж уже простоял 5 секунд.
+
+Для ручного цвета выключите автоцвет и используйте расположенный ниже colorpicker. Для принудительного показа на светлом пресете выключите автоскрытие. Обе настройки сохраняются в конфиг.
+
+## Сохранённое поведение
+
+Активация после 5 секунд стояния на земле; рагдолл, прыжок, сидение и движение сбрасывают таймер. Появление 0.8 секунды, обычное затухание после движения 12 секунд (настройка 8–30). Поле остаётся на месте. Единственный Tween коэффициента ауры отменяется при повторной активации. Создаётся отдельный Bloom, но не PointLight; Ambient/Fog/экспозиция шейдера не меняются. Респавн, удаление частей, Debris и полная выгрузка обслуживаются явной очисткой.
+
+## Общая политика палитры
+
+Этот helper расположен после таблицы PRESETS, до функций освещения. applyPreset и сброс освещения вызывают SyncIdleRuneStyle сразу; ручные изменения освещения проверяются не чаще четырёх раз в секунду.
+
+```luau
+TempoEffects.ResolveIdleRuneStyle = function()
+	local name = TempoEffects.ResolvePresetName(State.ActivePreset)
+	local preset = PRESETS[name]
+	local color = State.IdleParticleColor
+	if State.IdleAutoShaderColor ~= false then
+		local candidates
+		if preset then
+			candidates = { preset.ColorShiftTop, preset.FogColor,
+				preset.Atmo and preset.Atmo.Color, preset.CC and preset.CC.Tint }
+		elseif State.TimeCycleEnabled or State.CustomLighting then
+			candidates = { State.ColorShiftTop, State.FogColor, State.CCTint }
+		end
+		local bestHue, bestSaturation = 0, 0
+		for _, candidate in pairs(candidates or {}) do
+			local hue, saturation = candidate:ToHSV()
+			if saturation > bestSaturation then bestHue, bestSaturation = hue, saturation end
+		end
+		if bestSaturation >= 0.08 then
+			-- Усиливаем пастельную палитру шейдера, чтобы Neon не превращался в белый.
+			color = Color3.fromHSV(bestHue, math.clamp(bestSaturation * 1.8, 0.5, 0.9), 1)
+		end
+	end
+	local tooBright = State.Fullbright == true
+	if preset then
+		local outdoor = preset.OutdoorAmbient
+		local luminance = outdoor and (outdoor.R * 0.2126 + outdoor.G * 0.7152 + outdoor.B * 0.0722) or 0
+		tooBright = tooBright or preset.Brightness >= 2.2
+			or (preset.Brightness >= 2.05 and luminance >= 0.65)
+			or name == "[Weather] Arctic Blizzard" or name == "[Weather] Pale Frost"
+	end
+	-- Ручной Fullbright/переэкспонирование также учитываются, даже без пресета.
+	tooBright = tooBright or (Lighting.Brightness or 0) >= 3.2
+		or (Lighting.ExposureCompensation or 0) >= 0.65
+	return color, State.IdleHideOnBrightShaders ~= false and tooBright
+end
+```
+
+## Тело Idle-контроллера
+
+Код уже установлен. Это тело изолированного `;(function() ... end)()` модуля перед существующим Heartbeat. Повторно вставлять его или добавлять второй цикл не нужно.
 
 ```luau
 local hostHRP, hostCharacter
@@ -32,7 +79,9 @@ local idleGeometry, idleLinks = {}, {}
 local idleParts, idleFrames = {}, {}
 local idleTweens = {}
 local idleRandom = Random.new()
-local lastIdleColor
+local lastIdleColor, lastInputColor, lastIdlePreset, lastAutoMode, lastHideMode
+local idleStyleAccum = 0
+local idleShaderSuppressed = false
 local idleGeneration = 0
 local idleActive = false
 local idleVisible = false
@@ -83,7 +132,10 @@ local function clearIdleMagic()
 	IdleFolder, IdleCloud, IdlePE, IdleBlend, IdleBloom = nil, nil, nil, nil, nil
 	idleActive, idleOrigin, idleVisible = false, nil, false
 	idleClock, idleStepAccum = 0, 0
-	forceIdleRender, lastIdleColor = true, nil
+	forceIdleRender, lastIdleColor, lastInputColor = true, nil, nil
+	lastIdlePreset, lastAutoMode, lastHideMode = nil, nil, nil
+	idleStyleAccum, idleShaderSuppressed = 0, false
+	CosmeticObjects.IdleShaderSuppressed = false
 	CosmeticObjects.IdleFolder = nil
 	CosmeticObjects.IdleCloud = nil
 	CosmeticObjects.IdleAttachment = nil
@@ -95,16 +147,35 @@ CosmeticObjects.ClearIdleMagic = clearIdleMagic
 CosmeticObjects.IdleGeometry = idleGeometry
 
 CosmeticObjects.ApplyIdleMagicColor = function()
-	local color = ColorSequence.new(State.IdleParticleColor)
-	if IdlePE and IdlePE.Parent then IdlePE.Color = color end
-	for _, part in ipairs(idleParts) do
-		if part.Parent then part.Color = State.IdleParticleColor end
+	local effectiveColor, suppressed = TempoEffects.ResolveIdleRuneStyle()
+	if lastIdleColor ~= effectiveColor then
+		local color = ColorSequence.new(effectiveColor)
+		if IdlePE and IdlePE.Parent then IdlePE.Color = color end
+		for _, part in ipairs(idleParts) do
+			if part.Parent then part.Color = effectiveColor end
+		end
+		for _, beam in ipairs(idleLinks) do
+			if beam.Parent then beam.Color = color end
+		end
+		lastIdleColor = effectiveColor
 	end
-	for _, beam in ipairs(idleLinks) do
-		if beam.Parent then beam.Color = color end
+	if suppressed and not idleShaderSuppressed then
+		-- На светлом пресете убираем и старые искры сразу, без яркого 12-секундного следа.
+		cancelIdleTweens()
+		idleActive, idleVisible = false, false
+		if IdleBlend then IdleBlend.Value = 0 end
+		if IdlePE and IdlePE.Parent then IdlePE.Rate = 0 IdlePE:Clear() end
+		if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0 end
+		for _, part in ipairs(idleParts) do if part.Parent then part.Transparency = 1 end end
+		for _, beam in ipairs(idleLinks) do if beam.Parent then beam.Enabled = false end end
 	end
-	lastIdleColor = State.IdleParticleColor
+	idleShaderSuppressed = suppressed
+	CosmeticObjects.IdleShaderSuppressed = suppressed
+	lastInputColor, lastIdlePreset = State.IdleParticleColor, State.ActivePreset
+	lastAutoMode, lastHideMode = State.IdleAutoShaderColor, State.IdleHideOnBrightShaders
+	idleStyleAccum = 0
 end
+TempoEffects.SyncIdleRuneStyle = CosmeticObjects.ApplyIdleMagicColor
 
 local function layoutIdleGeometry()
 	local phase = idleRandom:NextNumber(0, math.pi * 2)
@@ -147,8 +218,13 @@ local function setIdleStormActive(active)
 end
 
 local function stepIdleStorm(active, dt)
-	if lastIdleColor ~= State.IdleParticleColor then CosmeticObjects.ApplyIdleMagicColor() end
-	setIdleStormActive(active)
+	idleStyleAccum += dt or 0
+	if idleStyleAccum >= 0.25 or lastInputColor ~= State.IdleParticleColor
+		or lastIdlePreset ~= State.ActivePreset or lastAutoMode ~= State.IdleAutoShaderColor
+		or lastHideMode ~= State.IdleHideOnBrightShaders then
+		CosmeticObjects.ApplyIdleMagicColor()
+	end
+	setIdleStormActive(active and not idleShaderSuppressed)
 	local alpha = IdleBlend and IdleBlend.Value or 0
 	if IdlePE and IdlePE.Parent then IdlePE.Rate = IDLE_RATE * alpha end
 	if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0.45 * alpha end
@@ -268,23 +344,59 @@ local function createIdleMagic(char)
 	IdlePE = pe
 	CosmeticObjects.IdleEmitter, CosmeticObjects.IdleEmitters = pe, { pe }
 	for i = 1, IDLE_POOL_SIZE do
-		local glyph = IDLE_GLYPHS[(i - 1) % #IDLE_GLYPHS + 1]
+		local glyphIndex = (i - 1) % #IDLE_GLYPHS + 1
+		local glyph = IDLE_GLYPHS[glyphIndex]
 		local scale = i == 1 and 3.8 or (i <= 12 and idleRandom:NextNumber(1.8, 2.8)
 			or idleRandom:NextNumber(0.55, 1.6))
-		local thickness = math.clamp(scale * 0.065, 0.045, 0.18)
+		local thickness = math.clamp(scale * 0.095, 0.065, 0.24)
 		local node = { Strokes = {}, Offset = Vector3.zero, Angles = Vector3.zero,
 			Brightness = idleRandom:NextNumber(0.85, 1),
-			AngularSpeed = Vector3.new(idleRandom:NextNumber(-0.015, 0.015),
-				idleRandom:NextNumber(-0.025, 0.025), idleRandom:NextNumber(-0.02, 0.02)) }
-		for j, edge in ipairs(glyph) do
-			local dx, dy = edge[3] - edge[1], edge[4] - edge[2]
-			local length = math.sqrt(dx * dx + dy * dy) * scale
-			local part = makeIdlePart("TempoIdleRune" .. i .. "Stroke" .. j,
-				Vector3.new(thickness, length + thickness * 0.5, thickness))
-			local localCF = CFrame.new((edge[1] + edge[3]) * 0.5 * scale,
-				(edge[2] + edge[4]) * 0.5 * scale, 0) * CFrame.Angles(0, 0, -math.atan2(dx, dy))
+			AngularSpeed = Vector3.new(idleRandom:NextNumber(-0.02, 0.02),
+				idleRandom:NextNumber(-0.045, 0.045), idleRandom:NextNumber(-0.025, 0.025)) }
+		local function addStroke(a, b)
+			local direction = b - a
+			local length = direction.Magnitude
+			local part = makeIdlePart("TempoIdleRune" .. i .. "Stroke" .. (#node.Strokes + 1),
+				Vector3.new(thickness, thickness * 1.65, length + thickness * 0.5))
+			local up = math.abs(direction.Y) / length > 0.95
+				and Vector3.new(0, 0, 1) or Vector3.new(0, 1, 0)
+			local localCF = CFrame.lookAt((a + b) * 0.5, b, up)
 			table.insert(node.Strokes, { Part = part, LocalCFrame = localCF })
 			table.insert(idleParts, part)
+		end
+		if glyphIndex == 2 or glyphIndex == 12 then
+			-- Настоящие пространственные фигуры: октаэдр-ромб и тетраэдр, не плоские контуры.
+			local vertices, edges
+			if glyphIndex == 2 then
+				vertices = { {0,0.65,0}, {0,-0.65,0}, {0.45,0,0}, {0,0,0.45}, {-0.45,0,0}, {0,0,-0.45} }
+				edges = { {1,3}, {1,4}, {1,5}, {1,6}, {2,3}, {2,4}, {2,5}, {2,6}, {3,4}, {4,5}, {5,6}, {6,3} }
+			else
+				vertices = { {0,0.65,0}, {-0.5,-0.5,0.35}, {0.5,-0.5,0.35}, {0,-0.5,-0.5} }
+				edges = { {1,2}, {1,3}, {1,4}, {2,3}, {3,4}, {4,2} }
+			end
+			for _, edge in ipairs(edges) do
+				local a, b = vertices[edge[1]], vertices[edge[2]]
+				addStroke(Vector3.new(a[1], a[2], a[3]) * scale, Vector3.new(b[1], b[2], b[3]) * scale)
+			end
+			node.Spatial = true
+		else
+			local depth = i <= 12 and scale * 0.22 or 0
+			for _, edge in ipairs(glyph) do
+				addStroke(Vector3.new(edge[1] * scale, edge[2] * scale, depth),
+					Vector3.new(edge[3] * scale, edge[4] * scale, depth))
+				if depth > 0 then
+					addStroke(Vector3.new(edge[1] * scale, edge[2] * scale, -depth),
+						Vector3.new(edge[3] * scale, edge[4] * scale, -depth))
+				end
+			end
+			if depth > 0 then
+				local first, last = glyph[1], glyph[#glyph]
+				addStroke(Vector3.new(first[1] * scale, first[2] * scale, -depth),
+					Vector3.new(first[1] * scale, first[2] * scale, depth))
+				addStroke(Vector3.new(last[3] * scale, last[4] * scale, -depth),
+					Vector3.new(last[3] * scale, last[4] * scale, depth))
+				node.Spatial = true
+			end
 		end
 		idleGeometry[i] = node
 	end
@@ -303,7 +415,7 @@ local function createIdleMagic(char)
 		table.insert(idleLinks, beam)
 	end
 	layoutIdleGeometry()
-	lastIdleColor = State.IdleParticleColor
+	CosmeticObjects.ApplyIdleMagicColor()
 end
 
 trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
@@ -318,7 +430,7 @@ if LocalPlayer.Character then task.spawn(createIdleMagic, LocalPlayer.Character)
 
 ## Фрагмент существующего Heartbeat
 
-`char`, `hrp`, `hum`, `dt` уже получены выше в цикле. Погода, ветер, камера и следы остаются на своих местах.
+`char`, `hrp`, `hum` и `dt` уже получены выше. Погода, ветер, камера и следы остаются в существующем цикле.
 
 ```luau
 -- Пересоздаём Idle только после респавна/удаления, не при каждом переходе.
@@ -347,8 +459,8 @@ end
 stepIdleStorm(canIdle and State.IdleVFXEnabled and State.IdleTime >= 5, dt)
 ```
 
-## Автотесты
+## Проверки
 
-`tests/tempo-regression.mjs` проверяет компиляцию всего скрипта и выполняет исходный Luau с имитацией Roblox. Проверены 96 знаков и 12 форм, все 321 регистрации Debris, объёмное распределение, активация через 5 секунд, исключение рагдолла/прыжка, затухание и его отмена, мгновенный цвет, пакетные обновления, отсутствие создания объектов каждый кадр, восстановление, респавн и очистка. Также проходят проверки погоды, ветра, FOV и конфигов.
+Полный файл компилируется как Luau. Регрессионные тесты с имитацией Roblox проверяют настоящую глубину знаков, количество рёбер/Part/Debris, пять секунд простоя, затухание и его отмену, перекрашивание, пакетное перемещение, восстановление, респавн и очистку. Отдельно проверены палитры всех 40 пресетов, девять светлых исключений, ручные overrides, исчезновение старых искр при смене шейдера и автоматическое возвращение на тёмной сцене. Также проходят прежние тесты погоды, ветра, FOV и конфигов.
 
-Эти тесты не являются замером FPS и не заменяют визуальную проверку на клиенте Roblox.
+Моки не заменяют рендер и замер FPS в Roblox; визуальное совпадение со скриншотом не заявляется как проверенное.

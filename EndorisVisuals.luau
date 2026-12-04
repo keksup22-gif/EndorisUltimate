@@ -443,6 +443,8 @@ local State = {
 	IdleVFXEnabled = true,
 	IdleParticleColor = Color3.fromRGB(255, 160, 24),
 	IdleRuneFadeTime = 12,
+	IdleAutoShaderColor = true,
+	IdleHideOnBrightShaders = true,
 	ElementalFootstepsEnabled = true,
 
 	SelfChamsEnabled = false,
@@ -1844,6 +1846,43 @@ TempoEffects.ResolvePresetName = function(name)
 	return name
 end
 
+-- Общая политика цвета/видимости рун для всех пресетов и ручного освещения.
+TempoEffects.ResolveIdleRuneStyle = function()
+	local name = TempoEffects.ResolvePresetName(State.ActivePreset)
+	local preset = PRESETS[name]
+	local color = State.IdleParticleColor
+	if State.IdleAutoShaderColor ~= false then
+		local candidates
+		if preset then
+			candidates = { preset.ColorShiftTop, preset.FogColor,
+				preset.Atmo and preset.Atmo.Color, preset.CC and preset.CC.Tint }
+		elseif State.TimeCycleEnabled or State.CustomLighting then
+			candidates = { State.ColorShiftTop, State.FogColor, State.CCTint }
+		end
+		local bestHue, bestSaturation = 0, 0
+		for _, candidate in pairs(candidates or {}) do
+			local hue, saturation = candidate:ToHSV()
+			if saturation > bestSaturation then bestHue, bestSaturation = hue, saturation end
+		end
+		if bestSaturation >= 0.08 then
+			-- Усиливаем пастельную палитру шейдера, чтобы Neon не превращался в белый.
+			color = Color3.fromHSV(bestHue, math.clamp(bestSaturation * 1.8, 0.5, 0.9), 1)
+		end
+	end
+	local tooBright = State.Fullbright == true
+	if preset then
+		local outdoor = preset.OutdoorAmbient
+		local luminance = outdoor and (outdoor.R * 0.2126 + outdoor.G * 0.7152 + outdoor.B * 0.0722) or 0
+		tooBright = tooBright or preset.Brightness >= 2.2
+			or (preset.Brightness >= 2.05 and luminance >= 0.65)
+			or name == "[Weather] Arctic Blizzard" or name == "[Weather] Pale Frost"
+	end
+	-- Ручной Fullbright/переэкспонирование также учитываются, даже без пресета.
+	tooBright = tooBright or (Lighting.Brightness or 0) >= 3.2
+		or (Lighting.ExposureCompensation or 0) >= 0.65
+	return color, State.IdleHideOnBrightShaders ~= false and tooBright
+end
+
 -- Проверка технологии рендера и качества графики: Atmosphere в Voxel / ShadowMap или на слабой графике рисует видимый куб
 local function isFutureLightingTechnology()
 	local okTech, isFuture = pcall(function()
@@ -2596,6 +2635,7 @@ local function restoreOriginalLighting()
 	if State.NoFog then
 		Lighting.FogEnd = 1000000
 	end
+	if TempoEffects.SyncIdleRuneStyle then TempoEffects.SyncIdleRuneStyle() end
 end
 
 local function applyPreset(presetName)
@@ -2730,6 +2770,7 @@ local function applyPreset(presetName)
 			TempoEffects.PushLiveUIValue("WeatherRate", State.WeatherRate)
 		end
 	end
+	if TempoEffects.SyncIdleRuneStyle then TempoEffects.SyncIdleRuneStyle() end
 end
 
 -- Парящие частицы вокруг камеры / игрока (Vibecode Ambient Particles)
@@ -7139,7 +7180,9 @@ end
 	local idleParts, idleFrames = {}, {}
 	local idleTweens = {}
 	local idleRandom = Random.new()
-	local lastIdleColor
+	local lastIdleColor, lastInputColor, lastIdlePreset, lastAutoMode, lastHideMode
+	local idleStyleAccum = 0
+	local idleShaderSuppressed = false
 	local idleGeneration = 0
 	local idleActive = false
 	local idleVisible = false
@@ -7190,7 +7233,10 @@ end
 		IdleFolder, IdleCloud, IdlePE, IdleBlend, IdleBloom = nil, nil, nil, nil, nil
 		idleActive, idleOrigin, idleVisible = false, nil, false
 		idleClock, idleStepAccum = 0, 0
-		forceIdleRender, lastIdleColor = true, nil
+		forceIdleRender, lastIdleColor, lastInputColor = true, nil, nil
+		lastIdlePreset, lastAutoMode, lastHideMode = nil, nil, nil
+		idleStyleAccum, idleShaderSuppressed = 0, false
+		CosmeticObjects.IdleShaderSuppressed = false
 		CosmeticObjects.IdleFolder = nil
 		CosmeticObjects.IdleCloud = nil
 		CosmeticObjects.IdleAttachment = nil
@@ -7202,16 +7248,35 @@ end
 	CosmeticObjects.IdleGeometry = idleGeometry
 
 	CosmeticObjects.ApplyIdleMagicColor = function()
-		local color = ColorSequence.new(State.IdleParticleColor)
-		if IdlePE and IdlePE.Parent then IdlePE.Color = color end
-		for _, part in ipairs(idleParts) do
-			if part.Parent then part.Color = State.IdleParticleColor end
+		local effectiveColor, suppressed = TempoEffects.ResolveIdleRuneStyle()
+		if lastIdleColor ~= effectiveColor then
+			local color = ColorSequence.new(effectiveColor)
+			if IdlePE and IdlePE.Parent then IdlePE.Color = color end
+			for _, part in ipairs(idleParts) do
+				if part.Parent then part.Color = effectiveColor end
+			end
+			for _, beam in ipairs(idleLinks) do
+				if beam.Parent then beam.Color = color end
+			end
+			lastIdleColor = effectiveColor
 		end
-		for _, beam in ipairs(idleLinks) do
-			if beam.Parent then beam.Color = color end
+		if suppressed and not idleShaderSuppressed then
+			-- На светлом пресете убираем и старые искры сразу, без яркого 12-секундного следа.
+			cancelIdleTweens()
+			idleActive, idleVisible = false, false
+			if IdleBlend then IdleBlend.Value = 0 end
+			if IdlePE and IdlePE.Parent then IdlePE.Rate = 0 IdlePE:Clear() end
+			if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0 end
+			for _, part in ipairs(idleParts) do if part.Parent then part.Transparency = 1 end end
+			for _, beam in ipairs(idleLinks) do if beam.Parent then beam.Enabled = false end end
 		end
-		lastIdleColor = State.IdleParticleColor
+		idleShaderSuppressed = suppressed
+		CosmeticObjects.IdleShaderSuppressed = suppressed
+		lastInputColor, lastIdlePreset = State.IdleParticleColor, State.ActivePreset
+		lastAutoMode, lastHideMode = State.IdleAutoShaderColor, State.IdleHideOnBrightShaders
+		idleStyleAccum = 0
 	end
+	TempoEffects.SyncIdleRuneStyle = CosmeticObjects.ApplyIdleMagicColor
 
 	local function layoutIdleGeometry()
 		local phase = idleRandom:NextNumber(0, math.pi * 2)
@@ -7254,8 +7319,13 @@ end
 	end
 
 	local function stepIdleStorm(active, dt)
-		if lastIdleColor ~= State.IdleParticleColor then CosmeticObjects.ApplyIdleMagicColor() end
-		setIdleStormActive(active)
+		idleStyleAccum += dt or 0
+		if idleStyleAccum >= 0.25 or lastInputColor ~= State.IdleParticleColor
+			or lastIdlePreset ~= State.ActivePreset or lastAutoMode ~= State.IdleAutoShaderColor
+			or lastHideMode ~= State.IdleHideOnBrightShaders then
+			CosmeticObjects.ApplyIdleMagicColor()
+		end
+		setIdleStormActive(active and not idleShaderSuppressed)
 		local alpha = IdleBlend and IdleBlend.Value or 0
 		if IdlePE and IdlePE.Parent then IdlePE.Rate = IDLE_RATE * alpha end
 		if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0.45 * alpha end
@@ -7375,23 +7445,59 @@ end
 		IdlePE = pe
 		CosmeticObjects.IdleEmitter, CosmeticObjects.IdleEmitters = pe, { pe }
 		for i = 1, IDLE_POOL_SIZE do
-			local glyph = IDLE_GLYPHS[(i - 1) % #IDLE_GLYPHS + 1]
+			local glyphIndex = (i - 1) % #IDLE_GLYPHS + 1
+			local glyph = IDLE_GLYPHS[glyphIndex]
 			local scale = i == 1 and 3.8 or (i <= 12 and idleRandom:NextNumber(1.8, 2.8)
 				or idleRandom:NextNumber(0.55, 1.6))
-			local thickness = math.clamp(scale * 0.065, 0.045, 0.18)
+			local thickness = math.clamp(scale * 0.095, 0.065, 0.24)
 			local node = { Strokes = {}, Offset = Vector3.zero, Angles = Vector3.zero,
 				Brightness = idleRandom:NextNumber(0.85, 1),
-				AngularSpeed = Vector3.new(idleRandom:NextNumber(-0.015, 0.015),
-					idleRandom:NextNumber(-0.025, 0.025), idleRandom:NextNumber(-0.02, 0.02)) }
-			for j, edge in ipairs(glyph) do
-				local dx, dy = edge[3] - edge[1], edge[4] - edge[2]
-				local length = math.sqrt(dx * dx + dy * dy) * scale
-				local part = makeIdlePart("TempoIdleRune" .. i .. "Stroke" .. j,
-					Vector3.new(thickness, length + thickness * 0.5, thickness))
-				local localCF = CFrame.new((edge[1] + edge[3]) * 0.5 * scale,
-					(edge[2] + edge[4]) * 0.5 * scale, 0) * CFrame.Angles(0, 0, -math.atan2(dx, dy))
+				AngularSpeed = Vector3.new(idleRandom:NextNumber(-0.02, 0.02),
+					idleRandom:NextNumber(-0.045, 0.045), idleRandom:NextNumber(-0.025, 0.025)) }
+			local function addStroke(a, b)
+				local direction = b - a
+				local length = direction.Magnitude
+				local part = makeIdlePart("TempoIdleRune" .. i .. "Stroke" .. (#node.Strokes + 1),
+					Vector3.new(thickness, thickness * 1.65, length + thickness * 0.5))
+				local up = math.abs(direction.Y) / length > 0.95
+					and Vector3.new(0, 0, 1) or Vector3.new(0, 1, 0)
+				local localCF = CFrame.lookAt((a + b) * 0.5, b, up)
 				table.insert(node.Strokes, { Part = part, LocalCFrame = localCF })
 				table.insert(idleParts, part)
+			end
+			if glyphIndex == 2 or glyphIndex == 12 then
+				-- Настоящие пространственные фигуры: октаэдр-ромб и тетраэдр, не плоские контуры.
+				local vertices, edges
+				if glyphIndex == 2 then
+					vertices = { {0,0.65,0}, {0,-0.65,0}, {0.45,0,0}, {0,0,0.45}, {-0.45,0,0}, {0,0,-0.45} }
+					edges = { {1,3}, {1,4}, {1,5}, {1,6}, {2,3}, {2,4}, {2,5}, {2,6}, {3,4}, {4,5}, {5,6}, {6,3} }
+				else
+					vertices = { {0,0.65,0}, {-0.5,-0.5,0.35}, {0.5,-0.5,0.35}, {0,-0.5,-0.5} }
+					edges = { {1,2}, {1,3}, {1,4}, {2,3}, {3,4}, {4,2} }
+				end
+				for _, edge in ipairs(edges) do
+					local a, b = vertices[edge[1]], vertices[edge[2]]
+					addStroke(Vector3.new(a[1], a[2], a[3]) * scale, Vector3.new(b[1], b[2], b[3]) * scale)
+				end
+				node.Spatial = true
+			else
+				local depth = i <= 12 and scale * 0.22 or 0
+				for _, edge in ipairs(glyph) do
+					addStroke(Vector3.new(edge[1] * scale, edge[2] * scale, depth),
+						Vector3.new(edge[3] * scale, edge[4] * scale, depth))
+					if depth > 0 then
+						addStroke(Vector3.new(edge[1] * scale, edge[2] * scale, -depth),
+							Vector3.new(edge[3] * scale, edge[4] * scale, -depth))
+					end
+				end
+				if depth > 0 then
+					local first, last = glyph[1], glyph[#glyph]
+					addStroke(Vector3.new(first[1] * scale, first[2] * scale, -depth),
+						Vector3.new(first[1] * scale, first[2] * scale, depth))
+					addStroke(Vector3.new(last[3] * scale, last[4] * scale, -depth),
+						Vector3.new(last[3] * scale, last[4] * scale, depth))
+					node.Spatial = true
+				end
 			end
 			idleGeometry[i] = node
 		end
@@ -7410,7 +7516,7 @@ end
 			table.insert(idleLinks, beam)
 		end
 		layoutIdleGeometry()
-		lastIdleColor = State.IdleParticleColor
+		CosmeticObjects.ApplyIdleMagicColor()
 	end
 
 	trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
@@ -12993,14 +13099,36 @@ end)()
 
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
-		Title = "Золотой рунический шторм (AFK через 5 сек)",
-		Desc = "96 объёмных рун, золотые искры, тонкие связи; медленное затухание 12 секунд",
+		Title = "Рунический шторм (AFK через 5 сек)",
+		Desc = "96 объёмных рун, автоцвет шейдера; на очень светлых пресетах скрыты по умолчанию",
 		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
 			if not v and CosmeticObjects.SetIdleAuraActive then
 				CosmeticObjects.SetIdleAuraActive(false, tick())
 			end
+		end,
+	})
+
+	secMovementVFX:Toggle({
+		Flag = "IdleAutoShaderColor",
+		Title = "Цвет рун под шейдерный пресет",
+		Desc = "Автоматическая палитра для всех пресетов; выключите для ручного цвета",
+		Value = State.IdleAutoShaderColor,
+		Callback = function(v)
+			State.IdleAutoShaderColor = v
+			CosmeticObjects.ApplyIdleMagicColor()
+		end,
+	})
+
+	secMovementVFX:Toggle({
+		Flag = "IdleHideOnBrightShaders",
+		Title = "Скрывать руны на слишком светлых шейдерах",
+		Desc = "Включено по умолчанию; после тёмного пресета руны возвращаются автоматически",
+		Value = State.IdleHideOnBrightShaders,
+		Callback = function(v)
+			State.IdleHideOnBrightShaders = v
+			CosmeticObjects.ApplyIdleMagicColor()
 		end,
 	})
 
@@ -13016,8 +13144,8 @@ end)()
 
 	addColorpicker(secMovementVFX, {
 		Flag = "IdleParticleColor",
-		Title = "Цвет Магического Шторма",
-		Desc = "Мгновенное перекрашивание всех рун, искр и связей",
+		Title = "Ручной цвет рун (при выключенном автоцвете)",
+		Desc = "Ручной цвет: отключите автоцвет под шейдер, чтобы использовать этот выбор",
 		Default = State.IdleParticleColor,
 		Callback = function(c)
 			State.IdleParticleColor = c
