@@ -26,10 +26,11 @@ const idleUpdate = between('\tCosmeticObjects.ApplyIdleMagicColor = function()',
 const idleMockSetup = `
 local IdlePE = CosmeticObjects.IdleEmitter
 IdlePE.Emit=function() end
-local IdleCloud, IdleBloom, hostHRP
+local IdleCloud, IdleBloom, IdleGlints, hostHRP
 local IdleBlend={Value=0}
 local idleGeometry,idleTweens,idleParts,idleFrames,idleLinks={},{},{},{},{}
 local idleLinkNodes,idleLinkProfiles={},{}
+local idleRenderNodes={}
 local idleActive,idleVisible=false,false
 local idleOrigin,idleTargetOrigin,idlePendingOrigin
 local idleClock,idleStepAccum=0,0
@@ -392,7 +393,7 @@ local NumberSequence={new=function(v) sequenceCount+=1 return {Kind='NumberSeque
 local ColorSequence={new=function(v) return {Keypoints={{Value=v}}} end}
 local Enum={ParticleEmitterShape={Box='Box'},ParticleEmitterShapeStyle={Volume='Volume'},
  EasingStyle={Linear='Linear',Sine='Sine'},EasingDirection={Out='Out',InOut='InOut'},Material={Neon='Neon',Air='Air'},
- BulkMoveMode={FireCFrameChanged='FireCFrameChanged'},HumanoidStateType={Physics='Physics',FallingDown='FallingDown',Ragdoll='Ragdoll'}}
+ PartType={Ball='Ball'},BulkMoveMode={FireCFrameChanged='FireCFrameChanged'},HumanoidStateType={Physics='Physics',FallingDown='FallingDown',Ragdoll='Ragdoll'}}
 local Random={new=function()
  local n=0
  return {NextNumber=function(_,lo,hi) n=(n+0.137)%1 return lo+(hi-lo)*n end}
@@ -506,12 +507,53 @@ local nametag=Instance.new('BillboardGui') nametag.Name='_Tempo_Nametag' nametag
 LocalPlayer.Character=char LocalPlayer.CharacterAdded.callback(char)
 eq(oldRune.Destroyed,true,'legacy rune billboard removed') eq(nametag.Destroyed,nil,'nametag not removed')
 eq(#IDLE_GLYPHS,12,'twelve different stroke glyphs') eq(#idleGeometry,96,'ninety-six runes')
-eq(#idleParts,461,'bounded spatial stroke pool') eq(#debris,462,'every spatial stroke and cloud gets Debris')
-eq(#idleLinks,18,'thin constellation links') eq(IdlePE.Rate,0,'starts inactive')
+eq(#idleParts,485,'461 rune rods plus 24 constellation nodes') eq(#debris,486,'every rod, constellation node and cloud gets Debris')
+eq(#idleLinks,48,'twelve rune links and thirty-six overhead constellation edges') eq(IdlePE.Rate,0,'starts inactive')
 eq(IdleCloud.Size.X,60,'larger atmospheric volume') eq(IdleCloud.Transparency,1,'invisible emission volume')
 eq(IdlePE.ShapeStyle,'Volume','real volumetric particles') eq(IdleBloom.Intensity,0,'no idle glow before activation')
-eq(#idleLinkNodes,18,'every link tracks both rune endpoints') eq(#idleLinkProfiles,33,'small reusable gradient cache')
+eq(#idleLinkNodes,48,'every link tracks both rune endpoints') eq(#idleLinkProfiles,33,'small reusable gradient cache')
 local profileCache=idleLinkProfiles[33]
+eq(#idleCanopy,24,'twenty-four overhead constellation vertices') eq(#idleRenderNodes,120,'one render pool for glyphs and canopy')
+eq(#CosmeticObjects.IdleEmitters,2,'fine sparks and larger star glints')
+eq(CosmeticObjects.IdleSparkEmitter,IdleGlints,'glints exposed for cleanup')
+eq(IdleGlints.Parent,IdleCloud,'glints share the volumetric box') eq(IdleGlints.Rate,0,'glints start inactive')
+eq(IdleGlints.ShapeStyle,'Volume','glints really fill the box, not a single attachment')
+eq(IdleGlints.Size.Kind,'NumberSequence','valid glint size')
+assert(IdleGlints.Size.Keypoints[2].Value>IdlePE.Size.Keypoints[2].Value,'sparse stars larger than background dust')
+eq(IdleGlints.Transparency.Keypoints[1].Value,1,'stars start invisible')
+eq(IdleGlints.Transparency.Keypoints[4].Value,1,'stars end invisible')
+local canopySet,degrees,neighbors={},{},{}
+for i,node in ipairs(idleCanopy) do
+ canopySet[node]=i degrees[i]=0 neighbors[i]={}
+ assert(node.Offset.Y>=13 and node.Offset.Y<=24,'constellation stays overhead, not across the player')
+ local radius=math.sqrt(node.Offset.X^2+node.Offset.Z^2)
+ assert(radius>=14 and radius<=28,'canopy retains comfortable clearance')
+ local part=node.Strokes[1].Part
+ eq(part.Shape,'Ball','luminous 3D constellation point') eq(part.CanQuery,false,'canopy cannot intercept raycasts')
+ eq(part.Transparency,1,'canopy hidden until AFK')
+end
+local canopyEdges,longEdges=0,0 local seenEdges={}
+for i,link in ipairs(idleLinkNodes) do
+ local a,b=canopySet[link.Source],canopySet[link.Target]
+ local beam=idleLinks[i]
+ assert(beam.Segments>=3,'beam has enough segments to display interior transparency keypoints')
+ eq(beam.CurveSize0,0,'straight polygon edge start') eq(beam.CurveSize1,0,'straight polygon edge end')
+ if a or b then
+  assert(a and b,'canopy edges do not cross down into rune field')
+  local key=math.min(a,b)..':'..math.max(a,b) assert(not seenEdges[key],'no doubled canopy edge') seenEdges[key]=true
+  degrees[a]+=1 degrees[b]+=1 table.insert(neighbors[a],b) table.insert(neighbors[b],a)
+  canopyEdges+=1
+  if (link.Source.Offset-link.Target.Offset).Magnitude>7 then longEdges+=1 end
+ end
+end
+eq(canopyEdges,36,'thirty-six overhead edges') assert(longEdges>=12,'network has clear long angular lines')
+local visited={[1]=true} local queue={1} local cursor=1
+while cursor<=#queue do
+ for _,j in ipairs(neighbors[queue[cursor]]) do if not visited[j] then visited[j]=true table.insert(queue,j) end end
+ cursor+=1
+end
+eq(#queue,24,'constellation is one connected polygonal network')
+for _,degree in ipairs(degrees) do eq(degree,3,'each point has three constellation edges') end
 eq(IdlePE.Transparency.Keypoints[1].Value,1,'sparks start invisible')
 eq(IdlePE.Transparency.Keypoints[4].Value,1,'sparks end invisible')
 assert(IdlePE.Transparency.Keypoints[2].Value<1,'sparks gently become visible')
@@ -529,7 +571,7 @@ for i,node in ipairs(idleGeometry) do
  local band=i<=12 and 1 or (i<=48 and 2 or 3) bands[band]+=1
  local minRadius=({12,17,22})[band] local maxRadius=({16,22,28})[band]
  assert(radial>=minRadius and radial<=maxRadius,'size tiers occupy intentional depth layers')
- local minBrightness=({0.84,0.7,0.5})[band] local maxBrightness=i==1 and 0.98 or ({0.94,0.82,0.64})[band]
+ local minBrightness=({0.92,0.82,0.7})[band] local maxBrightness=i==1 and 1 or ({1,0.94,0.84})[band]
  assert(node.Brightness>=minBrightness and node.Brightness<=maxBrightness,'hierarchical brightness, not uniformly bright clutter')
  assert(node.MotionWeight>=0.65 and node.MotionWeight<=1,'bounded motion scale')
  assert(node.CameraRadius>0,'camera clearance includes glyph size')
@@ -549,6 +591,8 @@ advance(0.6) heartbeat(1/30)
 local revealing=0 for _,node in ipairs(idleGeometry) do if (node.RenderAlpha or 0)>0 then revealing+=1 end end
 assert(revealing>0 and revealing<96,'runes reveal in layers instead of all at once')
 advance(1.8) heartbeat(1/30) eq(IdlePE.Rate,200,'full spark density')
+eq(IdleGlints.Rate,24,'sparse large glints at full appearance')
+for _,node in ipairs(idleCanopy) do near(node.RenderAlpha,1,'constellation reveals with rune field') end
 for _,node in ipairs(idleGeometry) do
  for _,stroke in ipairs(node.Strokes) do
   local opacity=1-stroke.Part.Transparency
@@ -560,7 +604,7 @@ for _,beam in ipairs(idleLinks) do
  eq(beam.Enabled,true,'links appear with both endpoints')
  local keys=beam.Transparency.Keypoints
  eq(#keys,4,'tapered gradient link') eq(keys[1].Value,1,'link fades at source') eq(keys[4].Value,1,'link fades at target')
- assert(keys[2].Value>=0.86 and keys[2].Value<1,'delicate link centre')
+ assert(keys[2].Value>=0.7 and keys[2].Value<1,'visible but restrained constellation lines')
 end
 local sequencesBefore=sequenceCount
 local created=#instances local angle=idleGeometry[1].Angles.Y local callsBefore=bulkCalls
@@ -597,19 +641,24 @@ eq(idleLinks[1].Enabled,false,'link hides along with its endpoint') eq(firstLink
 Workspace.CurrentCamera.CFrame.Position=Vector3.new(1000,1000,1000)
 heartbeat(1/30) eq(idleLinks[1].Enabled,true,'link returns with its endpoint')
 assert(firstLink.Level>0,'visible endpoint restores cached gradient')
+local canopyLink=idleLinkNodes[13]
+Workspace.CurrentCamera.CFrame.Position=idleOrigin+canopyLink.Source.Offset
+heartbeat(1/30) eq(idleLinks[13].Enabled,false,'near-camera overhead edge also hides with its vertex')
+Workspace.CurrentCamera.CFrame.Position=Vector3.new(1000,1000,1000)
+heartbeat(1/30) eq(idleLinks[13].Enabled,true,'overhead edge returns after camera clears it')
 eq(sequenceCount,sequencesBefore,'camera fades reuse gradients without allocation')
 Workspace.CurrentCamera=nil
 local stableOffset=idleGeometry[2].Offset
 local origin=idleOrigin hrp.Position=Vector3.new(50,7,60) hum.MoveDirection=Vector3.new(1,0,0)
 heartbeat(1/30) eq(idleActive,false,'moving cancels afk') eq(#tweens,2,'one shared fade-out tween')
 eq(tweens[2].Info.Time,12,'twelve-second fade by default') eq(idleOrigin,origin,'cloud stays behind when player leaves')
-advance(6) heartbeat(1/30) near(IdlePE.Rate,100,'half-density at six seconds')
+advance(6) heartbeat(1/30) near(IdlePE.Rate,100,'half-density at six seconds') near(IdleGlints.Rate,12,'glints share the long fade')
 for _,node in ipairs(idleGeometry) do
  assert(node.RenderAlpha>=0 and node.RenderAlpha<=0.5,'staggered soft opacity halfway through fade')
  for _,stroke in ipairs(node.Strokes) do assert(stroke.Part.Transparency>0.49 and stroke.Part.Transparency<1,'soft fade remains visible at six seconds') end
 end
 State.IdleParticleColor='cyan' CosmeticObjects.ApplyIdleMagicColor()
-eq(IdlePE.Color.Keypoints[1].Value,'cyan','immediate particle recolor')
+eq(IdlePE.Color.Keypoints[1].Value,'cyan','immediate particle recolor') eq(IdleGlints.Color.Keypoints[1].Value,'cyan','glints recolor together')
 for _,part in ipairs(idleParts) do eq(part.Color,'cyan','immediate stroke recolor') end
 for _,beam in ipairs(idleLinks) do eq(beam.Color.Keypoints[1].Value,'cyan','immediate link recolor') end
 -- Reactivate during fade and ensure old fade cannot hide the new cloud.
@@ -621,7 +670,7 @@ eq(idlePendingOrigin,nil,'distant rebase completed') eq(idleGeometry[2].Offset,s
 advance(2.4) heartbeat(1/30) eq(IdlePE.Rate,200,'cancelled fade cannot stop reactivated aura')
 hum.State='Physics' heartbeat(1/30) eq(State.IdleTime,0,'ragdoll resets timer')
 eq(tweens[#tweens].Info.Time,12,'ragdoll uses slow fade')
-advance(12) heartbeat(1/30) eq(IdlePE.Rate,0,'all emission ends after fade')
+advance(12) heartbeat(1/30) eq(IdlePE.Rate,0,'all emission ends after fade') eq(IdleGlints.Rate,0,'glint emission also ends after fade')
 for _,part in ipairs(idleParts) do eq(part.Transparency,1,'all strokes hidden on final fade frame') end
 for _,beam in ipairs(idleLinks) do eq(beam.Enabled,false,'links hidden after fade') end
 eq(IdleBloom.Intensity,0,'aura glow fades away')
@@ -660,16 +709,17 @@ TempoEffects.SyncIdleRuneStyle() State.IdleTime=5 heartbeat(1/30) advance(2.4) h
 local blue=IdlePE.Color.Keypoints[1].Value local hue=blue:ToHSV()
 assert(hue>0.5 and hue<0.75,'night shader makes runes blue')
 for _,part in ipairs(idleParts) do eq(part.Color,blue,'all spatial edges use shader palette') end
-local clears=IdlePE.ClearCount or 0
+local clears=IdlePE.ClearCount or 0 local glintClears=IdleGlints.ClearCount or 0
 State.ActivePreset='Bright' TempoEffects.SyncIdleRuneStyle()
 eq(CosmeticObjects.IdleShaderSuppressed,true,'bright shader auto-disables effect')
 eq(State.IdleVFXEnabled,true,'shader suppression preserves user toggle')
 eq(IdlePE.Rate,0,'no spark emission on bright shader') eq(IdlePE.ClearCount,clears+1,'old sparks cleared only on transition')
 eq(IdleBloom.Intensity,0,'no extra bloom on bright shader')
+eq(IdleGlints.Rate,0,'no large stars on suppressed shader') eq(IdleGlints.ClearCount,glintClears+1,'old glints cleared immediately')
 for _,part in ipairs(idleParts) do eq(part.Transparency,1,'no visible runes on bright shader') end
 for i=1,10 do heartbeat(1/30) end eq(IdlePE.ClearCount,clears+1,'no repeated particle clears')
 State.ActivePreset='Night' TempoEffects.SyncIdleRuneStyle() heartbeat(1/30) advance(2.4) heartbeat(1/30)
-near(IdlePE.Rate,200,'return to dark shader restores afk aura')
+near(IdlePE.Rate,200,'return to dark shader restores afk aura') near(IdleGlints.Rate,24,'glints resume on dark shader')
 State.ActivePreset='Bright' State.IdleHideOnBrightShaders=false TempoEffects.SyncIdleRuneStyle() heartbeat(1/30)
 eq(CosmeticObjects.IdleShaderSuppressed,false,'user can override bright preset suppression')
 State.IdleAutoShaderColor=false State.IdleParticleColor='manual-cyan' CosmeticObjects.ApplyIdleMagicColor()
@@ -683,13 +733,22 @@ advance(2) stepIdleStorm(false,1/30) eq(idleOrigin,oldOrigin,'cancelled pending 
 local removed=idleParts[3] removed:Destroy() eq(idleMagicValid(hrp),false,'missing stroke invalidates effect')
 State.IdleTime=9 createIdleMagic(char) eq(idleMagicValid(hrp),true,'missing stroke restored')
 eq(firstFolder.Destroyed,true,'old rune pool cleaned') eq(State.IdleTime,9,'repair preserves timer')
-eq(#idleLinkNodes,18,'repair replaces endpoint references without accumulation')
+eq(#idleLinkNodes,48,'repair replaces endpoint references without accumulation')
 eq(idleLinkProfiles[33],profileCache,'immutable gradient profiles survive pool repair')
+local oldGlints=IdleGlints oldGlints:Destroy() eq(idleMagicValid(hrp),false,'deleted glints invalidate pool')
+createIdleMagic(char) eq(idleMagicValid(hrp),true,'deleted glint emitter restored')
+assert(IdleGlints~=oldGlints,'restoration replaces dead emitter')
+local canopyPart=idleCanopy[1].Strokes[1].Part canopyPart:Destroy()
+eq(idleMagicValid(hrp),false,'missing canopy point detected') createIdleMagic(char)
+eq(#idleCanopy,24,'missing canopy point restored without accumulating nodes')
+eq(#idleParts,485,'repair retains bounded part pool')
 advance(301) eq(idleMagicValid(hrp),false,'Debris expiry detected') createIdleMagic(char)
 eq(idleMagicValid(hrp),true,'Debris-expired pool recoverable')
-local bloom=IdleBloom local folder=IdleFolder
+local bloom=IdleBloom local folder=IdleFolder local glints=IdleGlints
 hrp.Parent=nil LocalPlayer.CharacterRemoving.callback(char)
 eq(folder.Destroyed,true,'despawn cleans folder even after root detaches') eq(bloom.Destroyed,true,'despawn cleans scoped bloom')
+eq(glints.Destroyed,true,'despawn destroys extra star emitter')
+eq(#idleCanopy,0,'canopy references cleared') eq(#idleRenderNodes,0,'combined render pool cleared')
 eq(#idleParts,0,'stroke references cleared') eq(#idleLinks,0,'beam references cleared') eq(#idleLinkNodes,0,'endpoint references cleared')
 local nextChar=character() LocalPlayer.Character=nextChar LocalPlayer.CharacterAdded.callback(nextChar)
 eq(#idleGeometry,96,'new character gets one pool') clearIdleMagic()
@@ -706,7 +765,7 @@ State.IdleVFXEnabled=false createIdleMagic(nextChar) eq(#idleGeometry,0,'disable
 State.IdleVFXEnabled=true
 local waiting={FindFirstChild=function() return nil end,WaitForChild=function() clearIdleMagic() return hrp end}
 LocalPlayer.Character=waiting createIdleMagic(waiting) eq(#idleGeometry,0,'cleanup cancels pending creation')
-return 'PASS: depth/brightness hierarchy, tapered allocation-free links, spark envelopes, camera clearance, smooth reactivation, shaders, Debris and cleanup'
+return 'PASS: reference rune field, overhead constellation, two spark layers, cached links, camera clearance, reactivation, shaders, Debris and cleanup'
 `;
 console.log(...await state.loadstring(lifecycle, 'tempo-rune-lifecycle', true)());
 

@@ -7172,11 +7172,12 @@ CosmeticObjects.StepIdleAndFootstepVFX = function(dt)
 end
 end
 
--- Idle: 96 объёмных рунических знаков из Neon-полос, искры и тонкие связи.
+-- Idle: 96 объёмных рун, верхнее созвездие и два слоя звёздных искр.
 ;(function()
 	local hostHRP, hostCharacter
-	local IdleFolder, IdleCloud, IdlePE, IdleBlend, IdleBloom
+	local IdleFolder, IdleCloud, IdlePE, IdleGlints, IdleBlend, IdleBloom
 	local idleGeometry, idleLinks = {}, {}
+	local idleRenderNodes, idleCanopy = {}, {}
 	local idleLinkNodes, idleLinkProfiles = {}, {}
 	local idleParts, idleFrames = {}, {}
 	local idleTweens = {}
@@ -7222,17 +7223,20 @@ end
 		safeDestroy(IdleFolder)
 		safeDestroy(IdleCloud)
 		safeDestroy(IdlePE)
+		safeDestroy(IdleGlints)
 		safeDestroy(IdleBlend)
 		safeDestroy(IdleBloom)
 		for _, part in ipairs(idleParts) do safeDestroy(part) end
 		for _, beam in ipairs(idleLinks) do safeDestroy(beam) end
 		table.clear(idleGeometry)
+		table.clear(idleRenderNodes)
+		table.clear(idleCanopy)
 		table.clear(idleLinks)
 		table.clear(idleLinkNodes)
 		table.clear(idleParts)
 		table.clear(idleFrames)
 		hostHRP, hostCharacter = nil, nil
-		IdleFolder, IdleCloud, IdlePE, IdleBlend, IdleBloom = nil, nil, nil, nil, nil
+		IdleFolder, IdleCloud, IdlePE, IdleGlints, IdleBlend, IdleBloom = nil, nil, nil, nil, nil, nil
 		idleActive, idleOrigin, idleVisible = false, nil, false
 		idleTargetOrigin, idlePendingOrigin = nil, nil
 		idleClock, idleStepAccum = 0, 0
@@ -7255,6 +7259,7 @@ end
 		if lastIdleColor ~= effectiveColor then
 			local color = ColorSequence.new(effectiveColor)
 			if IdlePE and IdlePE.Parent then IdlePE.Color = color end
+			if IdleGlints and IdleGlints.Parent then IdleGlints.Color = color end
 			for _, part in ipairs(idleParts) do
 				if part.Parent then part.Color = effectiveColor end
 			end
@@ -7270,6 +7275,7 @@ end
 			idlePendingOrigin, idleTargetOrigin = nil, nil
 			if IdleBlend then IdleBlend.Value = 0 end
 			if IdlePE and IdlePE.Parent then IdlePE.Rate = 0 IdlePE:Clear() end
+			if IdleGlints and IdleGlints.Parent then IdleGlints.Rate = 0 IdleGlints:Clear() end
 			if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0 end
 			for _, part in ipairs(idleParts) do if part.Parent then part.Transparency = 1 end end
 			for _, beam in ipairs(idleLinks) do if beam.Parent then beam.Enabled = false end end
@@ -7376,7 +7382,8 @@ end
 		end
 		local alpha = IdleBlend and IdleBlend.Value or 0
 		if IdlePE and IdlePE.Parent then IdlePE.Rate = IDLE_RATE * alpha end
-		if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0.32 * alpha end
+		if IdleGlints and IdleGlints.Parent then IdleGlints.Rate = 24 * alpha end
+		if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0.48 * alpha end
 		if not idleOrigin or alpha <= 0 then
 			-- Финальный кадр обязательно скрывает геометрию, даже при низком FPS.
 			if idleVisible then
@@ -7395,7 +7402,7 @@ end
 		local camera = Workspace.CurrentCamera
 		local cameraPosition = camera and camera.CFrame.Position
 		local index = 0
-		for i, node in ipairs(idleGeometry) do
+		for i, node in ipairs(idleRenderNodes) do
 			local phase = node.MotionPhase
 			local wave = math.clamp((alpha - node.RevealDelay) / (1 - node.RevealDelay), 0, 1)
 			local visibility = wave * wave * (3 - 2 * wave)
@@ -7448,8 +7455,10 @@ end
 		if hostHRP ~= hrp or not IdleFolder or IdleFolder.Parent ~= Workspace
 			or not IdleCloud or IdleCloud.Parent ~= IdleFolder
 			or not IdlePE or IdlePE.Parent ~= IdleCloud
+			or not IdleGlints or IdleGlints.Parent ~= IdleCloud
 			or not IdleBlend or IdleBlend.Parent ~= IdleFolder
-			or not IdleBloom or IdleBloom.Parent ~= Lighting or #idleGeometry ~= IDLE_POOL_SIZE then return false end
+			or not IdleBloom or IdleBloom.Parent ~= Lighting or #idleGeometry ~= IDLE_POOL_SIZE
+			or #idleCanopy ~= 24 or #idleRenderNodes ~= IDLE_POOL_SIZE + 24 then return false end
 		for _, part in ipairs(idleParts) do if part.Parent ~= IdleFolder then return false end end
 		return true
 	end
@@ -7498,7 +7507,7 @@ end
 		IdleBlend.Name, IdleBlend.Value, IdleBlend.Parent = "TempoIdleBlend", 0, folder
 		IdleBloom = Instance.new("BloomEffect")
 		IdleBloom.Name = "_Tempo_IdleRuneBloom"
-		IdleBloom.Intensity, IdleBloom.Size, IdleBloom.Threshold = 0, 32, 1
+		IdleBloom.Intensity, IdleBloom.Size, IdleBloom.Threshold = 0, 40, 1.1
 		IdleBloom.Parent = Lighting -- Только Bloom; ни PointLight, ни изменение Ambient.
 		trackInst(IdleBloom)
 		IdleCloud = makeIdlePart("TempoIdleCloud", Vector3.new(60, 26, 60))
@@ -7511,7 +7520,7 @@ end
 		pe.Lifetime, pe.Speed = NumberRange.new(2, 5), NumberRange.new(0, 0.25)
 		pe.SpreadAngle = Vector2.new(180, 180)
 		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1),
-			NumberSequenceKeypoint.new(0.2, 0.3), NumberSequenceKeypoint.new(1, 0) })
+			NumberSequenceKeypoint.new(0.2, 0.38), NumberSequenceKeypoint.new(1, 0) })
 		-- Искры мягко загораются и гаснут в течение жизни, без внезапных точек.
 		pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
 			NumberSequenceKeypoint.new(0.2, 0.35), NumberSequenceKeypoint.new(0.65, 0.55),
@@ -7521,15 +7530,33 @@ end
 		pe.LockedToPart, pe.VelocityInheritance = false, 0
 		pe.Color, pe.Parent = ColorSequence.new(State.IdleParticleColor), IdleCloud
 		IdlePE = pe
-		CosmeticObjects.IdleEmitter, CosmeticObjects.IdleEmitters = pe, { pe }
+		local glints = Instance.new("ParticleEmitter")
+		glints.Name = "TempoIdleStarGlints"
+		glints.Shape, glints.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
+		glints.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		glints.Enabled, glints.Rate = true, 0
+		glints.Lifetime, glints.Speed = NumberRange.new(1.8, 3.6), NumberRange.new(0.02, 0.12)
+		glints.SpreadAngle = Vector2.new(180, 180)
+		glints.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.18, 0.72), NumberSequenceKeypoint.new(0.45, 0.4),
+			NumberSequenceKeypoint.new(1, 0) })
+		glints.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.18, 0.12), NumberSequenceKeypoint.new(0.65, 0.55),
+			NumberSequenceKeypoint.new(1, 1) })
+		glints.LightEmission, glints.LightInfluence = 1, 0
+		glints.LockedToPart, glints.VelocityInheritance = false, 0
+		glints.Color, glints.Parent = ColorSequence.new(State.IdleParticleColor), IdleCloud
+		IdleGlints = glints
+		CosmeticObjects.IdleEmitter, CosmeticObjects.IdleSparkEmitter = pe, glints
+		CosmeticObjects.IdleEmitters = { pe, glints }
 		for i = 1, IDLE_POOL_SIZE do
 			local glyphIndex = (i - 1) % #IDLE_GLYPHS + 1
 			local glyph = IDLE_GLYPHS[glyphIndex]
-			local scale = i == 1 and 3.8 or (i <= 12 and idleRandom:NextNumber(1.8, 2.8)
+			local scale = i == 1 and 4.6 or (i <= 12 and idleRandom:NextNumber(2, 3.2)
 				or (i <= 48 and idleRandom:NextNumber(1.05, 1.65) or idleRandom:NextNumber(0.7, 1.2)))
-			local brightness = i == 1 and 0.98 or (i <= 12 and idleRandom:NextNumber(0.84, 0.94)
-				or (i <= 48 and idleRandom:NextNumber(0.7, 0.82) or idleRandom:NextNumber(0.5, 0.64)))
-			local thickness = math.clamp(scale * 0.095, 0.065, 0.24)
+			local brightness = i == 1 and 1 or (i <= 12 and idleRandom:NextNumber(0.92, 1)
+				or (i <= 48 and idleRandom:NextNumber(0.82, 0.94) or idleRandom:NextNumber(0.7, 0.84)))
+			local thickness = math.clamp(scale * 0.105, 0.075, 0.3)
 			local node = { Strokes = {}, Offset = Vector3.zero, Angles = Vector3.zero,
 				MotionPhase = idleRandom:NextNumber(0, math.pi * 2),
 				Brightness = brightness, CameraRadius = scale * 0.8,
@@ -7580,19 +7607,54 @@ end
 				end
 			end
 			idleGeometry[i] = node
+			idleRenderNodes[i] = node
 		end
 		layoutIdleGeometry()
+		-- Отдельная верхняя сеть: два неровных пояса, а не случайные линии через лицо.
+		local canopyPhase = idleRandom:NextNumber(0, math.pi * 2)
+		for i = 1, 24 do
+			local inner = i > 12
+			local angle = ((i - 1) % 12) * math.pi / 6 + canopyPhase + (inner and 0.17 or 0)
+			local radius = inner and idleRandom:NextNumber(14, 19) or idleRandom:NextNumber(24, 28)
+			local height = inner and idleRandom:NextNumber(19, 24) or idleRandom:NextNumber(13, 19)
+			local part = makeIdlePart("TempoIdleConstellation" .. i, Vector3.new(0.16, 0.16, 0.16))
+			part.Shape = Enum.PartType.Ball
+			local node = { Offset = Vector3.new(math.sin(angle) * radius, height, math.cos(angle) * radius),
+				BaseAngles = Vector3.zero, MotionPhase = angle, MotionWeight = 0.5,
+				RevealDelay = 0.22 + (i % 4) * 0.035, CameraRadius = 0.15, Brightness = 1,
+				Strokes = { { Part = part, LocalCFrame = CFrame.new(Vector3.zero) } } }
+			idleCanopy[i] = node
+			table.insert(idleRenderNodes, node)
+			table.insert(idleParts, part)
+		end
 		-- 33 готовых градиента: никаких новых NumberSequence в цикле анимации связей.
 		if #idleLinkProfiles == 0 then
 			for level = 0, 32 do
-				local transparency = 1 - level / 32 * 0.14
+				local transparency = 1 - level / 32 * 0.3
 				idleLinkProfiles[level + 1] = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
 					NumberSequenceKeypoint.new(0.2, transparency), NumberSequenceKeypoint.new(0.8, transparency),
 					NumberSequenceKeypoint.new(1, 1) })
 			end
 		end
-		for i = 1, 18 do
-			local sourceIndex = (i * 5) % IDLE_POOL_SIZE + 1
+		local function addIdleLink(sourceNode, targetNode, canopy)
+			local a, b = sourceNode.Strokes[1].Part, targetNode.Strokes[1].Part
+			local att0, att1 = Instance.new("Attachment"), Instance.new("Attachment")
+			att0.Parent, att1.Parent = a, b
+			local beam = Instance.new("Beam")
+			beam.Name = canopy and "TempoIdleConstellationLink" or "TempoIdleRuneLink"
+			beam.Attachment0, beam.Attachment1 = att0, att1
+			beam.Width0, beam.Width1 = canopy and 0.025 or 0.014, canopy and 0.025 or 0.014
+			beam.Segments = 4 -- Достаточно вершин для градиента прозрачности.
+			beam.CurveSize0, beam.CurveSize1 = 0, 0 -- Прямые рёбра, не дуги.
+			beam.LightEmission, beam.LightInfluence, beam.FaceCamera = 1, 0, true
+			beam.Color, beam.Transparency = ColorSequence.new(State.IdleParticleColor), idleLinkProfiles[1]
+			beam.Enabled, beam.Parent = false, folder
+			table.insert(idleLinks, beam)
+			table.insert(idleLinkNodes, { Source = sourceNode, Target = targetNode,
+				Weight = canopy and 0.9 or math.min(sourceNode.Brightness, targetNode.Brightness) * 0.55 })
+		end
+		for i = 1, 12 do
+			local sourceIndex = (i * 7) % IDLE_POOL_SIZE + 1
 			local sourceNode = idleGeometry[sourceIndex]
 			local targetNode, bestDistance = nil, math.huge
 			for j, candidate in ipairs(idleGeometry) do
@@ -7601,19 +7663,13 @@ end
 					targetNode, bestDistance = candidate, distance
 				end
 			end
-			local a, b = sourceNode.Strokes[1].Part, targetNode.Strokes[1].Part
-			local att0, att1 = Instance.new("Attachment"), Instance.new("Attachment")
-			att0.Parent, att1.Parent = a, b
-			local beam = Instance.new("Beam")
-			beam.Name = "TempoIdleRuneLink"
-			beam.Attachment0, beam.Attachment1 = att0, att1
-			beam.Width0, beam.Width1 = 0.012, 0.012
-			beam.LightEmission, beam.LightInfluence, beam.FaceCamera = 1, 0, true
-			beam.Color, beam.Transparency = ColorSequence.new(State.IdleParticleColor), idleLinkProfiles[1]
-			beam.Enabled, beam.Parent = false, folder
-			table.insert(idleLinks, beam)
-			idleLinkNodes[i] = { Source = sourceNode, Target = targetNode,
-				Weight = math.min(sourceNode.Brightness, targetNode.Brightness) }
+			addIdleLink(sourceNode, targetNode, false)
+		end
+		for i = 1, 12 do
+			local nextIndex = i % 12 + 1
+			addIdleLink(idleCanopy[i], idleCanopy[nextIndex], true)
+			addIdleLink(idleCanopy[i + 12], idleCanopy[nextIndex + 12], true)
+			addIdleLink(idleCanopy[i], idleCanopy[i + 12], true)
 		end
 		CosmeticObjects.ApplyIdleMagicColor()
 	end
@@ -13199,7 +13255,7 @@ end)()
 	secMovementVFX:Toggle({
 		Flag = "IdleVFXEnabled",
 		Title = "Рунический шторм (AFK через 5 сек)",
-		Desc = "96 объёмных рун, автоцвет шейдера; на очень светлых пресетах скрыты по умолчанию",
+		Desc = "96 ярких объёмных рун, верхняя сеть созвездий и звёздные искры; автоцвет и защита от пересвета",
 		Value = State.IdleVFXEnabled,
 		Callback = function(v)
 			State.IdleVFXEnabled = v
@@ -13212,7 +13268,7 @@ end)()
 	secMovementVFX:Toggle({
 		Flag = "IdleAutoShaderColor",
 		Title = "Цвет рун под шейдерный пресет",
-		Desc = "Автоматическая палитра для всех пресетов; выключите для ручного цвета",
+		Desc = "Палитра всех пресетов; для золотого эффекта как на референсе выключите автоцвет",
 		Value = State.IdleAutoShaderColor,
 		Callback = function(v)
 			State.IdleAutoShaderColor = v

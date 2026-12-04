@@ -1,24 +1,24 @@
-# Tempo — плавная пространственная аура рун
+# Tempo — руническое поле по золотому референсу
 
-Реализация находится в `EndorisVisuals.luau`. Изменения в этой версии:
+Реализация находится в `EndorisVisuals.luau`. Цель версии — приблизить композицию трёх кадров: яркие янтарные руны разных размеров, звёздные искры и угловатая сеть сверху. Скриншоты задают композицию, но не позволяют проверить точную динамику исходного видео.
 
 ## Геометрия
 
 - Сохранены **96 знаков и 12 форм**.
 - Все штрихи стали толще и получили усиленное прямоугольное сечение. Вместо прежних плоских ромбов теперь используются **12-рёберные октаэдры**, вместо контурных треугольников — **6-рёберные тетраэдры**.
 - У крупных букв есть передний и задний контуры с настоящими перемычками по глубине. Всего 26 знаков имеют пространственную раскладку рёбер; остальные тоже состоят из объёмных, а не рисованных штрихов.
-- Пул ограничен **461 штрихом + 1 невидимым контейнером**. Все 462 Part зарегистрированы через `Debris:AddItem(part, 300)`. Геометрия обновляется одним пакетом `BulkMoveTo` до 60 раз в секунду, без создания деталей каждый кадр.
+- Пул ограничен **461 штрихом + 24 узлами созвездия + 1 невидимым контейнером**. Все 486 Part зарегистрированы через `Debris:AddItem(part, 300)`. Геометрия обновляется одним пакетом `BulkMoveTo` до 60 раз в секунду, без создания деталей каждый кадр.
 
 ## Композиция и анимация
 
 - Три пояса расположены на радиусах **12–16, 17–22 и 22–28 стадов** от центра поля. Крупная H-руна отодвинута на 14 стадов вперёд и на 4 в сторону относительно горизонтального направления персонажа; она не стоит прямо на центральной оси.
-- Размер и яркость связаны с глубиной: **12 крупных передних акцентов, 36 средних знаков и 48 более тихих дальних**. Главный знак имеет яркость 0,98, остальные крупные — 0,84–0,94, средние — 0,70–0,82, дальние — 0,50–0,64. Цвет остаётся единым для шейдерного пресета.
+- Размер и яркость связаны с глубиной: **12 крупных передних акцентов, 36 средних знаков и 48 более тихих дальних**. Главный знак имеет яркость 1, остальные крупные — 0,92–1, средние — 0,82–0,94, дальние — 0,70–0,84. Главный знак увеличен до масштаба 4,6, остальные крупные — до 2–3,2; штрихи усилены без добавления новых рёбер. Цвет остаётся единым для шейдерного пресета.
 - Появление занимает **2,4 секунды**: общий Sine InOut и индивидуальные smoothstep-задержки дают мягкую волну от ближнего пояса к дальнему. Резкого выброса искр при включении больше нет.
 - Вместо постоянного вращения — ограниченное покачивание, медленный дрейф, радиальное «дыхание» на 1,2% и едва заметное изменение яркости. Крупные акценты двигаются сдержаннее фоновых знаков. Фазы рассчитываются по времени, а не числу кадров.
-- Защитная зона камеры учитывает размер знака: для мелких растворение происходит примерно на 4–8 стадах, для главного — на 6,5–10,5. Ближе внутренней границы знак невидим. Это локальное затухание геометрии, а не отключение всей ауры.
-- 18 тонких связей соединяют ближайшие знаки. У них прозрачные концы; яркость ограничена более тихим из двух знаков. Связь гаснет, если любой конец скрыт камерой или ещё не появился. 33 готовых градиента переиспользуются: в покадровом цикле не создаются NumberSequence. Композиция и связи сохраняются до пересоздания пула, чтобы при повторном появлении ничего не перемешивалось.
+- Защитная зона камеры учитывает размер знака: для мелких растворение происходит примерно на 4–8 стадах, для главного — на 7,2–11,2. Ближе внутренней границы знак невидим. Это локальное затухание геометрии, а не отключение всей ауры.
+- 12 тонких связей соединяют ближайшие руны. Над ними построено отдельное созвездие: 24 светящиеся 3D-точки и 36 прямых рёбер. Два неровных пояса находятся на высоте 13–24 стада над центром поля и радиусах 14–28. Сеть связная, каждую точку соединяют три линии; случайных диагоналей через центр поля нет. У связей прозрачные концы; верхняя сеть заметнее связей между рунами. Связь гаснет, если любой конец скрыт камерой или ещё не появился. 33 готовых градиента переиспользуются: в покадровом цикле не создаются NumberSequence. Композиция и связи сохраняются до пересоздания пула, чтобы при повторном появлении ничего не перемешивалось.
 - При близком повторном простое центр мягко догоняет новую позицию. При смещении более шести стадов видимое старое поле сначала растворяется за 1,6 секунды, затем новое появляется на новом месте. Движение отменяет ожидающее появление.
-- Bloom ослаблен, искры мельче, мягко загораются и гаснут в течение жизни и слегка поднимаются; объём эмиттера расширен до 60×26×60. Новые Instance и Tween в покадровом цикле не создаются.
+- Отдельный Bloom настроен на интенсивность 0,48, размер 40 и порог 1,1. Два объёмных эмиттера делят контейнер 60×26×60: 200 мелких искр/сек и 24 более крупных звёздных блика/сек при полной видимости. Все частицы плавно загораются и гаснут, мелкие слегка поднимаются. Используется встроенная текстура sparkles, а не картинки рун. Новые Instance и Tween в покадровом цикле не создаются.
 
 ## Цвет и слишком светлые шейдеры
 
@@ -29,9 +29,9 @@
 
 Список светлых сцен — политика по числовым параметрам пресетов и двум белым снежным сценам, а не измерение картинки на экране. В конкретном клиенте внешний вид ещё нужно проверить.
 
-При переходе на светлую сцену скрываются геометрия, связи и Bloom, старые искры очищаются сразу, чтобы не оставлять пересвеченный след. Основной переключатель `IdleVFXEnabled` **не изменяется**. При возвращении на тёмную сцену руны снова могут появиться автоматически, если персонаж уже простоял 5 секунд.
+При переходе на светлую сцену скрываются геометрия, связи и Bloom, оба слоя старых искр очищаются сразу, чтобы не оставлять пересвеченный след. Основной переключатель `IdleVFXEnabled` **не изменяется**. При возвращении на тёмную сцену руны снова могут появиться автоматически, если персонаж уже простоял 5 секунд.
 
-Для ручного цвета выключите автоцвет и используйте расположенный ниже colorpicker. Для принудительного показа на светлом пресете выключите автоскрытие. Обе настройки сохраняются в конфиг.
+Для фиксированного золотого эффекта как на кадрах выключите автоцвет; стандартный ручной цвет — RGB(255, 160, 24). Другой ручной цвет выбирается расположенным ниже colorpicker. Для принудительного показа на светлом пресете выключите автоскрытие. Обе настройки сохраняются в конфиг.
 
 ## Сохранённое поведение
 
@@ -85,8 +85,9 @@ end
 
 ```luau
 local hostHRP, hostCharacter
-local IdleFolder, IdleCloud, IdlePE, IdleBlend, IdleBloom
+local IdleFolder, IdleCloud, IdlePE, IdleGlints, IdleBlend, IdleBloom
 local idleGeometry, idleLinks = {}, {}
+local idleRenderNodes, idleCanopy = {}, {}
 local idleLinkNodes, idleLinkProfiles = {}, {}
 local idleParts, idleFrames = {}, {}
 local idleTweens = {}
@@ -132,17 +133,20 @@ local function clearIdleMagic()
 	safeDestroy(IdleFolder)
 	safeDestroy(IdleCloud)
 	safeDestroy(IdlePE)
+	safeDestroy(IdleGlints)
 	safeDestroy(IdleBlend)
 	safeDestroy(IdleBloom)
 	for _, part in ipairs(idleParts) do safeDestroy(part) end
 	for _, beam in ipairs(idleLinks) do safeDestroy(beam) end
 	table.clear(idleGeometry)
+	table.clear(idleRenderNodes)
+	table.clear(idleCanopy)
 	table.clear(idleLinks)
 	table.clear(idleLinkNodes)
 	table.clear(idleParts)
 	table.clear(idleFrames)
 	hostHRP, hostCharacter = nil, nil
-	IdleFolder, IdleCloud, IdlePE, IdleBlend, IdleBloom = nil, nil, nil, nil, nil
+	IdleFolder, IdleCloud, IdlePE, IdleGlints, IdleBlend, IdleBloom = nil, nil, nil, nil, nil, nil
 	idleActive, idleOrigin, idleVisible = false, nil, false
 	idleTargetOrigin, idlePendingOrigin = nil, nil
 	idleClock, idleStepAccum = 0, 0
@@ -165,6 +169,7 @@ CosmeticObjects.ApplyIdleMagicColor = function()
 	if lastIdleColor ~= effectiveColor then
 		local color = ColorSequence.new(effectiveColor)
 		if IdlePE and IdlePE.Parent then IdlePE.Color = color end
+		if IdleGlints and IdleGlints.Parent then IdleGlints.Color = color end
 		for _, part in ipairs(idleParts) do
 			if part.Parent then part.Color = effectiveColor end
 		end
@@ -180,6 +185,7 @@ CosmeticObjects.ApplyIdleMagicColor = function()
 		idlePendingOrigin, idleTargetOrigin = nil, nil
 		if IdleBlend then IdleBlend.Value = 0 end
 		if IdlePE and IdlePE.Parent then IdlePE.Rate = 0 IdlePE:Clear() end
+		if IdleGlints and IdleGlints.Parent then IdleGlints.Rate = 0 IdleGlints:Clear() end
 		if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0 end
 		for _, part in ipairs(idleParts) do if part.Parent then part.Transparency = 1 end end
 		for _, beam in ipairs(idleLinks) do if beam.Parent then beam.Enabled = false end end
@@ -286,7 +292,8 @@ local function stepIdleStorm(active, dt)
 	end
 	local alpha = IdleBlend and IdleBlend.Value or 0
 	if IdlePE and IdlePE.Parent then IdlePE.Rate = IDLE_RATE * alpha end
-	if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0.32 * alpha end
+	if IdleGlints and IdleGlints.Parent then IdleGlints.Rate = 24 * alpha end
+	if IdleBloom and IdleBloom.Parent then IdleBloom.Intensity = 0.48 * alpha end
 	if not idleOrigin or alpha <= 0 then
 		-- Финальный кадр обязательно скрывает геометрию, даже при низком FPS.
 		if idleVisible then
@@ -305,7 +312,7 @@ local function stepIdleStorm(active, dt)
 	local camera = Workspace.CurrentCamera
 	local cameraPosition = camera and camera.CFrame.Position
 	local index = 0
-	for i, node in ipairs(idleGeometry) do
+	for i, node in ipairs(idleRenderNodes) do
 		local phase = node.MotionPhase
 		local wave = math.clamp((alpha - node.RevealDelay) / (1 - node.RevealDelay), 0, 1)
 		local visibility = wave * wave * (3 - 2 * wave)
@@ -358,8 +365,10 @@ local function idleMagicValid(hrp)
 	if hostHRP ~= hrp or not IdleFolder or IdleFolder.Parent ~= Workspace
 		or not IdleCloud or IdleCloud.Parent ~= IdleFolder
 		or not IdlePE or IdlePE.Parent ~= IdleCloud
+		or not IdleGlints or IdleGlints.Parent ~= IdleCloud
 		or not IdleBlend or IdleBlend.Parent ~= IdleFolder
-		or not IdleBloom or IdleBloom.Parent ~= Lighting or #idleGeometry ~= IDLE_POOL_SIZE then return false end
+		or not IdleBloom or IdleBloom.Parent ~= Lighting or #idleGeometry ~= IDLE_POOL_SIZE
+		or #idleCanopy ~= 24 or #idleRenderNodes ~= IDLE_POOL_SIZE + 24 then return false end
 	for _, part in ipairs(idleParts) do if part.Parent ~= IdleFolder then return false end end
 	return true
 end
@@ -408,7 +417,7 @@ local function createIdleMagic(char)
 	IdleBlend.Name, IdleBlend.Value, IdleBlend.Parent = "TempoIdleBlend", 0, folder
 	IdleBloom = Instance.new("BloomEffect")
 	IdleBloom.Name = "_Tempo_IdleRuneBloom"
-	IdleBloom.Intensity, IdleBloom.Size, IdleBloom.Threshold = 0, 32, 1
+	IdleBloom.Intensity, IdleBloom.Size, IdleBloom.Threshold = 0, 40, 1.1
 	IdleBloom.Parent = Lighting -- Только Bloom; ни PointLight, ни изменение Ambient.
 	trackInst(IdleBloom)
 	IdleCloud = makeIdlePart("TempoIdleCloud", Vector3.new(60, 26, 60))
@@ -421,7 +430,7 @@ local function createIdleMagic(char)
 	pe.Lifetime, pe.Speed = NumberRange.new(2, 5), NumberRange.new(0, 0.25)
 	pe.SpreadAngle = Vector2.new(180, 180)
 	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1),
-		NumberSequenceKeypoint.new(0.2, 0.3), NumberSequenceKeypoint.new(1, 0) })
+		NumberSequenceKeypoint.new(0.2, 0.38), NumberSequenceKeypoint.new(1, 0) })
 	-- Искры мягко загораются и гаснут в течение жизни, без внезапных точек.
 	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
 		NumberSequenceKeypoint.new(0.2, 0.35), NumberSequenceKeypoint.new(0.65, 0.55),
@@ -431,15 +440,33 @@ local function createIdleMagic(char)
 	pe.LockedToPart, pe.VelocityInheritance = false, 0
 	pe.Color, pe.Parent = ColorSequence.new(State.IdleParticleColor), IdleCloud
 	IdlePE = pe
-	CosmeticObjects.IdleEmitter, CosmeticObjects.IdleEmitters = pe, { pe }
+	local glints = Instance.new("ParticleEmitter")
+	glints.Name = "TempoIdleStarGlints"
+	glints.Shape, glints.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
+	glints.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	glints.Enabled, glints.Rate = true, 0
+	glints.Lifetime, glints.Speed = NumberRange.new(1.8, 3.6), NumberRange.new(0.02, 0.12)
+	glints.SpreadAngle = Vector2.new(180, 180)
+	glints.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.18, 0.72), NumberSequenceKeypoint.new(0.45, 0.4),
+		NumberSequenceKeypoint.new(1, 0) })
+	glints.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.18, 0.12), NumberSequenceKeypoint.new(0.65, 0.55),
+		NumberSequenceKeypoint.new(1, 1) })
+	glints.LightEmission, glints.LightInfluence = 1, 0
+	glints.LockedToPart, glints.VelocityInheritance = false, 0
+	glints.Color, glints.Parent = ColorSequence.new(State.IdleParticleColor), IdleCloud
+	IdleGlints = glints
+	CosmeticObjects.IdleEmitter, CosmeticObjects.IdleSparkEmitter = pe, glints
+	CosmeticObjects.IdleEmitters = { pe, glints }
 	for i = 1, IDLE_POOL_SIZE do
 		local glyphIndex = (i - 1) % #IDLE_GLYPHS + 1
 		local glyph = IDLE_GLYPHS[glyphIndex]
-		local scale = i == 1 and 3.8 or (i <= 12 and idleRandom:NextNumber(1.8, 2.8)
+		local scale = i == 1 and 4.6 or (i <= 12 and idleRandom:NextNumber(2, 3.2)
 			or (i <= 48 and idleRandom:NextNumber(1.05, 1.65) or idleRandom:NextNumber(0.7, 1.2)))
-		local brightness = i == 1 and 0.98 or (i <= 12 and idleRandom:NextNumber(0.84, 0.94)
-			or (i <= 48 and idleRandom:NextNumber(0.7, 0.82) or idleRandom:NextNumber(0.5, 0.64)))
-		local thickness = math.clamp(scale * 0.095, 0.065, 0.24)
+		local brightness = i == 1 and 1 or (i <= 12 and idleRandom:NextNumber(0.92, 1)
+			or (i <= 48 and idleRandom:NextNumber(0.82, 0.94) or idleRandom:NextNumber(0.7, 0.84)))
+		local thickness = math.clamp(scale * 0.105, 0.075, 0.3)
 		local node = { Strokes = {}, Offset = Vector3.zero, Angles = Vector3.zero,
 			MotionPhase = idleRandom:NextNumber(0, math.pi * 2),
 			Brightness = brightness, CameraRadius = scale * 0.8,
@@ -490,19 +517,54 @@ local function createIdleMagic(char)
 			end
 		end
 		idleGeometry[i] = node
+		idleRenderNodes[i] = node
 	end
 	layoutIdleGeometry()
+	-- Отдельная верхняя сеть: два неровных пояса, а не случайные линии через лицо.
+	local canopyPhase = idleRandom:NextNumber(0, math.pi * 2)
+	for i = 1, 24 do
+		local inner = i > 12
+		local angle = ((i - 1) % 12) * math.pi / 6 + canopyPhase + (inner and 0.17 or 0)
+		local radius = inner and idleRandom:NextNumber(14, 19) or idleRandom:NextNumber(24, 28)
+		local height = inner and idleRandom:NextNumber(19, 24) or idleRandom:NextNumber(13, 19)
+		local part = makeIdlePart("TempoIdleConstellation" .. i, Vector3.new(0.16, 0.16, 0.16))
+		part.Shape = Enum.PartType.Ball
+		local node = { Offset = Vector3.new(math.sin(angle) * radius, height, math.cos(angle) * radius),
+			BaseAngles = Vector3.zero, MotionPhase = angle, MotionWeight = 0.5,
+			RevealDelay = 0.22 + (i % 4) * 0.035, CameraRadius = 0.15, Brightness = 1,
+			Strokes = { { Part = part, LocalCFrame = CFrame.new(Vector3.zero) } } }
+		idleCanopy[i] = node
+		table.insert(idleRenderNodes, node)
+		table.insert(idleParts, part)
+	end
 	-- 33 готовых градиента: никаких новых NumberSequence в цикле анимации связей.
 	if #idleLinkProfiles == 0 then
 		for level = 0, 32 do
-			local transparency = 1 - level / 32 * 0.14
+			local transparency = 1 - level / 32 * 0.3
 			idleLinkProfiles[level + 1] = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
 				NumberSequenceKeypoint.new(0.2, transparency), NumberSequenceKeypoint.new(0.8, transparency),
 				NumberSequenceKeypoint.new(1, 1) })
 		end
 	end
-	for i = 1, 18 do
-		local sourceIndex = (i * 5) % IDLE_POOL_SIZE + 1
+	local function addIdleLink(sourceNode, targetNode, canopy)
+		local a, b = sourceNode.Strokes[1].Part, targetNode.Strokes[1].Part
+		local att0, att1 = Instance.new("Attachment"), Instance.new("Attachment")
+		att0.Parent, att1.Parent = a, b
+		local beam = Instance.new("Beam")
+		beam.Name = canopy and "TempoIdleConstellationLink" or "TempoIdleRuneLink"
+		beam.Attachment0, beam.Attachment1 = att0, att1
+		beam.Width0, beam.Width1 = canopy and 0.025 or 0.014, canopy and 0.025 or 0.014
+		beam.Segments = 4 -- Достаточно вершин для градиента прозрачности.
+		beam.CurveSize0, beam.CurveSize1 = 0, 0 -- Прямые рёбра, не дуги.
+		beam.LightEmission, beam.LightInfluence, beam.FaceCamera = 1, 0, true
+		beam.Color, beam.Transparency = ColorSequence.new(State.IdleParticleColor), idleLinkProfiles[1]
+		beam.Enabled, beam.Parent = false, folder
+		table.insert(idleLinks, beam)
+		table.insert(idleLinkNodes, { Source = sourceNode, Target = targetNode,
+			Weight = canopy and 0.9 or math.min(sourceNode.Brightness, targetNode.Brightness) * 0.55 })
+	end
+	for i = 1, 12 do
+		local sourceIndex = (i * 7) % IDLE_POOL_SIZE + 1
 		local sourceNode = idleGeometry[sourceIndex]
 		local targetNode, bestDistance = nil, math.huge
 		for j, candidate in ipairs(idleGeometry) do
@@ -511,19 +573,13 @@ local function createIdleMagic(char)
 				targetNode, bestDistance = candidate, distance
 			end
 		end
-		local a, b = sourceNode.Strokes[1].Part, targetNode.Strokes[1].Part
-		local att0, att1 = Instance.new("Attachment"), Instance.new("Attachment")
-		att0.Parent, att1.Parent = a, b
-		local beam = Instance.new("Beam")
-		beam.Name = "TempoIdleRuneLink"
-		beam.Attachment0, beam.Attachment1 = att0, att1
-		beam.Width0, beam.Width1 = 0.012, 0.012
-		beam.LightEmission, beam.LightInfluence, beam.FaceCamera = 1, 0, true
-		beam.Color, beam.Transparency = ColorSequence.new(State.IdleParticleColor), idleLinkProfiles[1]
-		beam.Enabled, beam.Parent = false, folder
-		table.insert(idleLinks, beam)
-		idleLinkNodes[i] = { Source = sourceNode, Target = targetNode,
-			Weight = math.min(sourceNode.Brightness, targetNode.Brightness) }
+		addIdleLink(sourceNode, targetNode, false)
+	end
+	for i = 1, 12 do
+		local nextIndex = i % 12 + 1
+		addIdleLink(idleCanopy[i], idleCanopy[nextIndex], true)
+		addIdleLink(idleCanopy[i + 12], idleCanopy[nextIndex + 12], true)
+		addIdleLink(idleCanopy[i], idleCanopy[i + 12], true)
 	end
 	CosmeticObjects.ApplyIdleMagicColor()
 end
@@ -571,6 +627,6 @@ stepIdleStorm(canIdle and State.IdleVFXEnabled and State.IdleTime >= 5, dt)
 
 ## Проверки
 
-Полный файл компилируется как Luau. Регрессионные тесты с имитацией Roblox проверяют настоящую глубину знаков, количество рёбер/Part/Debris, пять секунд простоя, затухание и его отмену, перекрашивание, пакетное перемещение, восстановление, респавн и очистку. Отдельно проверены палитры всех 40 пресетов, девять светлых исключений, ручные overrides, исчезновение старых искр при смене шейдера и автоматическое возвращение на тёмной сцене. Дополнительно проверяются поэтапное появление, радиусы, затухание у камеры, одинаковая фаза движения при 60 и 75 FPS, близкое и далёкое повторное включение и отмена отложенного появления. Проверяются распределение по слоям, диапазоны яркости, смещение акцента при повороте персонажа, градиенты связей и их исчезновение у скрытого конца, огибающая искр, отсутствие новых NumberSequence в устойчивой анимации и повторное использование кеша после восстановления пула. Также проходят прежние тесты погоды, ветра, FOV и конфигов.
+Полный файл компилируется как Luau. Регрессионные тесты с имитацией Roblox проверяют настоящую глубину знаков, количество рёбер/Part/Debris, пять секунд простоя, затухание и его отмену, перекрашивание, пакетное перемещение, восстановление, респавн и очистку. Отдельно проверены палитры всех 40 пресетов, девять светлых исключений, ручные overrides, исчезновение старых искр при смене шейдера и автоматическое возвращение на тёмной сцене. Дополнительно проверяются поэтапное появление, радиусы, затухание у камеры, одинаковая фаза движения при 60 и 75 FPS, близкое и далёкое повторное включение и отмена отложенного появления. Проверяются распределение по слоям, диапазоны яркости, смещение акцента при повороте персонажа, градиенты связей и их исчезновение у скрытого конца, огибающая искр, отсутствие новых NumberSequence в устойчивой анимации и повторное использование кеша после восстановления пула. Дополнительно проверяются высота и радиус верхней сети, связность графа из 24 узлов, ровно 36 уникальных рёбер и степень каждой вершины, достаточное число сегментов Beam для отображения градиента, два слоя частиц, их совместное затухание/перекрашивание/подавление, восстановление удалённых звёздного эмиттера и узла. Также проходят прежние тесты погоды, ветра, FOV и конфигов.
 
 Моки не заменяют рендер и замер FPS в Roblox; визуальное совпадение со скриншотом не заявляется как проверенное.
